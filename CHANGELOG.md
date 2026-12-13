@@ -5,11 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.21] - 2026-12-13
+
+### Fixed
+
+- Map tiles: revert CARTO Positron. `*.basemaps.cartocdn.com` now returns HTTP 200 **“API KEY REQUIRED”** placeholder PNGs (carto.com/basemaps/apikey), so the live map showed that watermark. Restored OpenStreetMap raster tiles (previous working provider) on every map.
+
 ## [2.0.20] - 2026-12-13
 
 ### Changed
 
-- Map tiles: CARTO **Positron** (`light_all`, retina `@2x` via `{r}`) on the main map, spot detail, and submit picker — free, no API key. Attribution `© OpenStreetMap contributors © CARTO`. CSP `img-src`/`connect-src` and preconnect updated; SW still skips cross-origin tile caching.
+- Map tiles: attempted CARTO Positron (`light_all`) — **reverted in 2.0.21** after CARTO began requiring an API key (placeholder tiles).
 
 ## [2.0.19] - 2026-12-13
 

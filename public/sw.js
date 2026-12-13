@@ -147,9 +147,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Same-origin only. Map tiles (CARTO Positron on *.basemaps.cartocdn.com) are
-  // cross-origin and intentionally not SW-cached — avoids filling the cache with
-  // tile pyramids; the browser HTTP cache still applies.
+  // Same-origin only. Map tiles (*.tile.openstreetmap.org) are cross-origin and
+  // intentionally not SW-cached — avoids filling the cache with tile pyramids;
+  // the browser HTTP cache still applies.
   if (url.origin !== self.location.origin) return;
 
   // API: network-first; cache last /api/spots list for offline

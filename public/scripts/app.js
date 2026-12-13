@@ -1,7 +1,7 @@
 import {
   AUSTIN,
-  CARTO_POSITRON_URL,
-  cartoBasemapOptions,
+  BASEMAP_URL,
+  basemapTileOptions,
   distanceKm,
   isFarFromAustin,
   withAustinDefault,
@@ -557,8 +557,7 @@ function initMap() {
   L.control.zoom({ position: 'bottomright' }).addTo(state.map);
   addMapLegend(state.map);
 
-  // CARTO Positron — light, free, no API key; {r} = @2x on retina
-  L.tileLayer(CARTO_POSITRON_URL, cartoBasemapOptions()).addTo(state.map);
+  L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(state.map);
 
   state.markers = L.layerGroup().addTo(state.map);
 
@@ -833,7 +832,7 @@ function initDetailMap(spot) {
     dragging: !window.matchMedia('(pointer: coarse)').matches,
     scrollWheelZoom: false,
   }).setView([spot.lat, spot.lng], 16);
-  L.tileLayer(CARTO_POSITRON_URL, cartoBasemapOptions()).addTo(map);
+  L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(map);
   const marker = L.marker([spot.lat, spot.lng], { icon: pinIcon(spot.status) }).addTo(map);
   state.detailMap = map;
   state.detailMarker = marker;
@@ -1221,7 +1220,7 @@ function ensureSubmitMap() {
     zoomControl: false,
     attributionControl: true,
   }).setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
-  L.tileLayer(CARTO_POSITRON_URL, cartoBasemapOptions()).addTo(state.submitMap);
+  L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(state.submitMap);
   requestAnimationFrame(() => state.submitMap?.invalidateSize());
   return state.submitMap;
 }

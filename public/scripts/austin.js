@@ -15,25 +15,22 @@ export const AUSTIN = {
 };
 
 /**
- * Free CARTO raster basemaps (no API key / billing).
- * `{r}` → `@2x` on retina. Subdomains a–d.
- * @see https://github.com/CartoDB/basemap-styles
+ * Raster basemap for Leaflet (must stay free: no API key / billing).
+ *
+ * NOTE (2026-12): CARTO `*.basemaps.cartocdn.com/light_all/...` now returns
+ * HTTP 200 placeholder PNGs that say “API KEY REQUIRED” (carto.com/basemaps/apikey),
+ * so Positron is not usable without a paid/registered key. We use OSM raster until
+ * a free no-key clean style is wired (e.g. OpenFreeMap / alternate host).
  */
-export const CARTO_ATTRIBUTION = '© OpenStreetMap contributors © CARTO';
+export const BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors';
 
-export const CARTO_POSITRON_URL =
-  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-
-/** Comparison / alternate style (not the default). */
-export const CARTO_VOYAGER_URL =
-  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+export const BASEMAP_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 /** Leaflet TileLayer options shared by every map. */
-export function cartoBasemapOptions() {
+export function basemapTileOptions() {
   return {
-    attribution: CARTO_ATTRIBUTION,
-    subdomains: 'abcd',
-    maxZoom: 20,
+    attribution: BASEMAP_ATTRIBUTION,
+    maxZoom: 19,
   };
 }
 
