@@ -1765,6 +1765,16 @@ function handleAuthQuery() {
 
 function registerSw() {
   if (!('serviceWorker' in navigator)) return;
+
+  // When a new SW takes control (skipWaiting + clients.claim), reload once so
+  // returning users pick up a consistent versioned ES module graph.
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {
       console.warn('SW registration failed', err);

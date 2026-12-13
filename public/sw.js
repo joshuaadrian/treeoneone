@@ -1,16 +1,18 @@
-/* __BUILD_CACHE__ is replaced by scripts/build.mjs at deploy time */
+/* Build stamps CACHE + ASSET_V below (see scripts/build.mjs). */
 const CACHE = '__BUILD_CACHE__';
+const ASSET_V = '__ASSET_V__';
 const SHELL = [
   '/',
   '/index.html',
-  '/styles/app.css',
-  '/scripts/app.js',
-  '/scripts/austin.js',
-  '/scripts/avatar.js',
-  '/scripts/geolocation.js',
-  '/scripts/install.js',
-  '/scripts/notifications.js',
-  '/manifest.webmanifest',
+  `/styles/app.css?v=${ASSET_V}`,
+  `/scripts/app.js?v=${ASSET_V}`,
+  `/scripts/admin.js?v=${ASSET_V}`,
+  `/scripts/austin.js?v=${ASSET_V}`,
+  `/scripts/avatar.js?v=${ASSET_V}`,
+  `/scripts/geolocation.js?v=${ASSET_V}`,
+  `/scripts/install.js?v=${ASSET_V}`,
+  `/scripts/notifications.js?v=${ASSET_V}`,
+  `/manifest.webmanifest?v=${ASSET_V}`,
   '/images/logo.svg',
   '/images/tree-one.png',
   '/images/tree-two.png',
@@ -56,6 +58,14 @@ function isManifest(url) {
   return url.pathname === '/manifest.webmanifest' || url.pathname.endsWith('.webmanifest');
 }
 
+function isScriptOrStyle(url) {
+  return url.pathname.startsWith('/scripts/') || url.pathname.startsWith('/styles/');
+}
+
+function isVersionedAsset(url) {
+  return url.searchParams.has('v');
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
@@ -75,15 +85,47 @@ async function networkFirst(request) {
   }
 }
 
-async function cacheFirst(request, url) {
+/** Prefer network; if offline, fall back to cache. Never return stale over fresh network. */
+async function networkFirstNoStoreUnversioned(request, url) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request, { cache: 'no-store' });
+    if (response && response.ok && isVersionedAsset(url)) {
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw new Error('offline');
+  }
+}
+
+/**
+ * Versioned JS/CSS are immutable — cache first, refresh in background.
+ * Unversioned must never be served cache-first (caused production import mismatches).
+ */
+async function staleWhileRevalidateVersioned(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  const fetching = fetch(request)
+    .then((response) => {
+      if (response && response.ok) {
+        cache.put(request, response.clone());
+      }
+      return response;
+    })
+    .catch(() => cached);
+  return cached || fetching;
+}
+
+async function cacheFirstImages(request, url) {
   const cached = await caches.match(request);
   const fetched = fetch(request)
     .then((response) => {
       if (
         response.ok &&
-        (url.pathname.startsWith('/styles') ||
-          url.pathname.startsWith('/scripts') ||
-          url.pathname.startsWith('/images') ||
+        (url.pathname.startsWith('/images') ||
           url.pathname.startsWith('/icons') ||
           url.pathname === '/apple-touch-icon.png' ||
           url.pathname === '/apple-touch-icon-precomposed.png' ||
@@ -111,13 +153,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML navigations + web manifest: network-first so deploys/icons update on phones
+  // HTML navigations + web manifest + SW: network-first so deploys update on phones
   if (isNavigationOrHtml(request, url) || isManifest(url) || url.pathname === '/sw.js') {
     event.respondWith(networkFirst(request));
     return;
   }
 
-  event.respondWith(cacheFirst(request, url));
+  // JS/CSS: never cache-first for unversioned modules (import graph mismatches)
+  if (isScriptOrStyle(url)) {
+    if (isVersionedAsset(url)) {
+      event.respondWith(staleWhileRevalidateVersioned(request));
+    } else {
+      event.respondWith(networkFirstNoStoreUnversioned(request, url));
+    }
+    return;
+  }
+
+  event.respondWith(cacheFirstImages(request, url));
 });
 
 self.addEventListener('push', (event) => {

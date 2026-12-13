@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.11] - 2026-12-13
+
+### Fixed
+
+- Returning users / installed app blank screen: ES module imports are now build-stamped with `?v=<version>-<commit>` so they cannot pair with a stale service-worker or CDN-cached `austin.js` (etc.). SW serves `/scripts` + `/styles` network-first when unversioned; versioned assets use SWR. `controllerchange` reloads once. Pages `_headers` set `no-cache` on HTML, `sw.js`, and unversioned JS/CSS. Build fails if any relative import lacks `?v=`
+
 ## [2.0.10] - 2026-12-13
 
 ### Added
