@@ -1,8 +1,5 @@
+import { centralDayKey } from './time.js';
 import { envInt } from './usage.js';
-
-function utcDay(d = new Date()) {
-  return d.toISOString().slice(0, 10);
-}
 
 export function getEmailCaps(env) {
   return {
@@ -18,7 +15,8 @@ export function getEmailCaps(env) {
  */
 export async function claimEmailSend(env, purpose = 'notify') {
   const caps = getEmailCaps(env);
-  const day = utcDay();
+  // Daily email budget resets at midnight America/Chicago.
+  const day = centralDayKey();
   const row = await env.DB.prepare(
     `SELECT emails_today, emails_day FROM usage_totals WHERE id = 1`
   ).first();
@@ -49,13 +47,14 @@ export async function claimEmailSend(env, purpose = 'notify') {
 
 export async function getEmailUsage(env) {
   const caps = getEmailCaps(env);
-  const day = utcDay();
+  const day = centralDayKey();
   const row = await env.DB.prepare(
     `SELECT emails_today, emails_day FROM usage_totals WHERE id = 1`
   ).first();
   const used = row?.emails_day === day ? row.emails_today || 0 : 0;
   return {
     day,
+    timezone: 'America/Chicago',
     used,
     cap: caps.maxPerDay,
     authReserve: caps.authReserve,

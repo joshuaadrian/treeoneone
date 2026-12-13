@@ -2,7 +2,17 @@ export function isAdminUser(user) {
   return user && (user.role === 'admin' || user.role === 'super_admin');
 }
 
-export function createAdminController({ api, toast, formatDate, escapeHtml, state, refreshUsage, $ }) {
+export function createAdminController({
+  api,
+  toast,
+  formatDate,
+  formatRelative,
+  escapeHtml,
+  state,
+  refreshUsage,
+  $,
+}) {
+  const formatLastActive = formatRelative || formatDate;
   const adminState = {
     tab: 'users',
     userQ: '',
@@ -43,7 +53,7 @@ export function createAdminController({ api, toast, formatDate, escapeHtml, stat
         }${escapeHtml(user.email)}</div>
         <div class="too-admin-item__meta">
           ${escapeHtml(user.role)} · ${escapeHtml(user.status)}
-          · ${user.spotsCreated} posts · last ${formatDate(user.lastActiveAt) || '—'}
+          · ${user.spotsCreated} posts · last ${formatLastActive(user.lastActiveAt) || '—'}
         </div>
         <div class="too-admin-actions"></div>
       `;
@@ -260,7 +270,7 @@ export function createAdminController({ api, toast, formatDate, escapeHtml, stat
       }
       const emailEl = $('#adminUsageEmail');
       if (emailEl && u.email) {
-        emailEl.textContent = `Email today (UTC ${u.email.day}): ${u.email.used}/${u.email.cap} sent — last ${u.email.authReserve} reserved for sign-in links (${u.email.authRemaining} auth remaining)`;
+        emailEl.textContent = `Email today (CT ${u.email.day}): ${u.email.used}/${u.email.cap} sent — last ${u.email.authReserve} reserved for sign-in links (${u.email.authRemaining} auth remaining)`;
       }
     }
 

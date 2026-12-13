@@ -1,4 +1,5 @@
 import { claimEmailSend } from './email-budget.js';
+import { formatCentral } from './time.js';
 
 export class EmailConfigError extends Error {
   constructor(message) {
@@ -104,7 +105,12 @@ export function magicLinkEmail({ appUrl, link, code }) {
   };
 }
 
-export function cleanedUpEmail({ address, afterPhotoUrl }) {
+export function cleanedUpEmail({ address, afterPhotoUrl, trimmedAt }) {
+  const when = formatCentral(trimmedAt);
+  const whenHtml = when
+    ? `<p style="font-size:14px;color:#6c747a;">Marked trimmed ${escapeHtml(when)}.</p>`
+    : '';
+  const whenText = when ? `\nMarked trimmed ${when}.\n` : '';
   const photoBlock = afterPhotoUrl
     ? `<p>Here’s the after photo: <a href="${afterPhotoUrl}">${afterPhotoUrl}</a></p>`
     : '';
@@ -116,12 +122,13 @@ export function cleanedUpEmail({ address, afterPhotoUrl }) {
       <div style="font-family: Barlow, Helvetica, Arial, sans-serif; color: #0C1B2E; line-height: 1.5;">
         <h1 style="font-family: Georgia, serif; color: #1ea962;">Branch be gone</h1>
         <p>Good news: the spot you flagged at <strong>${escapeHtml(address)}</strong> has been marked trimmed.</p>
+        ${whenHtml}
         ${photoBlock}
         <p>Thanks for keeping faces (and bikes) branch-free.</p>
         <p>— TreeOneOne</p>
       </div>
     `,
-    text: `Good news: the spot you flagged at ${address} has been marked trimmed.${photoText}\nThanks for keeping faces (and bikes) branch-free.\n— TreeOneOne`,
+    text: `Good news: the spot you flagged at ${address} has been marked trimmed.${whenText}${photoText}\nThanks for keeping faces (and bikes) branch-free.\n— TreeOneOne`,
   };
 }
 

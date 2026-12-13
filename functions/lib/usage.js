@@ -9,6 +9,8 @@
  * automatically start paid usage.
  */
 
+import { centralDayUtcBounds } from './time.js';
+
 export const R2_FREE = {
   storageBytes: 10 * 1024 * 1024 * 1024, // 10 GiB
   classA: 1_000_000,
@@ -122,11 +124,14 @@ export async function assertCanUpload(env, userId, byteSize) {
     throw err;
   }
 
+  const dayBounds = centralDayUtcBounds();
   const dayCount = await env.DB.prepare(
     `SELECT COUNT(*) AS c FROM photos
-     WHERE created_by = ? AND date(created_at) = date('now')`
+     WHERE created_by = ?
+       AND datetime(REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '')) >= datetime(?)
+       AND datetime(REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '')) < datetime(?)`
   )
-    .bind(userId)
+    .bind(userId, dayBounds.startD1, dayBounds.endD1)
     .first();
 
   if ((dayCount?.c || 0) >= caps.maxUploadsPerUserPerDay) {

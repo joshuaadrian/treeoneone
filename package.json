@@ -11,7 +11,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply treeoneone_db --remote",
     "test:smoke": "node scripts/smoke-local.mjs",
     "test:geo": "npm run build && node scripts/test-geolocation.mjs",
-    "test:module-cache": "npm run build && node scripts/test-module-cache-upgrade.mjs"
+    "test:module-cache": "npm run build && node scripts/test-module-cache-upgrade.mjs",
+    "test:time": "node scripts/test-time.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0",

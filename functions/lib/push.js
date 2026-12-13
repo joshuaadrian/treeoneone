@@ -2,6 +2,7 @@ import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { distanceKm } from './austin.js';
 import { isAdminRole } from './auth.js';
 import { randomId } from './crypto.js';
+import { centralDayKey, formatCentral } from './time.js';
 import { envInt } from './usage.js';
 
 const BATCH = 40;
@@ -13,13 +14,10 @@ export function getPushCaps(env) {
   };
 }
 
-function utcDay(d = new Date()) {
-  return d.toISOString().slice(0, 10);
-}
-
 async function claimPushBudget(env, want) {
   const caps = getPushCaps(env);
-  const day = utcDay();
+  // Daily push budget resets at midnight America/Chicago.
+  const day = centralDayKey();
   const row = await env.DB.prepare(
     `SELECT push_sends_today, push_sends_day FROM usage_totals WHERE id = 1`
   ).first();
@@ -184,11 +182,11 @@ export async function notifySpotTrimmed(env, { spot, actorUserId }) {
     .first();
   if (!prefs) return;
 
+  const when = formatCentral(spot.trimmed_at || spot.trimmedAt || new Date());
+  const where = spot.address ? ` at ${spot.address}` : '';
   return fanOut(env, [spot.created_by], {
     title: 'Spot trimmed',
-    body: spot.address
-      ? `Your TreeOneOne spot at ${spot.address} was marked trimmed.`
-      : 'Your reported spot was marked trimmed.',
+    body: `Your TreeOneOne spot${where} was marked trimmed${when ? ` · ${when}` : ''}.`,
     url: `/spot/${encodeURIComponent(spot.id)}`,
     spotId: spot.id,
     type: 'trimmed',

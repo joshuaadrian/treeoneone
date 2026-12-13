@@ -74,9 +74,9 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 | `SUPER_ADMIN_EMAILS` | `joshua@joshuaadrian.com` | Comma-separated; grants `super_admin` on sign-in |
 | `VAPID_PUBLIC_KEY` | (set in wrangler) | Web Push applicationServerKey |
 | `VAPID_SUBJECT` | `mailto:joshua@joshuaadrian.com` | VAPID contact claim |
-| `PUSH_DAILY_CAP` | `2000` | Max push sends per UTC day (tracked in `usage_totals`) |
+| `PUSH_DAILY_CAP` | `2000` | Max push sends per **America/Chicago** calendar day (tracked in `usage_totals`) |
 | `PUSH_EVENT_CAP` | `500` | Max recipients per notify fan-out |
-| `EMAIL_DAILY_CAP` | `90` | Under Resend’s free 100/day; tracked in `usage_totals` |
+| `EMAIL_DAILY_CAP` | `90` | Under Resend’s free 100/day; resets at **midnight Central** (CST/CDT) |
 | `EMAIL_AUTH_RESERVE` | `25` | Last N daily emails reserved for magic-link sign-in |
 | `R2_STORAGE_CAP_BYTES` | `8589934592` | 8 GiB (under 10 GB free) |
 | `R2_CLASS_A_MONTHLY_CAP` | `800000` | 80% of 1M free writes |
@@ -111,10 +111,15 @@ Cloudflare R2 has **no hard spending cap**, so the app enforces ceilings in D1. 
 | Per-file / spot / day | ~600 KB · 4 photos · 20/day | Client compresses; server enforces |
 | Lists | Paginated | Map uses lean `?fields=map` (no photo join) |
 | Photos | Long cache | Workers Cache + `Cache-Control: immutable`; no R2 `ListObjects` on normal paths |
-| Email / day | 90 (reserve 25 for auth) | Under Resend free 100/day; trimmed notify emails stop first |
+| Email / day | 90 (reserve 25 for auth) | Under Resend free 100/day; counters reset at **midnight America/Chicago**; trimmed notify emails stop first |
+| Push / day | 2000 | Same Central midnight reset as email |
 | Magic-link rate limits | 1/min · 5/hour per email · 10/hour per IP | D1 `auth_rate_limits` |
 
 `GET /api/usage` is **admin-only** (Admin → Usage, and the You page panel for super admins). Cap enforcement still runs for everyone. **Do not raise caps above free-tier ceilings** unless you accept paid R2.
+
+### Timezone
+
+All user-facing times are **US Central** (`America/Chicago`, CST/CDT). APIs return timestamps as ISO 8601 UTC with a trailing `Z`; legacy D1 `datetime('now')` strings without a zone are treated as UTC when serializing. Daily **email**, **push**, and **per-user photo upload** caps reset at **midnight Central**.
 
 ---
 

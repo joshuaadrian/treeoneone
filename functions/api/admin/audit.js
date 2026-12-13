@@ -1,5 +1,6 @@
 import { requireAdmin } from '../../lib/auth.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
+import { toUtcIso } from '../../lib/time.js';
 
 export async function onRequestOptions(context) {
   return optionsResponse(context.request, context.env);
@@ -28,7 +29,7 @@ export async function onRequestGet(context) {
       targetType: row.target_type,
       targetId: row.target_id,
       detail: row.detail ? JSON.parse(row.detail) : null,
-      createdAt: row.created_at,
+      createdAt: toUtcIso(row.created_at),
       actor: row.actor_id
         ? { id: row.actor_id, email: row.actor_email, name: row.actor_name }
         : null,

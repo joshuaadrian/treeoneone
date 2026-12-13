@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.13] - 2026-12-13
+
+### Fixed
+
+- Display times in US Central (`America/Chicago`): API timestamps are ISO 8601 UTC with `Z`; the client formats with `Intl` + a `CT` suffix. Legacy D1 `datetime('now')` strings without a zone are parsed as UTC (fixes “2:53 AM” for an 8:53 PM CST report)
+
+### Changed
+
+- Daily email, push, and per-user photo upload caps reset at midnight Central (documented in README)
+
 ## [2.0.12] - 2026-12-13
 
 ### Changed

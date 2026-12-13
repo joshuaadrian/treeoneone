@@ -67,6 +67,7 @@ export async function onRequestPost(context) {
         const content = cleanedUpEmail({
           address: existing.address,
           afterPhotoUrl,
+          trimmedAt: spot.trimmedAt || new Date(),
         });
         await sendEmail(env, { to: existing.notify_email, ...content });
       } catch (emailError) {

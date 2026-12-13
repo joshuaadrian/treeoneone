@@ -1,3 +1,5 @@
+import { parseUtc } from './time.js';
+
 export function randomId() {
   return crypto.randomUUID();
 }
@@ -27,5 +29,7 @@ export function toIso(date) {
 }
 
 export function isExpired(iso) {
-  return new Date(iso).getTime() <= Date.now();
+  const d = parseUtc(iso);
+  if (!d) return true;
+  return d.getTime() <= Date.now();
 }

@@ -1,5 +1,6 @@
 import { avatarFields } from './avatar.js';
 import { addDays, isExpired, randomId, randomToken, sha256, toIso } from './crypto.js';
+import { parseUtc, toUtcIso } from './time.js';
 
 export const SESSION_COOKIE = 'too_session';
 export const ROLES = {
@@ -78,10 +79,10 @@ export function serializeUser(row) {
     name: row.name,
     role: row.role || ROLES.USER,
     status: row.status || STATUSES.ACTIVE,
-    lastActiveAt: row.last_active_at || null,
-    createdAt: row.created_at || null,
+    lastActiveAt: toUtcIso(row.last_active_at),
+    createdAt: toUtcIso(row.created_at),
     avatarUrl: av.avatarUrl,
-    avatarUpdatedAt: av.avatarUpdatedAt,
+    avatarUpdatedAt: toUtcIso(av.avatarUpdatedAt) || av.avatarUpdatedAt,
   };
 }
 
@@ -143,7 +144,7 @@ export async function getSessionUser(env, request) {
   }
 
   // Throttle last_active writes lightly: update when missing or older than ~5 minutes.
-  const last = row.last_active_at ? new Date(row.last_active_at).getTime() : 0;
+  const last = row.last_active_at ? parseUtc(row.last_active_at)?.getTime() || 0 : 0;
   if (!last || Date.now() - last > 5 * 60_000) {
     await touchLastActive(env, row.id);
   }

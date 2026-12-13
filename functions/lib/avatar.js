@@ -1,4 +1,5 @@
 import { recordStorageDelta, recordClassA } from './usage.js';
+import { toUtcIso } from './time.js';
 
 export const AVATAR_MAX_BYTES = 200 * 1024;
 export const AVATAR_ALLOWED = new Set(['image/webp', 'image/jpeg', 'image/jpg', 'image/png']);
@@ -6,7 +7,7 @@ export const AVATAR_DAILY_CAP = 10;
 
 export function avatarPublicUrl(userId, updatedAt) {
   if (!userId || !updatedAt) return null;
-  const v = encodeURIComponent(String(updatedAt));
+  const v = encodeURIComponent(String(toUtcIso(updatedAt) || updatedAt));
   return `/api/avatars/${encodeURIComponent(userId)}?v=${v}`;
 }
 
@@ -14,10 +15,11 @@ export function avatarFields(row) {
   if (!row?.avatar_key) {
     return { avatarKey: null, avatarUpdatedAt: null, avatarUrl: null };
   }
+  const updatedAt = toUtcIso(row.avatar_updated_at) || row.avatar_updated_at || null;
   return {
     avatarKey: row.avatar_key,
-    avatarUpdatedAt: row.avatar_updated_at || null,
-    avatarUrl: avatarPublicUrl(row.id, row.avatar_updated_at || row.avatar_key),
+    avatarUpdatedAt: updatedAt,
+    avatarUrl: avatarPublicUrl(row.id, updatedAt || row.avatar_key),
   };
 }
 

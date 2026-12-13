@@ -12,6 +12,7 @@ const SHELL = [
   `/scripts/geolocation.js?v=${ASSET_V}`,
   `/scripts/install.js?v=${ASSET_V}`,
   `/scripts/notifications.js?v=${ASSET_V}`,
+  `/scripts/time.js?v=${ASSET_V}`,
   `/manifest.webmanifest?v=${ASSET_V}`,
   '/images/logo.svg',
   '/images/tree-one.png',

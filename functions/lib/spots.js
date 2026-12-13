@@ -1,3 +1,5 @@
+import { toUtcIso } from './time.js';
+
 export async function attachPhotos(env, spots, { includeEmails = false } = {}) {
   if (!spots.length) return spots;
 
@@ -19,7 +21,7 @@ export async function attachPhotos(env, spots, { includeEmails = false } = {}) {
       kind: photo.kind,
       contentType: photo.content_type,
       url: `/api/photos/${photo.id}`,
-      createdAt: photo.created_at,
+      createdAt: toUtcIso(photo.created_at),
     });
     bySpot.set(photo.spot_id, list);
   }
@@ -38,7 +40,7 @@ export function serializeSpot(row, { includeEmails = false } = {}) {
     // Public display label — never email for non-admins
     out.displayName = name || (includeEmails && email ? email : 'A TreeOneOne neighbor');
     if (avatarKey) {
-      const v = encodeURIComponent(String(avatarUpdatedAt || avatarKey));
+      const v = encodeURIComponent(String(toUtcIso(avatarUpdatedAt) || avatarUpdatedAt || avatarKey));
       out.avatarUrl = `/api/avatars/${encodeURIComponent(id)}?v=${v}`;
     } else {
       out.avatarUrl = null;
@@ -53,7 +55,7 @@ export function serializeSpot(row, { includeEmails = false } = {}) {
     description: row.description,
     notifyEmail: includeEmails ? row.notify_email || null : undefined,
     status: row.status,
-    createdAt: row.created_at,
+    createdAt: toUtcIso(row.created_at),
     createdBy: person(
       row.created_by,
       row.creator_email,
@@ -61,7 +63,7 @@ export function serializeSpot(row, { includeEmails = false } = {}) {
       row.creator_avatar_key,
       row.creator_avatar_updated_at
     ),
-    trimmedAt: row.trimmed_at || null,
+    trimmedAt: toUtcIso(row.trimmed_at),
     trimmedBy: person(
       row.trimmed_by,
       row.trimmer_email,

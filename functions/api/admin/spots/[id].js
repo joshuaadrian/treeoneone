@@ -110,6 +110,7 @@ export async function onRequestPatch(context) {
         const content = cleanedUpEmail({
           address: spot.address,
           afterPhotoUrl: after ? `${appUrl}${after.url}` : null,
+          trimmedAt: spot.trimmedAt || new Date(),
         });
         await sendEmail(env, { to: existing.notify_email, ...content });
       } catch (emailErr) {

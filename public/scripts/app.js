@@ -11,6 +11,9 @@ import {
 } from './geolocation.js';
 import { initInstallCta } from './install.js';
 import { handleNotificationDeepLink, initNotifications } from './notifications.js';
+import { formatCentral, formatRelativeCentral, parseUtc } from './time.js';
+
+const formatDate = formatCentral;
 
 const state = {
   user: null,
@@ -73,21 +76,6 @@ function toast(message, ms = 2800) {
   toast._t = setTimeout(() => {
     el.hidden = true;
   }, ms);
-}
-
-function formatDate(iso) {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  } catch {
-    return iso;
-  }
 }
 
 function setView(name, { updateUrl = true } = {}) {
@@ -273,7 +261,7 @@ function renderUsage() {
   }
   const emailEl = $('#usageEmail');
   if (emailEl && u.email) {
-    emailEl.textContent = `Email today (UTC ${u.email.day}): ${u.email.used}/${u.email.cap} (last ${u.email.authReserve} reserved for sign-in)`;
+    emailEl.textContent = `Email today (CT ${u.email.day}): ${u.email.used}/${u.email.cap} (last ${u.email.authReserve} reserved for sign-in)`;
   }
 }
 
@@ -1350,7 +1338,7 @@ function readPendingLogin() {
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (!data?.id || !data?.expiresAt) return null;
-    if (new Date(data.expiresAt).getTime() <= Date.now()) {
+    if ((parseUtc(data.expiresAt)?.getTime() || 0) <= Date.now()) {
       sessionStorage.removeItem(PENDING_LOGIN_KEY);
       return null;
     }
@@ -1444,7 +1432,7 @@ async function pollPendingLoginOnce() {
     schedulePendingLoginPoll(3000);
     return;
   }
-  if (new Date(pending.expiresAt).getTime() <= Date.now()) {
+  if ((parseUtc(pending.expiresAt)?.getTime() || 0) <= Date.now()) {
     clearPendingLogin();
     stopPendingLoginPoll();
     const handoff = $('#loginHandoffStatus');
@@ -1870,6 +1858,7 @@ async function boot() {
     api,
     toast,
     formatDate,
+    formatRelative: formatRelativeCentral,
     escapeHtml,
     state,
     refreshUsage,
