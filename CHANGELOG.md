@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.27] - 2026-12-13
+
+### Fixed
+
+- Main map startup fit uses continuous zoom (`zoomSnap` 0, button step 0.5) so the priority circle can sit about 8px inside the free map instead of flooring to a quarter step.
+- Sign-in Turnstile renders once, only while the sign-in view is visible. Errors reset the widget and show “Verification failed — tap to try again,” including a note about browser device emulation. PIN requests are not sent without a fresh token, and a second click cannot reuse it. Server returns `turnstile_missing`, `turnstile_failed`, or `turnstile_reused`.
+- Display font: Typekit’s Lisbeth WOFF2 failed Chrome’s font sanitizer (`OTS … decompressed size`). Same face is now a self-hosted WOFF2 with a normal brotli transform, served without a stacked Content-Encoding.
+
 ## [2.0.26] - 2026-12-13
 
 ### Changed

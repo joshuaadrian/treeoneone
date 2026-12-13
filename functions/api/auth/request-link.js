@@ -236,7 +236,11 @@ export async function onRequestPost(context) {
     return genericOk(request, env, expiresAt);
   } catch (error) {
     console.error('request-link error', error);
-    if (error.code === 'turnstile_missing' || error.code === 'turnstile_failed') {
+    if (
+      error.code === 'turnstile_missing' ||
+      error.code === 'turnstile_failed' ||
+      error.code === 'turnstile_reused'
+    ) {
       await logAuthAbuse(env, {
         kind: 'send_block',
         reason: error.code,

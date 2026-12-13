@@ -122,8 +122,32 @@ function reportClientError(err, extra = {}) {
   }
 }
 
-window.addEventListener('error', (e) => reportClientError(e.error || e.message));
-window.addEventListener('unhandledrejection', (e) => reportClientError(e.reason));
+function isTurnstileNoise(err) {
+  const name = err?.name || '';
+  const msg = String(err?.message || err || '');
+  return (
+    name === 'TurnstileError' ||
+    msg.includes('TurnstileError') ||
+    msg.includes('[Cloudflare Turnstile]')
+  );
+}
+
+window.addEventListener('error', (e) => {
+  if (isTurnstileNoise(e.error) || isTurnstileNoise(e.message)) {
+    e.preventDefault?.();
+    handleTurnstileClientError();
+    return;
+  }
+  reportClientError(e.error || e.message);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  if (isTurnstileNoise(e.reason)) {
+    e.preventDefault?.();
+    handleTurnstileClientError();
+    return;
+  }
+  reportClientError(e.reason);
+});
 
 
 const state = {
@@ -218,10 +242,6 @@ function toast(message, ms = 2800) {
 }
 
 function setView(name, { updateUrl = true } = {}) {
-  if (name === 'account') {
-    mountTurnstile().catch(() => {});
-    if (state.user) ensureHomeMap();
-  }
   if (name === 'admin') {
     const isAdmin =
       state.user?.role === 'admin' || state.user?.role === 'super_admin';
@@ -245,6 +265,15 @@ function setView(name, { updateUrl = true } = {}) {
   $$('.too-desk-nav__link').forEach((tab) => {
     tab.classList.toggle('is-active', tab.dataset.nav === name);
   });
+  if (name === 'account') {
+    if (state.user) ensureHomeMap();
+    // Mount only after the view is visible — rendering into [hidden] breaks Turnstile.
+    requestAnimationFrame(() => {
+      syncTurnstileMount();
+    });
+  } else {
+    destroyTurnstile();
+  }
   if (name === 'map' && state.map) {
     setTimeout(() => state.map.invalidateSize(), 80);
   }
@@ -382,6 +411,7 @@ function syncAuthUi() {
     admin?.syncAdminVisibility();
   }
   syncHomeUi();
+  syncTurnstileMount();
   // Refresh notification panel when auth changes
   window.dispatchEvent(new CustomEvent('too:auth'));
 }
@@ -988,9 +1018,10 @@ function initMap() {
   state.map = L.map('map', {
     zoomControl: false,
     attributionControl: true,
-    // Fractional zoom so fitBounds can land on the priority circle
-    // instead of jumping a full integer level out.
-    zoomSnap: 0.25,
+    // Continuous zoom so startup fitBounds can sit ~8px inside the free
+    // map instead of flooring to a quarter-step (which left a wide margin).
+    // +/- buttons still jump half a level; pinch stays continuous.
+    zoomSnap: 0,
     zoomDelta: 0.5,
     zoomAnimation: !reduced,
     fadeAnimation: !reduced,
@@ -2098,6 +2129,28 @@ function distributePin(digits, startIdx = 0) {
 
 let turnstileWidgetId = null;
 let turnstileScriptPromise = null;
+let turnstileMounting = false;
+let turnstileToken = '';
+let pinRequestInFlight = false;
+
+const TURNSTILE_EMULATION_HINT =
+  'If you’re using browser device emulation, turn it off and try again.';
+
+function turnstileSitekey() {
+  return (
+    window.__TURNSTILE_SITE_KEY ||
+    document.querySelector('meta[name="turnstile-sitekey"]')?.content ||
+    '0x4AAAAAAGtGwachHxxw8qly'
+  );
+}
+
+function signInViewVisible() {
+  const view = $('#view-account');
+  const signedOut = $('#accountSignedOut');
+  const host = $('#turnstileHost');
+  if (!view || view.hidden || !host || signedOut?.hidden) return false;
+  return host.getClientRects().length > 0;
+}
 
 function loadTurnstileScript() {
   if (window.turnstile) return Promise.resolve();
@@ -2106,36 +2159,100 @@ function loadTurnstileScript() {
     const s = document.createElement('script');
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     s.async = true;
+    s.defer = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Turnstile failed to load'));
+    s.onerror = () => {
+      turnstileScriptPromise = null;
+      reject(new Error('Turnstile failed to load'));
+    };
     document.head.appendChild(s);
   });
   return turnstileScriptPromise;
 }
 
-async function mountTurnstile() {
+function destroyTurnstile() {
+  if (window.turnstile && turnstileWidgetId != null) {
+    try {
+      window.turnstile.remove(turnstileWidgetId);
+    } catch {
+      /* ignore */
+    }
+  }
+  turnstileWidgetId = null;
+  turnstileToken = '';
   const host = $('#turnstileHost');
-  if (!host || turnstileWidgetId != null) return;
-  const sitekey =
-    window.__TURNSTILE_SITE_KEY ||
-    document.querySelector('meta[name="turnstile-sitekey"]')?.content ||
-    '0x4AAAAAAGtGwachHxxw8qly';
-  try {
-    await loadTurnstileScript();
-  } catch (err) {
-    console.warn(err);
+  if (host) host.replaceChildren();
+}
+
+function handleTurnstileClientError() {
+  turnstileToken = '';
+  const status = $('#loginStatus');
+  if (status) {
+    status.textContent = `Verification failed — tap to try again. ${TURNSTILE_EMULATION_HINT}`;
+  }
+  const btn = $('#turnstileRetryBtn');
+  if (btn) btn.hidden = false;
+  if (window.turnstile && turnstileWidgetId != null) {
+    try {
+      window.turnstile.reset(turnstileWidgetId);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function syncTurnstileMount() {
+  if (signInViewVisible()) {
+    mountTurnstile().catch((err) => {
+      console.warn(err?.message || err);
+      handleTurnstileClientError();
+    });
     return;
   }
-  if (!window.turnstile || turnstileWidgetId != null) return;
-  turnstileWidgetId = window.turnstile.render(host, {
-    sitekey,
-    theme: 'light',
-    size: 'flexible',
-    appearance: 'interaction-only',
-  });
+  if (turnstileWidgetId != null) destroyTurnstile();
+}
+
+async function mountTurnstile() {
+  if (!signInViewVisible() || turnstileWidgetId != null || turnstileMounting) return;
+  turnstileMounting = true;
+  try {
+    await loadTurnstileScript();
+    if (!signInViewVisible() || turnstileWidgetId != null || !window.turnstile) return;
+    const host = $('#turnstileHost');
+    host.replaceChildren();
+    try {
+      turnstileWidgetId = window.turnstile.render(host, {
+        sitekey: turnstileSitekey(),
+        theme: 'light',
+        size: 'flexible',
+        appearance: 'interaction-only',
+        retry: 'auto',
+        'refresh-expired': 'auto',
+        callback: (token) => {
+          turnstileToken = token || '';
+          const btn = $('#turnstileRetryBtn');
+          if (btn) btn.hidden = true;
+        },
+        'expired-callback': () => {
+          turnstileToken = '';
+        },
+        'error-callback': () => {
+          handleTurnstileClientError();
+        },
+      });
+    } catch (err) {
+      if (isTurnstileNoise(err) || err) handleTurnstileClientError();
+    }
+  } catch (err) {
+    handleTurnstileClientError();
+    throw err;
+  } finally {
+    turnstileMounting = false;
+  }
 }
 
 function getTurnstileToken() {
+  if (turnstileToken) return turnstileToken;
   if (turnstileWidgetId == null || !window.turnstile) return '';
   try {
     return window.turnstile.getResponse(turnstileWidgetId) || '';
@@ -2145,6 +2262,7 @@ function getTurnstileToken() {
 }
 
 function resetTurnstile() {
+  turnstileToken = '';
   if (turnstileWidgetId == null || !window.turnstile) return;
   try {
     window.turnstile.reset(turnstileWidgetId);
@@ -2153,41 +2271,85 @@ function resetTurnstile() {
   }
 }
 
+async function waitForTurnstileToken(ms = 4000) {
+  const start = Date.now();
+  let token = getTurnstileToken();
+  while (!token && Date.now() - start < ms) {
+    await new Promise((r) => setTimeout(r, 150));
+    token = getTurnstileToken();
+  }
+  return token;
+}
+
+function turnstileUiMessage(err) {
+  const code = err?.data?.code || '';
+  if (code === 'turnstile_missing' || code === 'turnstile_failed' || code === 'turnstile_reused') {
+    return `Verification failed — tap to try again. ${TURNSTILE_EMULATION_HINT}`;
+  }
+  return err?.message || 'Could not send PIN';
+}
+
 async function requestLoginPin({ statusEl } = {}) {
+  if (pinRequestInFlight) return null;
+  pinRequestInFlight = true;
   const status = statusEl || $('#loginStatus');
+  const submit = $('#loginSubmitBtn');
   const email = $('#loginEmail').value.trim();
   const name = $('#loginName').value.trim();
   const website = $('#loginWebsite')?.value || '';
-  if (status) status.textContent = 'Sending PIN…';
-  await mountTurnstile();
-  let token = getTurnstileToken();
-  if (!token && window.turnstile && turnstileWidgetId != null) {
-    await new Promise((r) => setTimeout(r, 400));
-    token = getTurnstileToken();
+  if (submit) submit.disabled = true;
+  try {
+    if (status) status.textContent = 'Sending PIN…';
+    await mountTurnstile();
+    const token = await waitForTurnstileToken();
+    if (!token) {
+      if (status) {
+        status.textContent = `Complete the security check, then try again. ${TURNSTILE_EMULATION_HINT}`;
+      }
+      const btn = $('#turnstileRetryBtn');
+      if (btn) btn.hidden = false;
+      return null;
+    }
+    // Drop the client copy before the request so a second submit cannot reuse it.
+    turnstileToken = '';
+    resetTurnstile();
+    const data = await api('/api/auth/request-link', {
+      method: 'POST',
+      body: {
+        email,
+        name: name || null,
+        turnstileToken: token,
+        website,
+      },
+    });
+    if (status) {
+      status.textContent =
+        data?.message || 'If that email can receive mail, a sign-in PIN is on the way.';
+    }
+    const retry = $('#turnstileRetryBtn');
+    if (retry) retry.hidden = true;
+    toast('Check your email for a PIN');
+    showLoginCodePanel(email);
+    const cooldown = Number(data?.cooldownSec) || 60;
+    startResendCooldown(cooldown);
+    return data;
+  } finally {
+    pinRequestInFlight = false;
+    if (submit) submit.disabled = false;
   }
-  const data = await api('/api/auth/request-link', {
-    method: 'POST',
-    body: {
-      email,
-      name: name || null,
-      turnstileToken: token,
-      website,
-    },
-  });
-  if (status) {
-    status.textContent =
-      data?.message || 'If that email can receive mail, a sign-in PIN is on the way.';
-  }
-  toast('Check your email for a PIN');
-  showLoginCodePanel(email);
-  const cooldown = Number(data?.cooldownSec) || 60;
-  startResendCooldown(cooldown);
-  resetTurnstile();
-  return data;
 }
 
 function wireAuth() {
   wirePinInputs();
+
+  $('#turnstileRetryBtn')?.addEventListener('click', () => {
+    const btn = $('#turnstileRetryBtn');
+    if (btn) btn.hidden = true;
+    const status = $('#loginStatus');
+    if (status) status.textContent = '';
+    destroyTurnstile();
+    mountTurnstile().catch(() => handleTurnstileClientError());
+  });
 
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2195,8 +2357,13 @@ function wireAuth() {
     try {
       await requestLoginPin({ statusEl: status });
     } catch (err) {
-      status.textContent = err.message || 'Could not send PIN';
+      if (status) status.textContent = turnstileUiMessage(err);
       resetTurnstile();
+      const code = err?.data?.code || '';
+      if (code.startsWith('turnstile_')) {
+        const btn = $('#turnstileRetryBtn');
+        if (btn) btn.hidden = false;
+      }
     }
   });
 
@@ -2236,10 +2403,10 @@ function wireAuth() {
   $('#loginPinResend')?.addEventListener('click', async () => {
     const status = $('#loginCodeStatus');
     try {
-      await requestLoginPin({ statusEl: status });
-      if (status) status.textContent = 'New PIN sent — check your email.';
+      const data = await requestLoginPin({ statusEl: status });
+      if (data && status) status.textContent = 'New PIN sent — check your email.';
     } catch (err) {
-      if (status) status.textContent = err.message || 'Could not resend PIN';
+      if (status) status.textContent = turnstileUiMessage(err);
       resetTurnstile();
     }
   });

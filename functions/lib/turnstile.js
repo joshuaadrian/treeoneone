@@ -37,10 +37,16 @@ export async function verifyTurnstile(env, token, ip) {
 
   const data = await res.json().catch(() => ({}));
   if (!data?.success) {
-    const err = new Error('Security check failed. Refresh and try again.');
+    const codes = data?.['error-codes'] || [];
+    const reused = codes.includes('timeout-or-duplicate');
+    const err = new Error(
+      reused
+        ? 'That security check was already used. Tap to try again.'
+        : 'Security check failed. Tap to try again.'
+    );
     err.status = 403;
-    err.code = 'turnstile_failed';
-    err.codes = data?.['error-codes'];
+    err.code = reused ? 'turnstile_reused' : 'turnstile_failed';
+    err.codes = codes;
     throw err;
   }
   return { ok: true, hostname: data.hostname };

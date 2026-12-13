@@ -28,8 +28,6 @@
   <link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>
   <link rel="preconnect" href="https://b.tile.openstreetmap.org" crossorigin>
   <link rel="preconnect" href="https://c.tile.openstreetmap.org" crossorigin>
-  <link rel="preconnect" href="https://use.typekit.net" crossorigin>
-  <link rel="preconnect" href="https://p.typekit.net" crossorigin>
   <title>TreeOneOne</title>
   <link rel="manifest" href="/manifest.webmanifest?v=__ASSET_V__">
   <link rel="icon" href="/favicon.ico?v=__ASSET_V__" sizes="any">
@@ -37,7 +35,6 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=__ASSET_V__">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=__ASSET_V__">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=__ASSET_V__">
-  <link rel="stylesheet" href="https://use.typekit.net/ouq7jki.css">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css?v=__ASSET_V__">
   <link rel="stylesheet" href="/styles/app.css?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/app.js?v=__ASSET_V__">
@@ -230,7 +227,10 @@
               <input type="text" id="loginWebsite" name="website" tabindex="-1" autocomplete="off">
             </div>
             <div id="turnstileHost" class="too-turnstile" aria-label="Security check"></div>
-            <button type="submit" class="too-btn too-btn--primary too-btn--block">Email me a PIN</button>
+            <button type="button" class="too-btn too-btn--outline too-btn--block" id="turnstileRetryBtn" hidden>
+              Try verification again
+            </button>
+            <button type="submit" class="too-btn too-btn--primary too-btn--block" id="loginSubmitBtn">Email me a PIN</button>
             <p id="loginStatus" class="too-hint" aria-live="polite"></p>
           </form>
 
