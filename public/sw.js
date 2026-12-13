@@ -21,6 +21,8 @@ const SHELL = [
   '/images/tree-two.webp',
   `/vendor/leaflet/leaflet.css?v=${ASSET_V}`,
   `/vendor/leaflet/leaflet.js?v=${ASSET_V}`,
+  `/vendor/leaflet.markercluster/MarkerCluster.css?v=${ASSET_V}`,
+  `/vendor/leaflet.markercluster/leaflet.markercluster.js?v=${ASSET_V}`,
 ];
 
 self.addEventListener('install', (event) => {

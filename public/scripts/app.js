@@ -587,6 +587,52 @@ function pinIcon(status) {
   });
 }
 
+/** Cluster bubble: count + magenta / green / split ring by child mix. */
+function clusterIcon(cluster) {
+  const children = cluster.getAllChildMarkers();
+  let needs = 0;
+  let trimmed = 0;
+  for (const marker of children) {
+    if (marker.options?.spotStatus === 'trimmed') trimmed += 1;
+    else needs += 1;
+  }
+  const total = children.length;
+  const needsPct = total ? Math.round((needs / total) * 100) : 100;
+  let tone = 'mixed';
+  if (trimmed === 0) tone = 'needs';
+  else if (needs === 0) tone = 'trimmed';
+  const size = total < 10 ? 40 : total < 40 ? 48 : 56;
+  const label = `${total} spot${total === 1 ? '' : 's'}`;
+  return L.divIcon({
+    className: 'too-cluster-wrap',
+    html: `<div class="too-cluster too-cluster--${tone}" style="--size:${size}px;--needs-pct:${needsPct}" role="img" aria-label="${escapeHtml(label)}"><span class="too-cluster__count">${total}</span></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+}
+
+function createSpotClusterGroup() {
+  const reduced = prefersReducedMotion();
+  return L.markerClusterGroup({
+    maxClusterRadius: 50,
+    disableClusteringAtZoom: 17,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+    zoomToBoundsOnClick: true,
+    animate: !reduced,
+    animateAddingMarkers: false,
+    chunkedLoading: true,
+    chunkInterval: 200,
+    chunkDelay: 50,
+    spiderLegPolylineOptions: {
+      weight: 1.5,
+      color: '#2d3235',
+      opacity: 0.45,
+    },
+    iconCreateFunction: clusterIcon,
+  });
+}
+
 function homePinIcon() {
   return L.divIcon({
     className: '',
@@ -1023,6 +1069,8 @@ function initMap() {
     // +/- buttons still jump half a level; pinch stays continuous.
     zoomSnap: 0,
     zoomDelta: 0.5,
+    // Finite maxZoom required by Leaflet.markercluster.
+    maxZoom: 19,
     zoomAnimation: !reduced,
     fadeAnimation: !reduced,
     markerZoomAnimation: !reduced,
@@ -1033,7 +1081,7 @@ function initMap() {
 
   addConfiguredBasemap(state.map);
 
-  state.markers = L.layerGroup().addTo(state.map);
+  state.markers = createSpotClusterGroup().addTo(state.map);
 
   state.map.on('moveend', () => saveMapView(state.map));
 
@@ -1048,6 +1096,7 @@ function renderMapMarkers() {
   state.markers.clearLayers();
   state.markerById = new Map();
   const bounds = [];
+  const layers = [];
 
   const reduced = prefersReducedMotion();
   const saved = readSavedMapView();
@@ -1061,6 +1110,8 @@ function renderMapMarkers() {
       title,
       alt: title,
       keyboard: true,
+      spotStatus: spot.status === 'trimmed' ? 'trimmed' : 'needs_trimming',
+      spotId: spot.id,
     });
     marker.bindPopup(
       `<strong>${escapeHtml(spot.address || 'Spot')}</strong><br>${statusLabel}`
@@ -1069,9 +1120,13 @@ function renderMapMarkers() {
       highlightMapSidebarItem(spot.id);
       openSpot(spot.id);
     });
-    state.markers.addLayer(marker);
+    layers.push(marker);
     state.markerById.set(spot.id, marker);
     bounds.push([spot.lat, spot.lng]);
+  }
+
+  if (layers.length) {
+    state.markers.addLayers(layers);
   }
 
   // Prefer private home / saved view over auto-fitting markers.
@@ -1131,11 +1186,25 @@ function focusSpotOnMap(spotId, { open = false } = {}) {
   highlightMapSidebarItem(spotId);
   const marker = state.markerById.get(spotId);
   const spot = (state.mapSpots || []).find((s) => s.id === spotId);
+  const afterVisible = () => {
+    try {
+      marker?.openPopup?.();
+    } catch {
+      /* ignore */
+    }
+    if (open) openSpot(spotId);
+  };
+  if (marker && state.map && typeof state.markers?.zoomToShowLayer === 'function') {
+    state.markers.zoomToShowLayer(marker, afterVisible);
+    return;
+  }
   if (marker && state.map) {
     const ll = marker.getLatLng();
     state.map.setView(ll, Math.max(state.map.getZoom(), 15), { animate: true });
-    marker.openPopup();
-  } else if (spot?.lat != null && spot?.lng != null && state.map) {
+    afterVisible();
+    return;
+  }
+  if (spot?.lat != null && spot?.lng != null && state.map) {
     state.map.setView([spot.lat, spot.lng], 15, { animate: true });
   }
   if (open) openSpot(spotId);

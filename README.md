@@ -21,7 +21,7 @@ The app is built to stay on Cloudflare’s **free tier**: storage and R2 op caps
 | Data | Cloudflare D1 (`treeoneone_db`) |
 | Photos | Cloudflare R2 (`treeoneone-photos`, binding **`PHOTOS`**) |
 | Email | Resend (`notifications@treeoneone.org`) |
-| Map | Leaflet + OpenStreetMap raster tiles |
+| Map | Leaflet + OpenStreetMap / CARTO tiles; pin clustering via vendored Leaflet.markercluster |
 | Frontend | Vanilla JS/CSS PWA — same Typekit fonts (`lisbeth-display`, Barlow), tree art, logo, and green / pink / yellow palette |
 
 ---
