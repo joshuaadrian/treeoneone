@@ -1,12 +1,15 @@
 import {
   AUSTIN,
   HOME_ZOOM,
+  PRIORITY_RADIUS_CHOICES_M,
   addBasemapLayer,
   defaultMapConfig,
   distanceKm,
   isFarFromAustin,
   isWithinHomeBounds,
+  normalizePriorityRadiusM,
   userHomePoint,
+  userPriorityRadiusM,
   withAustinDefault,
 } from './austin.js';
 import { initialsFromUser, openAvatarCropper, shrinkAvatarFile } from './avatar.js';
@@ -139,7 +142,8 @@ const state = {
   detailMarker: null,
   homeMap: null,
   homeMarker: null,
-  ownerHomeMarker: null,
+  /** Owner-only priority-radius circle on the main map (not a pin). */
+  ownerHomeCircle: null,
   mapFilter: 'needs_trimming',
   pendingPhotos: [],
   trimPhoto: null,
@@ -553,12 +557,12 @@ function pinIcon(status) {
   });
 }
 
-function homePinIcon({ map = false } = {}) {
+function homePinIcon() {
   return L.divIcon({
     className: '',
-    html: `<div class="too-home-pin${map ? ' too-home-pin--map' : ''}" title="Home"></div>`,
-    iconSize: map ? [14, 14] : [18, 18],
-    iconAnchor: map ? [7, 7] : [9, 9],
+    html: `<div class="too-home-pin" title="Home"></div>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
   });
 }
 
@@ -568,26 +572,61 @@ function formatHomeStatus(home) {
   return `Starting point: ${label}`;
 }
 
-function syncOwnerHomeMarker() {
+function milesLabel(m) {
+  if (m <= 900) return '0.5 mi';
+  if (m <= 2000) return '1 mi';
+  return '2 mi';
+}
+
+function priorityCircleStyle() {
+  // Light gray wash + soft stroke — reads on warm Voyager labels-under tiles.
+  return {
+    color: '#6b7280',
+    weight: 1.5,
+    opacity: 0.55,
+    fillColor: '#9ca3af',
+    fillOpacity: 0.22,
+    interactive: false,
+    className: 'too-home-radius-circle',
+  };
+}
+
+function syncOwnerHomeCircle() {
   if (!state.map || typeof L === 'undefined') return;
   const home = userHomePoint(state.user);
   if (!home) {
-    if (state.ownerHomeMarker) {
-      state.map.removeLayer(state.ownerHomeMarker);
-      state.ownerHomeMarker = null;
+    if (state.ownerHomeCircle) {
+      state.map.removeLayer(state.ownerHomeCircle);
+      state.ownerHomeCircle = null;
     }
     return;
   }
-  if (state.ownerHomeMarker) {
-    state.ownerHomeMarker.setLatLng([home.lat, home.lng]);
+  const radiusM = userPriorityRadiusM(state.user);
+  if (state.ownerHomeCircle) {
+    state.ownerHomeCircle.setLatLng([home.lat, home.lng]);
+    state.ownerHomeCircle.setRadius(radiusM);
   } else {
-    state.ownerHomeMarker = L.marker([home.lat, home.lng], {
-      icon: homePinIcon({ map: true }),
-      interactive: false,
-      keyboard: false,
-      zIndexOffset: -200,
-    }).addTo(state.map);
+    state.ownerHomeCircle = L.circle(
+      [home.lat, home.lng],
+      { radius: radiusM, ...priorityCircleStyle() }
+    ).addTo(state.map);
   }
+}
+
+function fitMapToPriorityRadius({ animate = false } = {}) {
+  if (!state.map || typeof L === 'undefined') return false;
+  const home = userHomePoint(state.user);
+  if (!home) return false;
+  syncOwnerHomeCircle();
+  const bounds = state.ownerHomeCircle
+    ? state.ownerHomeCircle.getBounds()
+    : L.latLng(home.lat, home.lng).toBounds(userPriorityRadiusM(state.user) * 2);
+  state.map.fitBounds(bounds, {
+    padding: [28, 28],
+    maxZoom: 16,
+    animate,
+  });
+  return true;
 }
 
 function applyHomeMapView({ force = false } = {}) {
@@ -596,9 +635,29 @@ function applyHomeMapView({ force = false } = {}) {
   const home = userHomePoint(state.user);
   if (!home) return;
   if (state.homeViewApplied && !force) return;
-  state.map.setView([home.lat, home.lng], HOME_ZOOM, { animate: false });
+  fitMapToPriorityRadius({ animate: false });
   state.homeViewApplied = true;
-  syncOwnerHomeMarker();
+}
+
+function syncPriorityRadiusUi() {
+  const select = $('#prefNearbyRadius');
+  if (!select) return;
+  const hasHome = Boolean(userHomePoint(state.user));
+  const current = userPriorityRadiusM(state.user);
+  const choices = PRIORITY_RADIUS_CHOICES_M;
+  if (!select.options.length || select.options.length !== choices.length) {
+    select.innerHTML = choices
+      .map(
+        (m) =>
+          `<option value="${m}" ${m === current ? 'selected' : ''}>${milesLabel(m)}</option>`
+      )
+      .join('');
+  } else {
+    select.value = String(current);
+  }
+  select.disabled = !hasHome;
+  const hint = $('#homeRadiusHint');
+  if (hint) hint.hidden = hasHome;
 }
 
 function defaultSubmitCenter() {
@@ -655,7 +714,8 @@ function syncHomeUi() {
   const addr = $('#homeAddress');
   if (addr && home?.label && !addr.value) addr.value = home.label;
   if (state.user) ensureHomeMap();
-  syncOwnerHomeMarker();
+  syncPriorityRadiusUi();
+  syncOwnerHomeCircle();
 }
 
 async function saveHomePoint({ lat, lng, label = null } = {}) {
@@ -675,7 +735,7 @@ async function clearHomePoint() {
   if (data?.user) state.user = data.user;
   else if (state.user) state.user.home = null;
   syncHomeUi();
-  syncOwnerHomeMarker();
+  syncOwnerHomeCircle();
 }
 
 function homePromptSeenKey() {
@@ -817,6 +877,36 @@ function wireHomePoint() {
   $$('[data-close-home-prompt]').forEach((el) => {
     el.addEventListener('click', () => dismissHomePrompt());
   });
+
+  $('#prefNearbyRadius')?.addEventListener('change', async (e) => {
+    const radiusM = normalizePriorityRadiusM(e.target.value);
+    if (!userHomePoint(state.user)) {
+      syncPriorityRadiusUi();
+      return;
+    }
+    try {
+      const data = await api('/api/push/prefs', {
+        method: 'PUT',
+        body: { nearbyRadiusM: radiusM },
+      });
+      if (state.user) {
+        state.user.priorityRadiusM =
+          data?.prefs?.nearbyRadiusM != null
+            ? normalizePriorityRadiusM(data.prefs.nearbyRadiusM)
+            : radiusM;
+      }
+      syncPriorityRadiusUi();
+      syncOwnerHomeCircle();
+    } catch (err) {
+      toast(err.message || 'Could not save priority radius');
+      syncPriorityRadiusUi();
+    }
+  });
+
+  window.addEventListener('too:priority-radius', () => {
+    syncPriorityRadiusUi();
+    syncOwnerHomeCircle();
+  });
 }
 
 function addMapLegend(map) {
@@ -900,7 +990,7 @@ function renderMapMarkers() {
 
   // Prefer private home / saved view over auto-fitting markers.
   if (userHomePoint(state.user) || saved) {
-    syncOwnerHomeMarker();
+    syncOwnerHomeCircle();
     return;
   }
 
@@ -909,7 +999,7 @@ function renderMapMarkers() {
   } else if (bounds.length === 1) {
     state.map.setView(bounds[0], 15, { animate: !reduced });
   }
-  syncOwnerHomeMarker();
+  syncOwnerHomeCircle();
 }
 
 function renderMapSidebar() {
@@ -2472,7 +2562,7 @@ async function boot() {
   } else {
     state.homeViewApplied = true;
   }
-  syncOwnerHomeMarker();
+  syncOwnerHomeCircle();
   maybePromptHomePoint();
 
   if (state.user?.role === 'admin' || state.user?.role === 'super_admin') {

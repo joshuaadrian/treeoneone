@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.25] - 2026-12-13
+
+### Changed
+
+- **Priority radius** lives under Starting point on You (same `nearby_radius_m` value nearby push uses). Main map shows an owner-only light-gray circle sized to that radius (replacing the yellow home dot), fits bounds to it on startup, and updates live when the radius changes. Notifications section points to Starting point for the radius.
+
 ## [2.0.24] - 2026-12-13
 
 ### Changed

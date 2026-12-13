@@ -109,6 +109,9 @@ export function serializeUser(row, { includeHome = false } = {}) {
             label: row.home_label ? String(row.home_label) : null,
           }
         : null;
+    // Same stored value as notification_prefs.nearby_radius_m (default 1 mi).
+    const radius = Number(row.nearby_radius_m);
+    user.priorityRadiusM = Number.isFinite(radius) && radius > 0 ? radius : 1609;
   }
   return user;
 }
@@ -145,9 +148,11 @@ export async function getSessionUser(env, request) {
     `SELECT s.id AS session_id, s.expires_at,
             u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
             u.avatar_key, u.avatar_updated_at,
-            u.home_lat, u.home_lng, u.home_label
+            u.home_lat, u.home_lng, u.home_label,
+            np.nearby_radius_m
      FROM sessions s
      JOIN app_users u ON u.id = s.user_id
+     LEFT JOIN notification_prefs np ON np.user_id = u.id
      WHERE s.token_hash = ?`
   )
     .bind(tokenHash)

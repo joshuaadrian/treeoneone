@@ -1726,22 +1726,9 @@ a {
   accent-color: var(--green-400);
 }
 
-.too-notify__nested {
-  margin-left: 28px;
-  display: grid;
-  gap: 8px;
-}
-
-.too-notify__home-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.too-notify__home-actions .too-btn {
-  min-height: 40px;
-  padding: 8px 12px;
-  font-size: 0.75rem;
+.too-notify__radius-note {
+  margin: -4px 0 12px;
+  padding-left: 2px;
 }
 
 /* Private starting point (You page) */
@@ -1800,10 +1787,19 @@ a {
     0 2px 8px rgba(0, 0, 0, 0.22);
 }
 
-.too-home-pin--map {
-  width: 14px;
-  height: 14px;
-  opacity: 0.92;
+.too-home__radius {
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.too-home__radius select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.too-home__radius select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .too-a2hs__tree {

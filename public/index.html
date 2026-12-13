@@ -286,7 +286,7 @@
           <div class="too-home" id="homePanel">
             <h2 class="too-usage__title">Starting point</h2>
             <p class="too-hint">
-              Private to you. The map and Submit open here. Nearby alerts can use the same pin.
+              Private to you. The map and Submit open here. Nearby alerts use the same point.
             </p>
             <p class="too-home__status" id="homeStatus" aria-live="polite">No starting point yet.</p>
             <div class="too-field">
@@ -300,6 +300,16 @@
               <button type="button" class="too-btn too-btn--outline" id="homeGpsBtn">Use my location</button>
               <button type="button" class="too-btn too-btn--primary" id="homeSaveBtn">Save starting point</button>
               <button type="button" class="too-btn too-btn--outline" id="homeClearBtn" hidden>Clear</button>
+            </div>
+            <div class="too-field too-home__radius" id="homeRadiusField">
+              <label for="prefNearbyRadius">Priority radius</label>
+              <select id="prefNearbyRadius" aria-label="Priority radius around your starting point"></select>
+              <p class="too-hint">
+                The area around your home you care about most. Frames the map and nearby-spot notifications.
+              </p>
+              <p class="too-hint" id="homeRadiusHint" hidden>
+                Set a starting point first to choose a priority radius.
+              </p>
             </div>
             <p class="too-hint" id="homeFormStatus" aria-live="polite"></p>
           </div>
@@ -331,17 +341,9 @@
               <input type="checkbox" id="prefNearby">
               <span>New spot near my home</span>
             </label>
-            <div class="too-notify__nested">
-              <label class="too-field">
-                <span class="too-label">Nearby radius</span>
-                <select id="prefNearbyRadius" aria-label="Nearby alert radius"></select>
-              </label>
-              <p class="too-hint" id="prefHomeStatus"></p>
-              <div class="too-notify__home-actions">
-                <button type="button" class="too-btn too-btn--outline" id="prefUseLocation">Use GPS</button>
-                <button type="button" class="too-btn too-btn--outline" id="prefUseMapCenter">Use map center</button>
-              </div>
-            </div>
+            <p class="too-hint too-notify__radius-note">
+              Nearby alerts use your Starting point and Priority radius above.
+            </p>
             <label class="too-notify__row">
               <input type="checkbox" id="prefAllAustin">
               <span>Any new spot in Austin</span>

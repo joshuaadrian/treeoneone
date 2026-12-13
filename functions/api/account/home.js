@@ -44,9 +44,12 @@ export async function onRequestPut(context) {
     const home = await setUserHome(env, user.id, { lat, lng, label });
 
     const row = await env.DB.prepare(
-      `SELECT id, email, name, role, status, last_active_at, created_at,
-              avatar_key, avatar_updated_at, home_lat, home_lng, home_label
-       FROM app_users WHERE id = ?`
+      `SELECT u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
+              u.avatar_key, u.avatar_updated_at, u.home_lat, u.home_lng, u.home_label,
+              np.nearby_radius_m
+       FROM app_users u
+       LEFT JOIN notification_prefs np ON np.user_id = u.id
+       WHERE u.id = ?`
     )
       .bind(user.id)
       .first();
@@ -72,9 +75,12 @@ export async function onRequestDelete(context) {
     await clearUserHome(env, user.id);
 
     const row = await env.DB.prepare(
-      `SELECT id, email, name, role, status, last_active_at, created_at,
-              avatar_key, avatar_updated_at, home_lat, home_lng, home_label
-       FROM app_users WHERE id = ?`
+      `SELECT u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
+              u.avatar_key, u.avatar_updated_at, u.home_lat, u.home_lng, u.home_label,
+              np.nearby_radius_m
+       FROM app_users u
+       LEFT JOIN notification_prefs np ON np.user_id = u.id
+       WHERE u.id = ?`
     )
       .bind(user.id)
       .first();

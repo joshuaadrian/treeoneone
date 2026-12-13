@@ -1,10 +1,3 @@
-import {
-  GEO_DENIED_HINT,
-  accuracyLabel,
-  ensureLocationConsent,
-  getCurrentPositionWithRetry,
-} from './geolocation.js';
-
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -40,10 +33,10 @@ export function initNotifications(deps) {
   let prefs = null;
   let busy = false;
 
-  function milesLabel(m) {
-    if (m <= 900) return '0.5 mi';
-    if (m <= 2000) return '1 mi';
-    return '2 mi';
+  function syncRadiusOntoUser() {
+    if (!state.user || !prefs) return;
+    state.user.priorityRadiusM = prefs.nearbyRadiusM;
+    window.dispatchEvent(new CustomEvent('too:priority-radius'));
   }
 
   function render() {
@@ -98,24 +91,6 @@ export function initNotifications(deps) {
 
     const adminRow = $('#prefAdminRow');
     if (adminRow) adminRow.hidden = !prefs.canAdminEvents;
-
-    const radius = $('#prefNearbyRadius');
-    if (radius) {
-      radius.innerHTML = (prefs.radiusChoicesM || [805, 1609, 3219])
-        .map(
-          (m) =>
-            `<option value="${m}" ${Number(prefs.nearbyRadiusM) === m ? 'selected' : ''}>${milesLabel(m)}</option>`
-        )
-        .join('');
-    }
-
-    const homeStatus = $('#prefHomeStatus');
-    if (homeStatus) {
-      homeStatus.textContent =
-        prefs.homeLat != null && prefs.homeLng != null
-          ? `Home pin: ${Number(prefs.homeLat).toFixed(4)}, ${Number(prefs.homeLng).toFixed(4)}`
-          : 'No home location yet — set one for nearby alerts.';
-    }
   }
 
   async function loadPrefs() {
@@ -127,6 +102,7 @@ export function initNotifications(deps) {
     try {
       const data = await api('/api/push/prefs');
       prefs = data.prefs;
+      syncRadiusOntoUser();
     } catch (err) {
       prefs = null;
       const status = $('#notifyStatus');
@@ -152,6 +128,7 @@ export function initNotifications(deps) {
       };
       const data = await api('/api/push/prefs', { method: 'PUT', body });
       prefs = data.prefs;
+      syncRadiusOntoUser();
       render();
     } catch (err) {
       toast(err.message || 'Could not save preferences');
@@ -215,58 +192,6 @@ export function initNotifications(deps) {
   $('#prefAdminEvents')?.addEventListener('change', (e) =>
     savePrefs({ adminEvents: e.target.checked })
   );
-  $('#prefNearbyRadius')?.addEventListener('change', (e) =>
-    savePrefs({ nearbyRadiusM: Number(e.target.value) })
-  );
-
-  $('#prefUseLocation')?.addEventListener('click', async () => {
-    if (!navigator.geolocation) {
-      toast('Geolocation not available');
-      return;
-    }
-    const consent = await ensureLocationConsent({ context: 'nearby' });
-    if (consent === 'denied') {
-      toast(GEO_DENIED_HINT, 5200);
-      const homeStatus = $('#prefHomeStatus');
-      if (homeStatus) homeStatus.textContent = GEO_DENIED_HINT;
-      return;
-    }
-    if (consent === 'skip') {
-      toast('You can set home from the map center anytime');
-      return;
-    }
-    try {
-      const pos = await getCurrentPositionWithRetry();
-      const acc = accuracyLabel(pos.coords);
-      await savePrefs({
-        homeLat: pos.coords.latitude,
-        homeLng: pos.coords.longitude,
-        nearby: true,
-      });
-      toast(`Home location set from GPS${acc}`);
-      if (state.map) {
-        state.map.setView([pos.coords.latitude, pos.coords.longitude], 15);
-      }
-    } catch (err) {
-      if (err?.code === 1) {
-        toast(GEO_DENIED_HINT, 5200);
-        const homeStatus = $('#prefHomeStatus');
-        if (homeStatus) homeStatus.textContent = GEO_DENIED_HINT;
-        return;
-      }
-      toast('Couldn’t find your location — try again or use map center');
-    }
-  });
-
-  $('#prefUseMapCenter')?.addEventListener('click', async () => {
-    if (!state.map) {
-      toast('Open the Map tab first');
-      return;
-    }
-    const c = state.map.getCenter();
-    await savePrefs({ homeLat: c.lat, homeLng: c.lng, nearby: true });
-    toast('Home location set from map center');
-  });
 
   window.addEventListener('too:auth', () => {
     loadPrefs();

@@ -172,6 +172,16 @@ export const HOME_BOUNDS = {
 
 export const HOME_ZOOM = 14;
 
+/** Allowed priority / nearby-notification radii (meters). */
+export const PRIORITY_RADIUS_CHOICES_M = [805, 1609, 3219];
+export const DEFAULT_PRIORITY_RADIUS_M = 1609;
+
+export function normalizePriorityRadiusM(value) {
+  const n = Number(value);
+  if (PRIORITY_RADIUS_CHOICES_M.includes(n)) return n;
+  return DEFAULT_PRIORITY_RADIUS_M;
+}
+
 export function isWithinHomeBounds(lat, lng) {
   const la = Number(lat);
   const ln = Number(lng);
@@ -191,4 +201,9 @@ export function userHomePoint(user) {
   const lng = Number(h.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   return { lat, lng, label: h.label || null };
+}
+
+/** Owner priority radius in meters (shared with nearby push prefs). */
+export function userPriorityRadiusM(user) {
+  return normalizePriorityRadiusM(user?.priorityRadiusM);
 }
