@@ -1,5 +1,6 @@
 import { createAdminController } from './admin.js';
 import { AUSTIN, isFarFromAustin } from './austin.js';
+import { initInstallCta } from './install.js';
 
 const state = {
   user: null,
@@ -86,6 +87,8 @@ function setView(name) {
   if (name === 'submit') syncSubmitGate();
   if (name === 'admin') admin?.onEnterAdmin();
   history.replaceState(null, '', `#${name}`);
+  // Keep A2HS banner in sync with the active view (map/list only)
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 function syncAuthUi() {
@@ -704,6 +707,7 @@ async function boot() {
   wireListFilters();
   wireAuth();
   wireSubmit();
+  initInstallCta({ toast });
   initMap();
   registerSw();
   handleAuthQuery();

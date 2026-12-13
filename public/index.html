@@ -149,6 +149,13 @@
           <p class="too-hint">Logged-in folks can submit spots and mark them trimmed.</p>
         </div>
 
+        <div class="too-a2hs-account">
+          <button type="button" class="too-btn too-btn--outline too-btn--block" id="a2hsAccountBtn">
+            Add to Home Screen
+          </button>
+          <p class="too-hint" id="a2hsAccountHint" hidden></p>
+        </div>
+
         <div class="too-usage" id="usagePanel" aria-live="polite">
           <h2 class="too-usage__title">Free-tier headroom</h2>
           <p class="too-hint">We cap ourselves under Cloudflare’s free R2 plan so this never turns into a bill.</p>
@@ -220,6 +227,44 @@
     </div>
   </div>
 
+  <!-- Add to Home Screen guide -->
+  <div
+    id="a2hsBanner"
+    class="too-a2hs-banner"
+    hidden
+    role="region"
+    aria-label="Add TreeOneOne to your home screen"
+  >
+    <img class="too-a2hs-banner__art" src="/images/tree-one.png" alt="" width="56" height="72">
+    <div class="too-a2hs-banner__copy">
+      <p class="too-a2hs-banner__title">Keep TreeOneOne handy</p>
+      <p class="too-a2hs-banner__text">Add it to your home screen for one-tap branch spotting.</p>
+    </div>
+    <div class="too-a2hs-banner__actions">
+      <button type="button" class="too-btn too-btn--primary too-a2hs-banner__cta" data-a2hs-open>
+        How to
+      </button>
+      <button type="button" class="too-a2hs-banner__dismiss" data-a2hs-dismiss aria-label="Dismiss add to home screen tip">
+        ×
+      </button>
+    </div>
+  </div>
+
+  <div id="a2hsSheet" class="too-modal" hidden>
+    <div class="too-modal__backdrop" data-close-a2hs></div>
+    <div
+      class="too-modal__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="a2hsSheetTitle"
+      tabindex="-1"
+    >
+      <button type="button" class="too-modal__close" data-close-a2hs aria-label="Close add to home screen guide">×</button>
+      <h2 id="a2hsSheetTitle" class="too-title too-title--sm">Add to Home Screen</h2>
+      <div id="a2hsSheetBody"></div>
+    </div>
+  </div>
+
   <nav class="too-tabbar" aria-label="Primary">
     <button type="button" class="too-tab is-active" data-nav="map">
       <span class="too-tab__icon" aria-hidden="true">
@@ -256,6 +301,6 @@
   <div id="toast" class="too-toast" hidden role="status" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script type="module" src="/scripts/app.js?v=3.1.0"></script>
+  <script type="module" src="/scripts/app.js?v=__ASSET_V__"></script>
 </body>
 </html>
