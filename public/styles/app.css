@@ -1302,6 +1302,52 @@ a {
   z-index: 1;
 }
 
+.too-spot-detail__address {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: -2px 0 0;
+  padding: 2px 2px 0;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  border-radius: 10px;
+}
+
+.too-spot-detail__address:hover,
+.too-spot-detail__address:focus-visible {
+  color: var(--green-700, #3d6a08);
+  outline: none;
+}
+
+.too-spot-detail__address:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green-400) 45%, transparent);
+}
+
+.too-spot-detail__address-pin {
+  flex: 0 0 auto;
+  display: inline-flex;
+  margin-top: 2px;
+  color: var(--pink-400);
+}
+
+.too-spot-detail__address-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.too-spot-detail__address-hint {
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gray-400);
+}
+
 .too-spot-detail__status {
   display: inline-flex;
   align-items: center;

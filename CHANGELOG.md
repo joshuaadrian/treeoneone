@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.12] - 2026-12-13
+
+### Changed
+
+- Spot detail: show the submitter’s address prominently under the map (pin + Directions link to Apple Maps on iOS / Google Maps otherwise). If the stored address is empty or the bare Austin fallback, reverse-geocode (or show coordinates) for the title and address line instead of “Austin, TX”
+
 ## [2.0.11] - 2026-12-13
 
 ### Fixed

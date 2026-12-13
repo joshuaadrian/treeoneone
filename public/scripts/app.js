@@ -559,6 +559,87 @@ function destroyDetailMap() {
   }
 }
 
+/** Bare city / city+state defaults — not a real submitter street address. */
+function isAustinFallbackAddress(address) {
+  const s = String(address || '').trim();
+  if (!s) return true;
+  if (/^Austin$/i.test(s)) return true;
+  if (/^Austin,?\s*TX\.?$/i.test(s)) return true;
+  if (/^Austin,\s*Texas\.?$/i.test(s)) return true;
+  return false;
+}
+
+function formatCoordsLabel(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+}
+
+function prefersAppleMaps() {
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/i.test(ua)) return true;
+  // iPadOS 13+ may report as Mac with touch
+  if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
+  return false;
+}
+
+/** Directions deep link: Apple Maps on iOS, Google Maps otherwise. */
+function mapsDirectionsUrl({ address, lat, lng }) {
+  const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+  if (prefersAppleMaps()) {
+    if (hasCoords) return `https://maps.apple.com/?daddr=${lat},${lng}`;
+    return `https://maps.apple.com/?daddr=${encodeURIComponent(address || '')}`;
+  }
+  if (hasCoords) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  }
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    address || ''
+  )}`;
+}
+
+/**
+ * Prefer the exact address the submitter entered. If empty / Austin fallback,
+ * use reverse-geocoded label or coordinates — never a bare "Austin, TX".
+ */
+async function resolveSpotDisplayAddress(spot) {
+  const stored = String(spot.address || '').trim();
+  if (stored && !isAustinFallbackAddress(stored)) {
+    return { label: stored, source: 'stored' };
+  }
+  if (Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+    try {
+      const data = await api(
+        `/api/geocode?lat=${encodeURIComponent(spot.lat)}&lng=${encodeURIComponent(spot.lng)}`
+      );
+      if (data?.address && !isAustinFallbackAddress(data.address)) {
+        return { label: data.address, source: 'reverse' };
+      }
+    } catch {
+      /* offline / geocoder */
+    }
+    const coords = formatCoordsLabel(spot.lat, spot.lng);
+    if (coords) return { label: coords, source: 'coords' };
+  }
+  return { label: stored || 'Unknown location', source: 'fallback' };
+}
+
+function spotAddressLinkHtml(label, spot) {
+  const href = mapsDirectionsUrl({
+    address: label,
+    lat: spot.lat,
+    lng: spot.lng,
+  });
+  return `<a class="too-spot-detail__address" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
+    <span class="too-spot-detail__address-pin" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" focusable="false">
+        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/>
+      </svg>
+    </span>
+    <span class="too-spot-detail__address-text">${escapeHtml(label)}</span>
+    <span class="too-spot-detail__address-hint">Directions</span>
+  </a>`;
+}
+
 function initDetailMap(spot) {
   destroyDetailMap();
   const el = $('#spotDetailMap');
@@ -671,7 +752,8 @@ async function openSpot(id, { pushUrl = true } = {}) {
   const { spot } = await api(`/api/spots/${id}`);
   const sheet = $('#spotSheet');
   const body = $('#spotSheetBody');
-  const title = spot.address || 'Spot';
+  const display = await resolveSpotDisplayAddress(spot);
+  const title = display.label || 'Spot';
   $('#spotSheetTitle').textContent = title;
   $('#spotSheetTitle').title = title;
 
@@ -679,8 +761,8 @@ async function openSpot(id, { pushUrl = true } = {}) {
   const statusClass = spot.status === 'trimmed' ? 'trimmed' : 'needs';
   const distance = formatDistanceAway(spot);
 
+  // Address is shown prominently under the map — omit duplicate from the dl.
   const rows = [
-    ['Address', escapeHtml(spot.address || '—')],
     ['Status', escapeHtml(statusLabel)],
     ['Reported', escapeHtml(formatDate(spot.createdAt) || '—')],
     ['Reported by', personWithAvatarHtml(spot.createdBy)],
@@ -698,6 +780,7 @@ async function openSpot(id, { pushUrl = true } = {}) {
   body.innerHTML = `
     <div class="too-spot-detail">
       <div id="spotDetailMap" class="too-spot-detail__map" role="img" aria-label="Map of this spot"></div>
+      ${spotAddressLinkHtml(display.label, spot)}
       <p class="too-spot-detail__status">
         <span class="too-spot-detail__status-dot too-spot-detail__status-dot--${statusClass}" aria-hidden="true"></span>
         ${escapeHtml(statusLabel)}
