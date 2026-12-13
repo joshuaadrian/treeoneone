@@ -18,13 +18,14 @@ export async function onRequestGet(context) {
   }
 
   try {
-    const userId = await consumeLoginToken(env, token);
-    if (!userId) {
+    const consumed = await consumeLoginToken(env, token);
+    if (!consumed?.userId) {
       return redirect(`${appUrl}/?auth=invalid`);
     }
 
-    const session = await createSession(env, userId);
-    return redirect(`${appUrl}/?auth=ok`, 302, {
+    const session = await createSession(env, consumed.userId);
+    // Landing tells Safari users to switch back to the home-screen app for handoff.
+    return redirect(`${appUrl}/?auth=signed-in`, 302, {
       'Set-Cookie': sessionCookieHeader(session.token, request, env),
     });
   } catch (error) {

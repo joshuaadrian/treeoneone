@@ -237,21 +237,70 @@ export async function findOrCreateUser(env, email, name = null) {
   };
 }
 
+const MAX_CODE_ATTEMPTS = 5;
+
+/** Cryptographically random 6-digit code (000000–999999). */
+export function generateLoginCode() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(arr[0] % 1_000_000).padStart(6, '0');
+}
+
 export async function createLoginToken(env, userId) {
   const token = randomToken(32);
   const tokenHash = await sha256(token);
+  const code = generateLoginCode();
+  const codeHash = await sha256(code);
   const id = randomId();
   const expiresAt = toIso(new Date(Date.now() + LOGIN_TOKEN_MINUTES * 60_000));
+  const pendingId = randomToken(24);
+  const pendingHash = await sha256(pendingId);
 
   await env.DB.prepare(
-    `INSERT INTO login_tokens (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)`
+    `INSERT INTO login_tokens (id, user_id, token_hash, code_hash, attempt_count, expires_at)
+     VALUES (?, ?, ?, ?, 0, ?)`
   )
-    .bind(id, userId, tokenHash, expiresAt)
+    .bind(id, userId, tokenHash, codeHash, expiresAt)
     .run();
 
-  return { token, expiresAt };
+  await env.DB.prepare(
+    `INSERT INTO pending_logins (id, login_token_id, user_id, status, expires_at)
+     VALUES (?, ?, ?, 'pending', ?)`
+  )
+    .bind(pendingHash, id, userId, expiresAt)
+    .run();
+
+  return { token, code, pendingId, expiresAt, loginTokenId: id };
 }
 
+async function loadActiveUserForToken(env, userId) {
+  const user = await env.DB.prepare(
+    `SELECT id, status, email FROM app_users WHERE id = ?`
+  )
+    .bind(userId)
+    .first();
+
+  if (!user || user.status === STATUSES.BANNED || user.status === STATUSES.SUSPENDED) {
+    return null;
+  }
+  return user;
+}
+
+/** Mark any pending handoff rows for this login token as approved. */
+export async function approvePendingForLoginToken(env, loginTokenId) {
+  if (!loginTokenId) return;
+  await env.DB.prepare(
+    `UPDATE pending_logins
+     SET status = 'approved'
+     WHERE login_token_id = ? AND status = 'pending'`
+  )
+    .bind(loginTokenId)
+    .run();
+}
+
+/**
+ * Consume a magic-link token. Returns { userId, loginTokenId } or null.
+ */
 export async function consumeLoginToken(env, token) {
   const tokenHash = await sha256(token);
   const row = await env.DB.prepare(
@@ -264,13 +313,90 @@ export async function consumeLoginToken(env, token) {
   if (row.used_at) return null;
   if (isExpired(row.expires_at)) return null;
 
+  const user = await loadActiveUserForToken(env, row.user_id);
+  if (!user) return null;
+
+  await env.DB.prepare(`UPDATE login_tokens SET used_at = datetime('now') WHERE id = ?`)
+    .bind(row.id)
+    .run();
+
+  await applySuperAdminEmail(env, user.id, user.email);
+  await approvePendingForLoginToken(env, row.id);
+  return { userId: row.user_id, loginTokenId: row.id };
+}
+
+/**
+ * Verify a 6-digit email code for an address. Same single-use token as the link.
+ * @returns {{ userId: string, loginTokenId: string } | null}
+ */
+export async function consumeLoginCode(env, email, code) {
+  const normalized = String(email || '')
+    .trim()
+    .toLowerCase();
+  const digits = String(code || '')
+    .replace(/\D/g, '')
+    .slice(0, 6);
+  if (!normalized || digits.length !== 6) {
+    const err = new Error('Enter the 6-digit code from your email.');
+    err.status = 400;
+    err.code = 'invalid_code_format';
+    throw err;
+  }
+
   const user = await env.DB.prepare(
-    `SELECT id, status, email FROM app_users WHERE id = ?`
+    `SELECT id, email, status FROM app_users WHERE email = ?`
   )
-    .bind(row.user_id)
+    .bind(normalized)
     .first();
 
   if (!user || user.status === STATUSES.BANNED || user.status === STATUSES.SUSPENDED) {
+    return null;
+  }
+
+  const row = await env.DB.prepare(
+    `SELECT id, user_id, code_hash, attempt_count, expires_at, used_at
+     FROM login_tokens
+     WHERE user_id = ? AND used_at IS NULL
+     ORDER BY created_at DESC
+     LIMIT 1`
+  )
+    .bind(user.id)
+    .first();
+
+  if (!row || !row.code_hash) return null;
+  if (isExpired(row.expires_at)) return null;
+
+  if ((row.attempt_count || 0) >= MAX_CODE_ATTEMPTS) {
+    await env.DB.prepare(
+      `UPDATE login_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`
+    )
+      .bind(row.id)
+      .run();
+    const err = new Error('Too many incorrect codes. Request a new sign-in email.');
+    err.status = 429;
+    err.code = 'code_locked';
+    throw err;
+  }
+
+  const codeHash = await sha256(digits);
+  if (codeHash !== row.code_hash) {
+    const next = (row.attempt_count || 0) + 1;
+    if (next >= MAX_CODE_ATTEMPTS) {
+      await env.DB.prepare(
+        `UPDATE login_tokens
+         SET attempt_count = ?, used_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(next, row.id)
+        .run();
+      const err = new Error('Too many incorrect codes. Request a new sign-in email.');
+      err.status = 429;
+      err.code = 'code_locked';
+      throw err;
+    }
+    await env.DB.prepare(`UPDATE login_tokens SET attempt_count = ? WHERE id = ?`)
+      .bind(next, row.id)
+      .run();
     return null;
   }
 
@@ -279,7 +405,65 @@ export async function consumeLoginToken(env, token) {
     .run();
 
   await applySuperAdminEmail(env, user.id, user.email);
-  return row.user_id;
+  await approvePendingForLoginToken(env, row.id);
+  // Code was entered in the original app context — claim handoff so poll stops cleanly.
+  await env.DB.prepare(
+    `UPDATE pending_logins
+     SET status = 'claimed', claimed_at = datetime('now')
+     WHERE login_token_id = ? AND status IN ('pending', 'approved')`
+  )
+    .bind(row.id)
+    .run();
+
+  return { userId: row.user_id, loginTokenId: row.id };
+}
+
+/**
+ * Poll a pending login handoff. Only the client that holds pendingId can claim.
+ * @returns {{ status: string, userId?: string }}
+ */
+export async function pollPendingLogin(env, pendingId) {
+  const id = String(pendingId || '').trim();
+  if (!id || id.length < 16) {
+    return { status: 'invalid' };
+  }
+  const pendingHash = await sha256(id);
+  const row = await env.DB.prepare(
+    `SELECT id, user_id, status, expires_at, claimed_at
+     FROM pending_logins WHERE id = ?`
+  )
+    .bind(pendingHash)
+    .first();
+
+  if (!row) return { status: 'not_found' };
+  if (row.status === 'claimed') return { status: 'claimed' };
+  if (isExpired(row.expires_at)) return { status: 'expired' };
+  if (row.status === 'pending') return { status: 'pending' };
+
+  if (row.status !== 'approved') return { status: row.status || 'unknown' };
+
+  // Claim once: mark claimed then issue session for this context.
+  const claim = await env.DB.prepare(
+    `UPDATE pending_logins
+     SET status = 'claimed', claimed_at = datetime('now')
+     WHERE id = ? AND status = 'approved'`
+  )
+    .bind(row.id)
+    .run();
+
+  if (!claim.meta?.changes) {
+    return { status: 'claimed' };
+  }
+
+  const user = await loadActiveUserForToken(env, row.user_id);
+  if (!user) return { status: 'invalid' };
+
+  await applySuperAdminEmail(env, user.id, user.email);
+  return { status: 'approved', userId: row.user_id };
+}
+
+export function loginTokenTtlMinutes() {
+  return LOGIN_TOKEN_MINUTES;
 }
 
 export async function createSession(env, userId) {

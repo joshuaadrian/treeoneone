@@ -143,7 +143,7 @@
       <div class="too-sheet">
         <img class="too-sheet__tree" src="/images/tree-two.png" alt="">
         <h1 class="too-title" id="accountTitle">Sign in</h1>
-        <p class="too-lede too-lede--tight" id="accountLede">We’ll email you a magic link. No passwords to forget under a pile of leaves.</p>
+        <p class="too-lede too-lede--tight" id="accountLede">We’ll email a magic link and a 6-digit code. On iPhone, use the code (or open the link then switch back) so the home-screen app can sign in.</p>
 
         <div id="accountSignedOut">
           <form id="loginForm" class="too-form" novalidate>
@@ -158,6 +158,30 @@
             <button type="submit" class="too-btn too-btn--primary too-btn--block">Email me a link</button>
             <p id="loginStatus" class="too-hint" aria-live="polite"></p>
           </form>
+
+          <div id="loginCodePanel" class="too-login-code" hidden>
+            <p class="too-lede too-lede--tight">Check your email for the link — or enter the 6-digit code here (handy if Safari opened the mail instead of the home-screen app).</p>
+            <form id="loginCodeForm" class="too-form" novalidate>
+              <div class="too-field">
+                <label for="loginCode">Or enter the 6-digit code from the email</label>
+                <input
+                  type="text"
+                  id="loginCode"
+                  name="code"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  pattern="[0-9]*"
+                  maxlength="6"
+                  minlength="6"
+                  placeholder="••••••"
+                  required
+                >
+              </div>
+              <button type="submit" class="too-btn too-btn--primary too-btn--block">Sign in with code</button>
+              <p id="loginCodeStatus" class="too-hint" aria-live="polite"></p>
+            </form>
+            <p id="loginHandoffStatus" class="too-hint" aria-live="polite" hidden></p>
+          </div>
         </div>
 
         <div id="accountSignedIn" hidden>
@@ -296,6 +320,29 @@
       </div>
     </section>
   </main>
+
+  <!-- Magic-link Safari landing (after email link opens outside the home-screen app) -->
+  <div id="authHandoffSheet" class="too-modal" hidden>
+    <div class="too-modal__backdrop" data-close-auth-handoff></div>
+    <div
+      class="too-modal__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="authHandoffTitle"
+      tabindex="-1"
+    >
+      <button type="button" class="too-modal__close" data-close-auth-handoff aria-label="Close">×</button>
+      <img class="too-a2hs__tree" src="/images/tree-two.png" alt="">
+      <h2 id="authHandoffTitle" class="too-title too-title--sm">You're signed in</h2>
+      <p class="too-lede too-lede--tight">
+        If you're using the TreeOneOne app on your home screen, switch back to it now — it should finish signing you in automatically.
+      </p>
+      <p class="too-hint">You can also stay here in this browser; you're already signed in.</p>
+      <button type="button" class="too-btn too-btn--primary too-btn--block" data-close-auth-handoff data-nav="map">
+        Continue here
+      </button>
+    </div>
+  </div>
 
   <!-- Spot detail (mobile full-screen sheet / desktop dialog) -->
   <div id="spotSheet" class="too-modal too-spot-sheet" hidden>

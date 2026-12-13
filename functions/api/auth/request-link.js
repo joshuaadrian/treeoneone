@@ -67,11 +67,11 @@ export async function onRequestPost(context) {
     }
 
     const { user, created } = await findOrCreateUser(env, email, name);
-    const { token } = await createLoginToken(env, user.id);
+    const { token, code, pendingId, expiresAt } = await createLoginToken(env, user.id);
 
     const appUrl = getAppUrl(env, request);
     const link = `${appUrl}/api/auth/verify?token=${encodeURIComponent(token)}`;
-    const content = magicLinkEmail({ appUrl, link });
+    const content = magicLinkEmail({ appUrl, link, code });
 
     await sendEmail(env, { to: email, ...content, purpose: 'auth' });
 
@@ -85,7 +85,9 @@ export async function onRequestPost(context) {
 
     return jsonWithCors(request, env, {
       success: true,
-      message: 'Check your email for a sign-in link.',
+      message: 'Check your email for a sign-in link or 6-digit code.',
+      pendingId,
+      expiresAt,
     });
   } catch (error) {
     console.error('request-link error', error);

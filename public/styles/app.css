@@ -1025,6 +1025,27 @@ a {
   margin-top: 16px;
 }
 
+/* Sign-in code (iOS PWA / Safari split storage) */
+.too-login-code {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 2px dashed var(--green-200);
+  display: grid;
+  gap: 12px;
+}
+
+.too-login-code[hidden] {
+  display: none !important;
+}
+
+#loginCode {
+  font-size: 1.45rem;
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Spot detail sheet — full-screen on phones */
 .too-spot-sheet {
   align-items: stretch;

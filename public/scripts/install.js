@@ -1,5 +1,7 @@
 const STORAGE_KEY = 'too_a2hs_dismissed_at';
-const DISMISS_MS = 14 * 24 * 60 * 60 * 1000;
+const NEVER_KEY = 'too_a2hs_never';
+/** Soft dismiss used to be 14 days; persist dismisses permanently going forward. */
+const DISMISS_MS = Number.POSITIVE_INFINITY;
 
 const IOS_SHARE_SVG = `<svg class="too-ios-share" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
   <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
@@ -12,8 +14,17 @@ function isStandalone() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
     window.navigator.standalone === true
   );
+}
+
+function isAuthLanding() {
+  const params = new URLSearchParams(location.search);
+  const auth = params.get('auth');
+  if (auth === 'signed-in' || auth === 'ok') return true;
+  const sheet = document.getElementById('authHandoffSheet');
+  return Boolean(sheet && !sheet.hidden);
 }
 
 function detectPlatform() {
@@ -29,23 +40,49 @@ function detectPlatform() {
   return { isIos, isSafari, isAndroid };
 }
 
+function isNeverShow() {
+  try {
+    return localStorage.getItem(NEVER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function isDismissedRecently() {
+  if (isNeverShow()) return true;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return false;
+    if (raw === 'forever' || raw === '1') return true;
     const at = Number(raw);
     if (!Number.isFinite(at)) return false;
+    if (!Number.isFinite(DISMISS_MS)) return true;
     return Date.now() - at < DISMISS_MS;
   } catch {
     return false;
   }
 }
 
-function rememberDismiss() {
+function rememberDismiss({ permanent = true } = {}) {
   try {
-    localStorage.setItem(STORAGE_KEY, String(Date.now()));
+    if (permanent) {
+      localStorage.setItem(NEVER_KEY, '1');
+      localStorage.setItem(STORAGE_KEY, 'forever');
+    } else {
+      localStorage.setItem(STORAGE_KEY, String(Date.now()));
+    }
   } catch {
     /* private mode */
+  }
+}
+
+async function isInstalledRelatedApp() {
+  try {
+    if (!navigator.getInstalledRelatedApps) return false;
+    const apps = await navigator.getInstalledRelatedApps();
+    return Array.isArray(apps) && apps.length > 0;
+  } catch {
+    return false;
   }
 }
 
@@ -87,6 +124,7 @@ export function initInstallCta(opts = {}) {
 
   let deferredPrompt = null;
   let lastFocus = null;
+  let relatedInstalled = false;
   const platform = detectPlatform();
 
   function hideBanner() {
@@ -98,7 +136,7 @@ export function initInstallCta(opts = {}) {
   }
 
   function showBannerIfEligible() {
-    if (isStandalone() || isDismissedRecently()) {
+    if (isStandalone() || isDismissedRecently() || relatedInstalled || isAuthLanding()) {
       hideBanner();
       return;
     }
@@ -108,11 +146,19 @@ export function initInstallCta(opts = {}) {
   }
 
   function syncAccountEntry() {
-    if (isStandalone()) {
+    if (isStandalone() || relatedInstalled) {
       accountBtn.hidden = true;
       if (accountHint) {
         accountHint.hidden = false;
         accountHint.textContent = 'TreeOneOne is installed on this device.';
+      }
+      return;
+    }
+    if (isNeverShow()) {
+      accountBtn.hidden = true;
+      if (accountHint) {
+        accountHint.hidden = false;
+        accountHint.textContent = 'Home screen tip hidden. Clear site data to see it again.';
       }
       return;
     }
@@ -122,6 +168,23 @@ export function initInstallCta(opts = {}) {
 
   function fillSheetContent() {
     body.replaceChildren();
+
+    const alreadyBtn = `
+      <button type="button" class="too-btn too-btn--outline too-btn--block" id="a2hsAlreadyAdded">
+        I've already added it
+      </button>
+      <p class="too-hint">That permanently hides this tip in this browser.</p>
+    `;
+
+    function wireAlreadyAdded() {
+      body.querySelector('#a2hsAlreadyAdded')?.addEventListener('click', () => {
+        rememberDismiss({ permanent: true });
+        hideBanner();
+        closeSheet();
+        syncAccountEntry();
+        toast('Got it — tip won’t show again');
+      });
+    }
 
     if (platform.isIos && !platform.isSafari) {
       body.innerHTML = `
@@ -134,6 +197,7 @@ export function initInstallCta(opts = {}) {
         </ol>
         <button type="button" class="too-btn too-btn--primary too-btn--block" id="a2hsCopyLink">Copy treeoneone.org</button>
         <p class="too-hint" id="a2hsCopyStatus" aria-live="polite"></p>
+        ${alreadyBtn}
       `;
       body.querySelector('#a2hsCopyLink')?.addEventListener('click', async () => {
         const status = body.querySelector('#a2hsCopyStatus');
@@ -145,6 +209,7 @@ export function initInstallCta(opts = {}) {
           if (status) status.textContent = 'Could not copy — type treeoneone.org in Safari.';
         }
       });
+      wireAlreadyAdded();
       return;
     }
 
@@ -163,7 +228,9 @@ export function initInstallCta(opts = {}) {
         </ol>
         <p class="too-hint">Tip: Share lives at the bottom of Safari on iPhone (top on some iPads).</p>
         <p class="too-hint"><strong>Notifications:</strong> on iOS they only work after install — open the home-screen app, then turn them on under Account.</p>
+        ${alreadyBtn}
       `;
+      wireAlreadyAdded();
       return;
     }
 
@@ -173,6 +240,7 @@ export function initInstallCta(opts = {}) {
         <p class="too-lede too-lede--tight">Install TreeOneOne for a full-screen app icon and faster launches.</p>
         <button type="button" class="too-btn too-btn--primary too-btn--block" id="a2hsInstallBtn">Install TreeOneOne</button>
         <p class="too-hint">Or use your browser menu → <strong>Install app</strong> / <strong>Add to Home screen</strong>.</p>
+        ${alreadyBtn}
       `;
       body.querySelector('#a2hsInstallBtn')?.addEventListener('click', async () => {
         const promptEvent = deferredPrompt;
@@ -190,6 +258,7 @@ export function initInstallCta(opts = {}) {
           /* user dismissed */
         }
       });
+      wireAlreadyAdded();
       return;
     }
 
@@ -206,11 +275,13 @@ export function initInstallCta(opts = {}) {
         <li>Confirm — the name will be <strong>TreeOneOne</strong>.</li>
       </ol>
       <p class="too-hint">If you don’t see Install yet, keep browsing a bit and try again from Account.</p>
+      ${alreadyBtn}
     `;
+    wireAlreadyAdded();
   }
 
   function openSheet() {
-    if (isStandalone()) {
+    if (isStandalone() || relatedInstalled) {
       toast('Already installed');
       return;
     }
@@ -231,8 +302,9 @@ export function initInstallCta(opts = {}) {
 
   banner.querySelector('[data-a2hs-open]')?.addEventListener('click', () => openSheet());
   banner.querySelector('[data-a2hs-dismiss]')?.addEventListener('click', () => {
-    rememberDismiss();
+    rememberDismiss({ permanent: true });
     hideBanner();
+    syncAccountEntry();
   });
   accountBtn.addEventListener('click', () => openSheet());
 
@@ -260,7 +332,8 @@ export function initInstallCta(opts = {}) {
 
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
-    rememberDismiss();
+    relatedInstalled = true;
+    rememberDismiss({ permanent: true });
     hideBanner();
     closeSheet();
     syncAccountEntry();
@@ -273,9 +346,18 @@ export function initInstallCta(opts = {}) {
       closeSheet();
     }
     syncAccountEntry();
+    showBannerIfEligible();
   });
 
   window.addEventListener('hashchange', () => showBannerIfEligible());
+  window.addEventListener('too:auth-landing', () => showBannerIfEligible());
+
+  isInstalledRelatedApp().then((installed) => {
+    relatedInstalled = installed;
+    if (installed) rememberDismiss({ permanent: true });
+    showBannerIfEligible();
+    syncAccountEntry();
+  });
 
   showBannerIfEligible();
   syncAccountEntry();

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.9] - 2026-12-13
+
+### Added
+
+- Sign-in 6-digit one-time code in the same magic-link email (hashed in D1; 15 min; max 5 wrong attempts; IP rate-limit on verify); Account UI with `autocomplete="one-time-code"`
+- Cross-context handoff: `pendingId` from `POST /api/auth/request-link`, client polls `GET /api/auth/poll` every ~3s; opening the link in Safari signs that browser in and lets the home-screen app claim its own session once; landing copy tells you to switch back
+- Manifest: `launch_handler.client_mode: navigate-existing`, `handle_links: preferred`, `related_applications` for Android installed-app link capture / `getInstalledRelatedApps`
+
+### Fixed
+
+- Add to Home Screen tip never shows in standalone / on the magic-link landing; dismiss and “I've already added it” persist permanently; related-apps detection when supported
+
 ## [2.0.8] - 2026-12-13
 
 ### Added

@@ -8,6 +8,17 @@
   "orientation": "portrait-primary",
   "background_color": "#e3faba",
   "theme_color": "#83c30c",
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "handle_links": "preferred",
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://treeoneone.org/manifest.webmanifest"
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png?v=__ASSET_V__",

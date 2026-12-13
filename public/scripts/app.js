@@ -142,6 +142,7 @@ function syncAuthUi() {
     $('#accountTitle').textContent = 'You’re in';
     $('#accountLede').textContent =
       'Submit Austin spots, mark them trimmed, keep faces branch-free.';
+    hideLoginCodePanel();
   } else {
     chip.textContent = 'Sign in';
     chip.classList.remove('is-signed-in');
@@ -149,7 +150,7 @@ function syncAuthUi() {
     signedIn.hidden = true;
     $('#accountTitle').textContent = 'Sign in';
     $('#accountLede').textContent =
-      'We’ll email you a magic link. No passwords to forget under a pile of leaves.';
+      'We’ll email a magic link and a 6-digit code. On iPhone, use the code (or open the link then switch back) so the home-screen app can sign in.';
   }
   syncSubmitGate();
   const deletePanel = $('#deleteAccountPanel');
@@ -1206,6 +1207,160 @@ function wireDeleteAccount() {
   });
 }
 
+const PENDING_LOGIN_KEY = 'too_pending_login';
+
+function readPendingLogin() {
+  try {
+    const raw = sessionStorage.getItem(PENDING_LOGIN_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data?.id || !data?.expiresAt) return null;
+    if (new Date(data.expiresAt).getTime() <= Date.now()) {
+      sessionStorage.removeItem(PENDING_LOGIN_KEY);
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingLogin(pendingId, expiresAt, email) {
+  try {
+    sessionStorage.setItem(
+      PENDING_LOGIN_KEY,
+      JSON.stringify({ id: pendingId, expiresAt, email: email || null })
+    );
+  } catch {
+    /* private mode */
+  }
+}
+
+function clearPendingLogin() {
+  try {
+    sessionStorage.removeItem(PENDING_LOGIN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function showLoginCodePanel(email) {
+  const panel = $('#loginCodePanel');
+  if (!panel) return;
+  panel.hidden = false;
+  if (email) {
+    const emailInput = $('#loginEmail');
+    if (emailInput && !emailInput.value.trim()) emailInput.value = email;
+  }
+  const handoff = $('#loginHandoffStatus');
+  if (handoff) {
+    handoff.hidden = false;
+    handoff.textContent =
+      'Waiting for you to open the email link… you can also enter the code below.';
+  }
+}
+
+function hideLoginCodePanel() {
+  const panel = $('#loginCodePanel');
+  if (panel) panel.hidden = true;
+  const handoff = $('#loginHandoffStatus');
+  if (handoff) {
+    handoff.hidden = true;
+    handoff.textContent = '';
+  }
+}
+
+let pendingPollTimer = null;
+
+function stopPendingLoginPoll() {
+  if (pendingPollTimer) {
+    clearTimeout(pendingPollTimer);
+    pendingPollTimer = null;
+  }
+}
+
+async function onPendingLoginApproved() {
+  stopPendingLoginPoll();
+  clearPendingLogin();
+  hideLoginCodePanel();
+  try {
+    await refreshUser();
+  } catch {
+    /* ignore */
+  }
+  toast('Signed in — welcome');
+  setView('map');
+}
+
+function schedulePendingLoginPoll(delayMs = 3000) {
+  stopPendingLoginPoll();
+  pendingPollTimer = setTimeout(() => {
+    pollPendingLoginOnce().catch(() => {});
+  }, delayMs);
+}
+
+async function pollPendingLoginOnce() {
+  const pending = readPendingLogin();
+  if (!pending?.id) {
+    stopPendingLoginPoll();
+    return;
+  }
+  if (document.visibilityState === 'hidden') {
+    schedulePendingLoginPoll(3000);
+    return;
+  }
+  if (new Date(pending.expiresAt).getTime() <= Date.now()) {
+    clearPendingLogin();
+    stopPendingLoginPoll();
+    const handoff = $('#loginHandoffStatus');
+    if (handoff) {
+      handoff.hidden = false;
+      handoff.textContent = 'That sign-in email expired. Request a new link.';
+    }
+    return;
+  }
+
+  try {
+    const data = await api(`/api/auth/poll?id=${encodeURIComponent(pending.id)}`);
+    if (data.status === 'approved') {
+      await onPendingLoginApproved();
+      return;
+    }
+    if (data.status === 'claimed') {
+      clearPendingLogin();
+      stopPendingLoginPoll();
+      if (!state.user) {
+        try {
+          await refreshUser();
+        } catch {
+          /* ignore */
+        }
+      }
+      return;
+    }
+    if (data.status === 'expired' || data.status === 'not_found' || data.status === 'invalid') {
+      clearPendingLogin();
+      stopPendingLoginPoll();
+      const handoff = $('#loginHandoffStatus');
+      if (handoff) {
+        handoff.hidden = false;
+        handoff.textContent = 'Sign-in expired. Request a new link or enter a fresh code.';
+      }
+      return;
+    }
+  } catch (err) {
+    console.warn('pending login poll', err);
+  }
+  schedulePendingLoginPoll(3000);
+}
+
+function startPendingLoginPoll() {
+  const pending = readPendingLogin();
+  if (!pending?.id) return;
+  showLoginCodePanel(pending.email);
+  schedulePendingLoginPoll(1200);
+}
+
 function wireAuth() {
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1213,21 +1368,72 @@ function wireAuth() {
     const email = $('#loginEmail').value.trim();
     const name = $('#loginName').value.trim();
     status.textContent = 'Sending link…';
+    stopPendingLoginPoll();
     try {
-      await api('/api/auth/request-link', {
+      const data = await api('/api/auth/request-link', {
         method: 'POST',
         body: { email, name: name || null },
       });
-      status.textContent = 'Check your email for the sign-in link.';
+      status.textContent = 'Check your email for a sign-in link or 6-digit code.';
       toast('Magic link sent');
+      if (data?.pendingId && data?.expiresAt) {
+        writePendingLogin(data.pendingId, data.expiresAt, email);
+        showLoginCodePanel(email);
+        startPendingLoginPoll();
+      } else {
+        showLoginCodePanel(email);
+      }
+      $('#loginCode')?.focus();
     } catch (err) {
       status.textContent = err.message || 'Could not send link';
+    }
+  });
+
+  $('#loginCodeForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const status = $('#loginCodeStatus');
+    const email = $('#loginEmail').value.trim();
+    const code = ($('#loginCode').value || '').replace(/\D/g, '').slice(0, 6);
+    if (!email) {
+      if (status) status.textContent = 'Enter the same email you used above.';
+      return;
+    }
+    if (code.length !== 6) {
+      if (status) status.textContent = 'Enter the 6-digit code from the email.';
+      return;
+    }
+    if (status) status.textContent = 'Checking code…';
+    try {
+      await api('/api/auth/verify-code', {
+        method: 'POST',
+        body: { email, code },
+      });
+      stopPendingLoginPoll();
+      clearPendingLogin();
+      hideLoginCodePanel();
+      await refreshUser();
+      toast('Signed in — welcome');
+      setView('map');
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not verify code';
+    }
+  });
+
+  $('#loginCode')?.addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && readPendingLogin()) {
+      pollPendingLoginOnce().catch(() => {});
     }
   });
 
   wireDeleteAccount();
 
   $('#logoutBtn').addEventListener('click', async () => {
+    stopPendingLoginPoll();
+    clearPendingLogin();
     await api('/api/auth/logout', { method: 'POST' });
     state.user = null;
     syncAuthUi();
@@ -1402,15 +1608,45 @@ function wireSubmit() {
   });
 }
 
+function openAuthHandoffSheet() {
+  const sheet = $('#authHandoffSheet');
+  if (!sheet) return;
+  sheet.hidden = false;
+  sheet.querySelector('.too-modal__panel')?.focus?.();
+  // Never show A2HS on the magic-link landing
+  window.dispatchEvent(new CustomEvent('too:auth-landing', { detail: { active: true } }));
+}
+
+function closeAuthHandoffSheet() {
+  const sheet = $('#authHandoffSheet');
+  if (sheet) sheet.hidden = true;
+  window.dispatchEvent(new CustomEvent('too:auth-landing', { detail: { active: false } }));
+}
+
+function wireAuthHandoffSheet() {
+  const sheet = $('#authHandoffSheet');
+  if (!sheet) return;
+  sheet.querySelectorAll('[data-close-auth-handoff]').forEach((el) => {
+    el.addEventListener('click', () => {
+      closeAuthHandoffSheet();
+      const nav = el.dataset.nav;
+      if (nav) setView(nav);
+    });
+  });
+}
+
 function handleAuthQuery() {
   const params = new URLSearchParams(location.search);
   const auth = params.get('auth');
   if (!auth) return;
   const url = new URL(location.href);
   url.searchParams.delete('auth');
-  history.replaceState(null, '', url.pathname + url.hash);
-  if (auth === 'ok') toast('Signed in — welcome');
-  else if (auth === 'invalid') toast('That sign-in link is invalid or expired');
+  history.replaceState(null, '', url.pathname + url.hash || '/');
+  if (auth === 'signed-in' || auth === 'ok') {
+    openAuthHandoffSheet();
+    toast('Signed in — welcome');
+    refreshUser().catch(() => {});
+  } else if (auth === 'invalid') toast('That sign-in link is invalid or expired');
   else if (auth === 'missing') toast('Missing sign-in token');
   else if (auth === 'error') toast('Sign-in failed');
 }
@@ -1439,6 +1675,7 @@ async function boot() {
   wireNav();
   wireListFilters();
   wireAuth();
+  wireAuthHandoffSheet();
   wireSubmit();
   handleSpotRouting();
   initInstallCta({ toast });
@@ -1446,6 +1683,7 @@ async function boot() {
   initMap();
   registerSw();
   handleAuthQuery();
+  startPendingLoginPoll();
 
   const deepSpotId = parseSpotIdFromLocation();
   const initial = (location.hash || '#map').replace(/^#/, '').split('?')[0].split('&')[0];

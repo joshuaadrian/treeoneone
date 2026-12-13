@@ -63,25 +63,44 @@ export async function sendEmail(env, { to, subject, html, text, purpose = 'notif
   return body;
 }
 
-export function magicLinkEmail({ appUrl, link }) {
+export function magicLinkEmail({ appUrl, link, code }) {
+  const codeDigits = String(code || '').replace(/\D/g, '').slice(0, 6);
+  const codeBlock = codeDigits
+    ? `
+        <p style="margin: 24px 0 8px; font-size:14px; color:#6c747a;">
+          Or enter this code in the TreeOneOne app (home screen or browser):
+        </p>
+        <p style="font-size:32px; letter-spacing:0.28em; font-weight:800; color:#0C1B2E; margin:0 0 20px;">
+          ${codeDigits}
+        </p>
+      `
+    : '';
+  const codeText = codeDigits
+    ? `\nOr enter this code in the TreeOneOne app: ${codeDigits}\n`
+    : '';
+
   return {
     subject: 'Your TreeOneOne sign-in link',
     html: `
       <div style="font-family: Barlow, Helvetica, Arial, sans-serif; color: #0C1B2E; line-height: 1.5;">
         <h1 style="font-family: Georgia, serif; color: #1ea962;">TreeOneOne</h1>
         <p>Hey there, sapling.</p>
-        <p>Tap the button below to sign in. This link works once and expires in 15 minutes.</p>
+        <p>Tap the button below to sign in. This link (and code) work once and expire in 15 minutes.</p>
         <p style="margin: 28px 0;">
           <a href="${link}" style="background:#83c30c;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700;">
             Sign in to TreeOneOne
           </a>
+        </p>
+        ${codeBlock}
+        <p style="font-size:14px;color:#6c747a;">
+          On iPhone: if you opened this in Safari but use the home-screen app, switch back to the app after tapping the link — or just type the code there.
         </p>
         <p style="font-size:14px;color:#6c747a;">If you didn’t ask for this, you can ignore it. Branches happen.</p>
         <p style="font-size:12px;color:#A0A0A0;">Or paste this URL:<br>${link}</p>
         <p style="font-size:12px;color:#A0A0A0;">${appUrl}</p>
       </div>
     `,
-    text: `Sign in to TreeOneOne:\n\n${link}\n\nThis link works once and expires in 15 minutes.\nIf you didn’t ask for this, ignore this email.`,
+    text: `Sign in to TreeOneOne:\n\n${link}\n${codeText}\nThis link and code work once and expire in 15 minutes.\nOn iPhone: after opening the link in Safari, switch back to the home-screen app — or enter the code there.\nIf you didn’t ask for this, ignore this email.`,
   };
 }
 
