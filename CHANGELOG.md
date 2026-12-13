@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.26] - 2026-12-13
+
+### Changed
+
+- Main map uses fractional zoom (`zoomSnap` 0.25, `zoomDelta` 0.5) and fits the priority-radius circle on startup with ~8px padding, inset so the circle stays clear of the legend and the install banner / tab bar.
+
 ## [2.0.25] - 2026-12-13
 
 ### Changed

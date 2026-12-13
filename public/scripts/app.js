@@ -613,17 +613,62 @@ function syncOwnerHomeCircle() {
   }
 }
 
+/** Pixels of air between the priority circle and the usable map edge. */
+const PRIORITY_FIT_EDGE = 8;
+
+/**
+ * Insets so the circle nearly fills the free map, clearing the legend
+ * and any install banner / tab bar that overlaps the map.
+ */
+function priorityFitPadding() {
+  const edge = PRIORITY_FIT_EDGE;
+  const fallback = {
+    paddingTopLeft: [edge, edge],
+    paddingBottomRight: [edge, edge],
+  };
+  const mapEl = state.map?.getContainer?.();
+  if (!mapEl) return fallback;
+  const mapRect = mapEl.getBoundingClientRect();
+  if (mapRect.width < 40 || mapRect.height < 40) return fallback;
+
+  let top = edge;
+  const legend = mapEl.querySelector('.too-map__legend');
+  if (legend) {
+    const r = legend.getBoundingClientRect();
+    top = Math.max(edge, Math.ceil(r.bottom - mapRect.top) + edge);
+  }
+
+  let bottom = edge;
+  const consider = (el) => {
+    if (!el || el.hidden) return;
+    const r = el.getBoundingClientRect();
+    if (r.height < 1 || r.width < 1) return;
+    const overlap = mapRect.bottom - r.top;
+    if (overlap > 0) bottom = Math.max(bottom, Math.ceil(overlap) + edge);
+  };
+  consider(document.getElementById('a2hsBanner'));
+  consider(document.querySelector('.too-tabbar'));
+
+  return {
+    paddingTopLeft: [edge, top],
+    paddingBottomRight: [edge, bottom],
+  };
+}
+
 function fitMapToPriorityRadius({ animate = false } = {}) {
   if (!state.map || typeof L === 'undefined') return false;
   const home = userHomePoint(state.user);
   if (!home) return false;
+  state.map.invalidateSize({ pan: false, animate: false });
+  const size = state.map.getSize();
+  if (!size || size.x < 40 || size.y < 40) return false;
   syncOwnerHomeCircle();
   const bounds = state.ownerHomeCircle
     ? state.ownerHomeCircle.getBounds()
     : L.latLng(home.lat, home.lng).toBounds(userPriorityRadiusM(state.user) * 2);
   state.map.fitBounds(bounds, {
-    padding: [28, 28],
-    maxZoom: 16,
+    ...priorityFitPadding(),
+    maxZoom: 17,
     animate,
   });
   return true;
@@ -637,6 +682,12 @@ function applyHomeMapView({ force = false } = {}) {
   if (state.homeViewApplied && !force) return;
   fitMapToPriorityRadius({ animate: false });
   state.homeViewApplied = true;
+  // Legend and the install banner finish layout a frame later — remeasure insets.
+  requestAnimationFrame(() => {
+    if (state.activeSpotId || parseSpotIdFromLocation()) return;
+    if (!userHomePoint(state.user)) return;
+    fitMapToPriorityRadius({ animate: false });
+  });
 }
 
 function syncPriorityRadiusUi() {
@@ -937,6 +988,10 @@ function initMap() {
   state.map = L.map('map', {
     zoomControl: false,
     attributionControl: true,
+    // Fractional zoom so fitBounds can land on the priority circle
+    // instead of jumping a full integer level out.
+    zoomSnap: 0.25,
+    zoomDelta: 0.5,
     zoomAnimation: !reduced,
     fadeAnimation: !reduced,
     markerZoomAnimation: !reduced,
