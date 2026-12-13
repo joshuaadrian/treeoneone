@@ -91,6 +91,13 @@ export function initNotifications(deps) {
 
     const adminRow = $('#prefAdminRow');
     if (adminRow) adminRow.hidden = !prefs.canAdminEvents;
+
+    const nearbyHomeHint = $('#notifyNearbyHomeHint');
+    if (nearbyHomeHint) {
+      const hasHome =
+        Number.isFinite(Number(prefs.homeLat)) && Number.isFinite(Number(prefs.homeLng));
+      nearbyHomeHint.hidden = !(pushOn && prefs.nearby && !hasHome);
+    }
   }
 
   async function loadPrefs() {

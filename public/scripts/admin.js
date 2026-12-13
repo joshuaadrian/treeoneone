@@ -274,6 +274,9 @@ export function createAdminController({
       }
     }
 
+    const pushTest = $('#adminPushTest');
+    if (pushTest) pushTest.hidden = state.user?.role !== 'super_admin';
+
     try {
       const { entries } = await api('/api/admin/audit?limit=30');
       const list = $('#adminAuditList');
@@ -292,6 +295,24 @@ export function createAdminController({
       }
     } catch (err) {
       toast(err.message || 'Could not load audit log');
+    }
+  }
+
+  async function sendTestPush() {
+    if (state.user?.role !== 'super_admin') return;
+    const btn = $('#adminPushTestBtn');
+    const status = $('#adminPushTestStatus');
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = 'Sending…';
+    try {
+      const data = await api('/api/admin/push-test', { method: 'POST', body: {} });
+      if (status) status.textContent = data.message || 'Test push sent.';
+      toast(data.message || 'Test push sent');
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Test push failed';
+      toast(err.message || 'Test push failed');
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -351,6 +372,10 @@ export function createAdminController({
         adminState.spotFilter = btn.dataset.adminSpotFilter;
         await loadSpots();
       });
+    });
+
+    $('#adminPushTestBtn')?.addEventListener('click', () => {
+      sendTestPush();
     });
   }
 

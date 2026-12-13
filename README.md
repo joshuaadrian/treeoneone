@@ -93,7 +93,7 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 
 ### Web Push
 
-Opt-in only (Account → **Turn on notifications**). Toggles: trimmed spots, nearby (home pin + radius), all Austin, admin events. iOS 16.4+ requires the home-screen app. Push uses VAPID + `aes128gcm` via `@block65/webcrypto-web-push`.
+Opt-in only (Account → **Turn on notifications**). Toggles: trimmed spots, nearby (starting point + priority radius), all Austin, admin events. Nearby falls back to the profile home if prefs coords are missing; with no home set, nearby alone does not match (use All Austin). The spot creator is never notified for their own new spot. iOS 16.4+ requires the home-screen app; the service worker calls `setAppBadge` for unread new spots and clears when Map/List is opened. Super admins can **Send test push** under Admin → Usage. Push uses VAPID + `aes128gcm` via `@block65/webcrypto-web-push`.
 
 Optional / local-only (not in `wrangler.toml`): `GEOCODE_URL`, `GEOCODE_SEARCH_URL`, `GEOCODE_USER_AGENT`, `FORCE_SECURE_COOKIES`, `DEV_AUTH_SECRET` (**omit in production**). Typed-address forward geocode defaults to Austin, TX (appends `, Austin, TX` when city/state/zip are missing) and biases Nominatim with a metro viewbox unless another place is explicit.
 
@@ -231,5 +231,6 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | PATCH/DELETE | `/api/admin/spots/:id` | admin | Edit/status/delete |
 | DELETE | `/api/admin/photos/:id` | admin | Delete photo + R2 object |
 | GET | `/api/admin/audit` | admin | Recent admin actions |
+| POST | `/api/admin/push-test` | super admin | Send a test Web Push (+ badge bump) to the caller’s subscriptions |
 
 See also [CHANGELOG.md](./CHANGELOG.md).

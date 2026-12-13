@@ -48,6 +48,7 @@
   <link rel="modulepreload" href="/scripts/time.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/leaderboard.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/badges.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/app-badge.js?v=__ASSET_V__">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -353,6 +354,9 @@
               <input type="checkbox" id="prefAdminEvents">
               <span>Admin: every new spot + new signup</span>
             </label>
+            <p class="too-hint" id="notifyNearbyHomeHint" hidden>
+              Nearby alerts need a Starting point above. Without one, only “Any new spot in Austin” (or Admin) will fire.
+            </p>
           </div>
         </div>
 
@@ -435,6 +439,16 @@
             <p id="adminUsageStorage" class="too-usage__stat">Storage: …</p>
             <p id="adminUsageOps" class="too-usage__stat too-hint"></p>
             <p id="adminUsageEmail" class="too-usage__stat too-hint"></p>
+          </div>
+          <div id="adminPushTest" class="too-admin-push-test" hidden>
+            <h2 class="too-usage__title" style="margin-top:18px">Push test</h2>
+            <p class="too-hint">
+              Sends a notification to your subscriptions and bumps the home-screen badge (installed PWA on iOS 16.4+).
+            </p>
+            <button type="button" class="too-btn too-btn--primary too-btn--block" id="adminPushTestBtn">
+              Send test push
+            </button>
+            <p class="too-hint" id="adminPushTestStatus" aria-live="polite"></p>
           </div>
           <h2 class="too-usage__title" style="margin-top:18px">Recent admin actions</h2>
           <ul id="adminAuditList" class="too-admin-list"></ul>

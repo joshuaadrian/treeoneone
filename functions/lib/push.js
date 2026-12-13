@@ -193,12 +193,26 @@ export async function notifySpotTrimmed(env, { spot, actorUserId }) {
   });
 }
 
+function prefsHomeLatLng(p) {
+  // Prefer notification_prefs home; fall back to app_users starting point.
+  const lat = p.home_lat != null ? Number(p.home_lat) : Number(p.user_home_lat);
+  const lng = p.home_lng != null ? Number(p.home_lng) : Number(p.user_home_lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
 /**
  * Notify: new spot — nearby / all Austin / admin.
+ * Creator is never notified. Nearby uses priority radius around home;
+ * if nearby is on but no home is set, that toggle alone does not match
+ * (turn on “Any new spot in Austin” or set a starting point).
  */
 export async function notifyNewSpot(env, { spot, actorUserId }) {
+  const spotLat = spot?.lat != null ? Number(spot.lat) : NaN;
+  const spotLng = spot?.lng != null ? Number(spot.lng) : NaN;
+
   const { results: prefs } = await env.DB.prepare(
-    `SELECT np.*, u.role
+    `SELECT np.*, u.role, u.home_lat AS user_home_lat, u.home_lng AS user_home_lng
      FROM notification_prefs np
      JOIN app_users u ON u.id = np.user_id
      WHERE np.push_enabled = 1
@@ -218,14 +232,10 @@ export async function notifyNewSpot(env, { spot, actorUserId }) {
       recipients.add(p.user_id);
       continue;
     }
-    if (
-      p.nearby &&
-      Number.isFinite(p.home_lat) &&
-      Number.isFinite(p.home_lng) &&
-      Number.isFinite(spot.lat) &&
-      Number.isFinite(spot.lng)
-    ) {
-      const km = distanceKm(p.home_lat, p.home_lng, spot.lat, spot.lng);
+    if (p.nearby && Number.isFinite(spotLat) && Number.isFinite(spotLng)) {
+      const home = prefsHomeLatLng(p);
+      if (!home) continue;
+      const km = distanceKm(home.lat, home.lng, spotLat, spotLng);
       const radiusKm = (p.nearby_radius_m || 1609) / 1000;
       if (km <= radiusKm) recipients.add(p.user_id);
     }
@@ -239,6 +249,22 @@ export async function notifyNewSpot(env, { spot, actorUserId }) {
     url: `/spot/${encodeURIComponent(spot.id)}`,
     spotId: spot.id,
     type: 'new_spot',
+    badgeDelta: 1,
+  });
+}
+
+/**
+ * Super-admin: send a one-off test push to the actor's own subscriptions
+ * so an installed PWA can verify notifications + app icon badge.
+ */
+export async function sendTestPush(env, userId) {
+  if (!userId) return { attempted: 0, sent: 0 };
+  return fanOut(env, [userId], {
+    title: 'TreeOneOne test push',
+    body: 'Push works. You should see a notification and an app icon badge.',
+    url: '/#map',
+    type: 'test_push',
+    badgeDelta: 1,
   });
 }
 

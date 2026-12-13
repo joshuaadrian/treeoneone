@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.30] - 2026-12-13
+
+### Added
+
+- Home-screen app icon badges for unread new spots (Badging API in the service worker + client). Push payloads bump the count; opening Map or List clears it. Super-admin **Send test push** on Admin → Usage.
+
+### Fixed
+
+- Nearby push matches against `notification_prefs` home with fallback to the profile starting point; new-spot notify waits for geocode coords when the submit had no lat/lng.
+
 ## [2.0.29] - 2026-12-13
 
 ### Added

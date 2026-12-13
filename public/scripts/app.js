@@ -32,6 +32,7 @@ import {
   parseLeaderboardLocation,
 } from './leaderboard.js';
 import { badgeHtmlForUser } from './badges.js';
+import { clearAppUnreadBadge, syncBadgeFromSpots } from './app-badge.js';
 
 const formatDate = formatCentral;
 
@@ -288,6 +289,10 @@ function setView(name, { updateUrl = true } = {}) {
   if (name === 'leaderboard') {
     leaderboard?.refresh({ period: state.leaderboardPeriod || 'all' });
   }
+  // Viewing Map or List clears the home-screen unread badge.
+  if (name === 'map' || name === 'list') {
+    clearAppUnreadBadge().catch(() => {});
+  }
   if (updateUrl) {
     if (location.pathname.startsWith('/spot/') && state.activeSpotId) {
       destroyDetailMap();
@@ -497,6 +502,11 @@ async function refreshSpots({ append = false } = {}) {
   state.page = data.page || state.page;
   state.spots = append ? state.spots.concat(data.spots) : data.spots;
   renderList();
+  // When Map/List is not the active view, keep the icon badge in sync with unseen spots.
+  const view = document.querySelector('.too-view.is-active')?.dataset?.view;
+  if (view !== 'map' && view !== 'list') {
+    syncBadgeFromSpots(state.spots, { userId: state.user?.id }).catch(() => {});
+  }
 }
 
 async function refreshMapSpots() {
@@ -523,6 +533,10 @@ async function refreshMapSpots() {
   state.mapSpots = spots || [];
   renderMapMarkers();
   renderMapSidebar();
+  const view = document.querySelector('.too-view.is-active')?.dataset?.view;
+  if (view !== 'map' && view !== 'list') {
+    syncBadgeFromSpots(state.mapSpots, { userId: state.user?.id }).catch(() => {});
+  }
 }
 
 function filteredSpots() {

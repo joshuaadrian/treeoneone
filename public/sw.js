@@ -15,6 +15,7 @@ const SHELL = [
   `/scripts/time.js?v=${ASSET_V}`,
   `/scripts/leaderboard.js?v=${ASSET_V}`,
   `/scripts/badges.js?v=${ASSET_V}`,
+  `/scripts/app-badge.js?v=${ASSET_V}`,
   `/manifest.webmanifest?v=${ASSET_V}`,
   '/images/logo.svg',
   '/images/tree-one.webp',
@@ -198,6 +199,80 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(cacheFirstImages(request, url));
 });
 
+const BADGE_DB = 'too-badge';
+const BADGE_STORE = 'meta';
+const BADGE_KEY = 'unread';
+
+function openBadgeDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(BADGE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(BADGE_STORE)) db.createObjectStore(BADGE_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('badge db open failed'));
+  });
+}
+
+async function readUnreadCount() {
+  try {
+    const db = await openBadgeDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(BADGE_STORE, 'readonly');
+      const req = tx.objectStore(BADGE_STORE).get(BADGE_KEY);
+      req.onsuccess = () => resolve(Math.max(0, Number(req.result) || 0));
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return 0;
+  }
+}
+
+async function writeUnreadCount(count) {
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  try {
+    const db = await openBadgeDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(BADGE_STORE, 'readwrite');
+      tx.objectStore(BADGE_STORE).put(n, BADGE_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    /* ignore */
+  }
+  return n;
+}
+
+async function applyAppBadge(count) {
+  const n = await writeUnreadCount(count);
+  try {
+    if (n > 0 && self.navigator?.setAppBadge) await self.navigator.setAppBadge(n);
+    else if (n <= 0 && self.navigator?.clearAppBadge) await self.navigator.clearAppBadge();
+  } catch {
+    /* Badging API missing or denied */
+  }
+  return n;
+}
+
+async function bumpUnreadBadge(delta = 1, absolute = null) {
+  if (absolute != null && Number.isFinite(Number(absolute))) {
+    return applyAppBadge(Number(absolute));
+  }
+  const current = await readUnreadCount();
+  return applyAppBadge(current + Math.max(0, Number(delta) || 0));
+}
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'too:badge-set') {
+    event.waitUntil(applyAppBadge(data.count));
+  } else if (data.type === 'too:badge-clear') {
+    event.waitUntil(applyAppBadge(0));
+  }
+});
+
 self.addEventListener('push', (event) => {
   let data = {
     title: 'TreeOneOne',
@@ -218,18 +293,30 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'TreeOneOne', {
-      body: data.body || '',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/favicon-32x32.png',
-      data: {
-        url:
-          data.url ||
-          (data.spotId ? `/spot/${encodeURIComponent(data.spotId)}` : '/#map'),
-        spotId: data.spotId || null,
-        type: data.type || null,
-      },
-    })
+    (async () => {
+      // iOS requires a visible notification for Web Push; badge is additive.
+      const isNewSpot = data.type === 'new_spot' || data.type === 'test_push';
+      if (isNewSpot) {
+        if (data.unreadCount != null) await applyAppBadge(data.unreadCount);
+        else await bumpUnreadBadge(data.badgeDelta != null ? data.badgeDelta : 1);
+      }
+      const unread = await readUnreadCount();
+      await self.registration.showNotification(data.title || 'TreeOneOne', {
+        body: data.body || '',
+        icon: '/icons/icon-192.png',
+        badge: '/icons/favicon-32x32.png',
+        tag: data.spotId ? `spot-${data.spotId}` : data.type || 'treeoneone',
+        renotify: true,
+        data: {
+          url:
+            data.url ||
+            (data.spotId ? `/spot/${encodeURIComponent(data.spotId)}` : '/#map'),
+          spotId: data.spotId || null,
+          type: data.type || null,
+          unreadCount: unread,
+        },
+      });
+    })()
   );
 });
 

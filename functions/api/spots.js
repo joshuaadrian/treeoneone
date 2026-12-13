@@ -10,6 +10,7 @@ import {
   validateCoords,
 } from '../lib/spots.js';
 import { sweepOrphansAndAuth } from '../lib/sweep.js';
+import { toUtcIso } from '../lib/time.js';
 import { getCaps } from '../lib/usage.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../lib/response.js';
 
@@ -98,7 +99,7 @@ export async function onRequestGet(context) {
         binds.push(status);
       }
       const { results } = await env.DB.prepare(
-        `SELECT s.id, s.lat, s.lng, s.status, s.address
+        `SELECT s.id, s.lat, s.lng, s.status, s.address, s.created_at, s.created_by
          FROM spots s
          WHERE ${where.join(' AND ')}
          ORDER BY s.created_at DESC
@@ -106,7 +107,16 @@ export async function onRequestGet(context) {
       )
         .bind(...binds)
         .all();
-      const response = jsonWithCors(request, env, { spots: results || [] }, 200, {
+      const mapSpots = (results || []).map((row) => ({
+        id: row.id,
+        lat: row.lat,
+        lng: row.lng,
+        status: row.status,
+        address: row.address,
+        createdAt: toUtcIso(row.created_at),
+        createdBy: row.created_by ? { id: row.created_by } : null,
+      }));
+      const response = jsonWithCors(request, env, { spots: mapSpots }, 200, {
         'Cache-Control': 'public, max-age=45',
         'CDN-Cache-Control': 'public, max-age=45',
       });
@@ -293,6 +303,7 @@ export async function onRequestPost(context) {
       (async () => {
         await invalidateSpotsCache(request);
         await sweepOrphansAndAuth(env).catch((e) => console.error('sweep', e));
+        let notifySpot = spot;
         if (lat == null || lng == null) {
           const geo = await geocodeAddressForSpot(env, address);
           if (geo) {
@@ -300,9 +311,16 @@ export async function onRequestPost(context) {
               .bind(geo.lat, geo.lng, geo.address || address, id)
               .run();
             await invalidateSpotsCache(request);
+            // Nearby push needs coordinates — use post-geocode values, not the pre-geo snapshot.
+            notifySpot = {
+              ...spot,
+              lat: geo.lat,
+              lng: geo.lng,
+              address: geo.address || spot.address,
+            };
           }
         }
-        await notifyNewSpot(env, { spot, actorUserId: user.id }).catch((err) =>
+        await notifyNewSpot(env, { spot: notifySpot, actorUserId: user.id }).catch((err) =>
           console.error('notifyNewSpot', err)
         );
       })()
