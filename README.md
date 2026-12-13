@@ -86,9 +86,13 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 | `MAX_UPLOADS_PER_USER_PER_DAY` | `20` | |
 | `SPOTS_PAGE_SIZE` | `50` | |
 
+### Sign-in (magic link + code + handoff)
+
+`POST /api/auth/request-link` sends **one** Resend email (counts toward `EMAIL_DAILY_CAP`) with both a one-time link and a **6-digit code** (only the code hash is stored). Link and code share the same `login_tokens` row (15 minutes, single use, max 5 wrong code attempts). The JSON includes a `pendingId` kept in the requesting app’s `sessionStorage`; that context polls `GET /api/auth/poll` until the link is opened elsewhere (or the code is entered). Opening the link signs in that browser and marks the pending login approved so the original context can receive its own session cookie once.
+
 ### Web Push
 
-Opt-in only (Account → **Turn on notifications**). Toggles: trimmed spots, nearby (home lat/lng + 0.5/1/2 mi), all Austin, admin events. iOS 16.4+ requires the home-screen app. Push uses VAPID + `aes128gcm` via `@block65/webcrypto-web-push`.
+Opt-in only (Account → **Turn on notifications**). Toggles: trimmed spots, nearby (home pin + radius), all Austin, admin events. iOS 16.4+ requires the home-screen app. Push uses VAPID + `aes128gcm` via `@block65/webcrypto-web-push`.
 
 Optional / local-only (not in `wrangler.toml`): `GEOCODE_URL`, `GEOCODE_SEARCH_URL`, `GEOCODE_USER_AGENT`, `FORCE_SECURE_COOKIES`, `DEV_AUTH_SECRET` (**omit in production**). Typed-address forward geocode defaults to Austin, TX (appends `, Austin, TX` when city/state/zip are missing) and biases Nominatim with a metro viewbox unless another place is explicit.
 
