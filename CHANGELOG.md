@@ -10,6 +10,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 ### Fixed
 
 - Returning users / installed app blank screen: ES module imports are now build-stamped with `?v=<version>-<commit>` so they cannot pair with a stale service-worker or CDN-cached `austin.js` (etc.). SW serves `/scripts` + `/styles` network-first when unversioned; versioned assets use SWR. `controllerchange` reloads once. Pages `_headers` set `no-cache` on HTML, `sw.js`, and unversioned JS/CSS. Build fails if any relative import lacks `?v=`
+- Zone Browser Cache TTL on `treeoneone.org` set to Respect Existing Headers (was 14400s, which overrode `_headers`); `npm run test:module-cache` simulates a poisoned SW cache then verifies Chromium + WebKit recovery against production
 
 ## [2.0.10] - 2026-12-13
 
