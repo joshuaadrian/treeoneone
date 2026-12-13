@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - 2026-12-12
+
+Rebuild of TreeOneOne as a mobile-first Cloudflare Pages app (this PR).
+
+### Added
+
+- Magic-link sign-in via Resend (single-use, expiring tokens; HttpOnly Secure SameSite session cookie)
+- Cloudflare D1 schema and migrations (`app_users`, sessions, login tokens, spots, photos, usage counters, audit log)
+- Photo storage on Cloudflare R2 (`PHOTOS` → `treeoneone-photos`) with client-side compress/resize before upload
+- GPS + reverse geocode (`/api/geocode`) to fill addresses; lat/lng stored on spots
+- Map view (Leaflet + OpenStreetMap) and filterable, paginated list view
+- Mark trimmed flow with optional after photo and Resend “cleaned up” email (includes after-photo link when present)
+- PWA: web app manifest, icons, and service worker for the app shell
+- Free-tier guardrails: configurable storage and Class A/B caps, per-file / per-spot / daily upload limits, usage summary API and UI
+- Super-admin seeding via `SUPER_ADMIN_EMAILS`; Admin section for users, spots, photos, usage, and audit log
+- One-time `/api/migrate-from-kv` path to import legacy KV `requests` into D1/R2
+- Local `wrangler pages dev` workflow, smoke test script, and expanded README setup docs
+
+### Changed
+
+- Replaced laravel-mix / webpack static page with vanilla `public/` UI (`npm run build` copies to `dist/`)
+- Replaced single KV JSON array with D1 tables; photos no longer stored as data URLs in KV
+- Replaced open CORS `*` mutation APIs with same-origin / allowlisted CORS and auth on writes
+- Reused existing D1 database `treeoneone_db` with `app_users` to avoid colliding with unused legacy `users` / `submissions` tables
+
+### Security
+
+- Auth required to submit spots and mark trimmed; suspended/banned accounts cannot sign in or post
+- Admin mutations enforced server-side from the session role (never trust the client) and recorded in `audit_log`
+- Upload type/size limits; no wildcard CORS on write endpoints
+- R2 usage tracked so the app refuses work before crossing Cloudflare free-tier ceilings
+
+## [1.0.0] - 2025-07-11
+
+Original TreeOneOne site on Cloudflare Pages (feature set as of `c3d7df6` on `main` before the 2.0 rebuild).
+
+### Added
+
+- Branded landing page (Typekit fonts, tree illustrations, playful copy) with a request form (address, optional notify email, author, description)
+- In-browser camera capture via canvas for request photos
+- Cloudflare Pages Functions to list, save, and delete requests stored as a JSON array under a single KV key (`requests`)
+- Resend email from `notifications@treeoneone.org` when a request was marked cleaned up / deleted
+- laravel-mix build piping `assets/` into `dist/` for Pages (`pages_build_output_dir = dist`)
+
+[2.0.0]: https://github.com/joshuaadrian/treeoneone/compare/c3d7df6...HEAD
+[1.0.0]: https://github.com/joshuaadrian/treeoneone/tree/c3d7df6

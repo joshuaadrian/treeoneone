@@ -1,60 +1,76 @@
 # TreeOneOne
 
-Mobile-first web app for flagging overhanging branches and marking them trimmed. Hosted on **Cloudflare Pages** with **Pages Functions**, **D1**, and **R2**. Magic-link sign-in via **Resend**.
+**[treeoneone.org](https://treeoneone.org)** is a mobile-first web app for getting overhanging branches out of people’s faces.
 
-Browse without an account. Submitting a spot or marking one trimmed requires login.
+Anyone can browse. To participate you sign in with an **emailed magic link** (no passwords). Logged-in people can:
 
-**Stack choice:** vanilla JS + CSS in `public/` (not Next.js). The multi-screen mobile UX, PWA shell, and API were already working; a static-export Next rewrite would add build complexity without a clear win for this size of app. Brand fonts/artwork stay as-is.
+- **Report a spot** that needs trimming — one or more photos (phone camera / file picker), address filled from GPS when possible, plus an optional “notify me” email
+- **See every spot** on a map and a filterable list (needs trimming vs trimmed)
+- **Mark a spot trimmed**, optionally with an after photo — if the submitter left a notify email, they get a Resend “cleaned up” message (with the after-photo link when present)
 
-**R2 binding name:** `PHOTOS` → bucket `treeoneone-photos`.
+**Admins** (seeded via `SUPER_ADMIN_EMAILS`, e.g. `joshua@joshuaadrian.com`) get an in-app Admin section to manage users and spots, with actions audited server-side.
 
-Brand: Typekit (`lisbeth-display`, Barlow), tree illustrations, logo, icons, and the green / pink / yellow palette. New UI (pins, tabs, PWA icons) matches that look.
+The app is built to stay on Cloudflare’s **free tier**: storage and R2 op caps, aggressive photo compression, pagination, and cached photo reads so usage doesn’t quietly turn into a bill.
 
-## Pages project (current)
+### Tech stack
+
+| Piece | Choice |
+|-------|--------|
+| Hosting / UI | Cloudflare Pages (`public/` → `dist/` via `npm run build`) |
+| API | Cloudflare Pages Functions (`functions/`) |
+| Data | Cloudflare D1 (`treeoneone_db`) |
+| Photos | Cloudflare R2 (`treeoneone-photos`, binding **`PHOTOS`**) |
+| Email | Resend (`notifications@treeoneone.org`) |
+| Map | Leaflet + OpenStreetMap |
+| Frontend | Vanilla JS/CSS PWA — same Typekit fonts (`lisbeth-display`, Barlow), tree art, logo, and green / pink / yellow palette |
+
+---
+
+## Pages project
 
 | Setting | Value |
 |--------|--------|
 | Project | `treeoneone` |
-| Git | this repo, production branch `main`, preview on all branches |
+| Git | this repo; production branch `main`; preview on all branches |
 | Build command | `npm run build` |
 | Output directory | `dist` |
 | Domains | `treeoneone.pages.dev`, `treeoneone.org` |
 
-`npm run build` copies `public/` → `dist/` (no webpack / no Next.js). Source of truth for the UI is `public/`.
+`npm run build` copies `public/` → `dist/`. Source of truth for the UI is `public/`. `functions/` must stay at the repo root.
 
 ---
 
-## Exact bindings / secrets / vars to set on the Pages project
+## Bindings, secrets, and vars
 
-Configure via the Cloudflare API or dashboard (**Settings → Bindings** and **Variables and secrets**). Apply to **Production** and **Preview**.
+Configure on the Pages project (**Settings → Bindings** / **Variables and secrets**) for Production and Preview.
 
 ### Bindings
 
-| Binding name | Type | Production value | Notes |
-|--------------|------|------------------|-------|
-| `DB` | D1 | `treeoneone_db` (`e8f1b10b-465a-4c0e-a165-68378f18ca08`) | Reuses existing DB; app tables are `app_users` / `spots` / … so legacy `users`/`submissions` are left alone |
-| `PHOTOS` | R2 bucket | `treeoneone-photos` | Binding name is **`PHOTOS`** |
-| `REQUESTS` | KV namespace | `a7f93f42e9d04cfb8866c26aeca6c7f7` | Preview: `aa0f482e8d9e4769bb6ce18aae663123`. Only for one-time `/api/migrate-from-kv` |
+| Binding | Type | Value | Notes |
+|---------|------|-------|-------|
+| `DB` | D1 | `treeoneone_db` (`e8f1b10b-465a-4c0e-a165-68378f18ca08`) | App tables use `app_users` so legacy experiment `users` / `submissions` are left alone |
+| `PHOTOS` | R2 | `treeoneone-photos` | Binding name is **`PHOTOS`** |
+| `REQUESTS` | KV | `a7f93f42e9d04cfb8866c26aeca6c7f7` | Preview: `aa0f482e8d9e4769bb6ce18aae663123`. Only for one-time KV → D1 import |
 
 ### Secrets
 
 | Name | Required | Notes |
 |------|----------|-------|
-| `RESEND_API_KEY` | **Yes** | Already set — keep it |
-| `MIGRATE_SECRET` | For migration | Header `X-Migrate-Secret` for `/api/migrate-from-kv` |
+| `RESEND_API_KEY` | **Yes** | Magic links + cleaned-up emails |
+| `MIGRATE_SECRET` | For migration | Header `X-Migrate-Secret` on `/api/migrate-from-kv` |
 
-### Environment variables (plain text)
+### Environment variables
 
 | Name | Required | Suggested value |
 |------|----------|-----------------|
 | `APP_URL` | **Yes** (prod) | `https://treeoneone.org` |
+| `SUPER_ADMIN_EMAILS` | **Yes** (prod) | `joshua@joshuaadrian.com` (comma-separated allowlist; grants `super_admin` on sign-in) |
 | `EMAIL_FROM` | No | `TreeOneOne <notifications@treeoneone.org>` |
 | `ALLOWED_ORIGINS` | Recommended | `https://treeoneone.org,https://treeoneone.pages.dev` |
 | `GEOCODE_URL` | No | Nominatim by default; `{lat}` / `{lng}` placeholders |
 | `GEOCODE_USER_AGENT` | No | Default `TreeOneOne/1.0 (https://treeoneone.org)` |
 | `FORCE_SECURE_COOKIES` | No | Rarely needed |
-| `DEV_AUTH_SECRET` | **Omit in production** | Enables `/api/auth/dev-login` |
-| `SUPER_ADMIN_EMAILS` | **Yes** (prod) | Comma-separated emails granted `super_admin` on every sign-in (e.g. `joshua@joshuaadrian.com`). Not a secret — just allowlisting. |
+| `DEV_AUTH_SECRET` | **Omit in production** | Local `/api/auth/dev-login` only |
 | `R2_STORAGE_CAP_BYTES` | Recommended | `8589934592` (8 GiB; under 10 GB free) |
 | `R2_CLASS_A_MONTHLY_CAP` | Recommended | `800000` (80% of 1M free writes) |
 | `R2_CLASS_B_MONTHLY_CAP` | Recommended | `8000000` (80% of 10M free reads) |
@@ -63,81 +79,48 @@ Configure via the Cloudflare API or dashboard (**Settings → Bindings** and **V
 | `MAX_UPLOADS_PER_USER_PER_DAY` | No | `20` |
 | `SPOTS_PAGE_SIZE` | No | `50` |
 
-### Removable / obsolete
-
-| Name | Action |
-|------|--------|
-| `CF_KV_NAMESPACE_ID` | Remove — KV is the `REQUESTS` binding |
-| `CF_KV_PREVIEW_ID` | Same |
-
-### Build settings to keep
-
-- Build command: `npm run build`
-- Output directory: `dist`
-- Root: repo root (`functions/` must stay here)
+Safe to remove obsolete Pages env vars `CF_KV_NAMESPACE_ID` / `CF_KV_PREVIEW_ID` (KV is the `REQUESTS` binding).
 
 ---
 
-## Free-tier safety (hard requirement)
+## Free-tier guardrails
 
-Cloudflare R2 has **no hard spending cap**, so the app enforces ceilings in D1 before paid usage can start.
-
-Verified free tier ([R2 pricing](https://developers.cloudflare.com/r2/pricing/), Standard storage):
-
-| Resource | Free / month |
-|----------|----------------|
-| Storage | 10 GB-month |
-| Class A (writes / lists) | 1,000,000 |
-| Class B (reads / GetObject) | 10,000,000 |
-
-### What the app does
+Cloudflare R2 has **no hard spending cap**, so the app enforces ceilings in D1. Free tier ([docs](https://developers.cloudflare.com/r2/pricing/), Standard): **10 GB-month** storage, **1M** Class A, **10M** Class B per month.
 
 | Guard | Default | Behavior |
 |-------|---------|----------|
-| Storage cap | 8 GiB (`R2_STORAGE_CAP_BYTES`) | Tracks `usage_totals.storage_bytes` on every upload; refuses new uploads with a friendly 503 when full |
-| Class A cap | 800k/mo (`R2_CLASS_A_MONTHLY_CAP`) | Incremented on each `PutObject`; uploads pause at cap |
-| Class B cap | 8M/mo (`R2_CLASS_B_MONTHLY_CAP`) | Incremented on R2 `GetObject` cache misses; photo reads return 503 when hit (edge/Workers cache still serves hits) |
-| Per-file max | ~600 KB | Client compresses to ~1600px / JPEG ~0.75 targeting a few hundred KB; server rejects oversize |
-| Photos / spot | 4 | Enforced on create |
-| Uploads / user / day | 20 | Enforced on upload |
-| List pagination | 50 | `limit`/`offset`; map uses lean `?fields=map` (no photo join) |
-| No R2 lists | — | Normal paths never call ListObjects |
-| Photo cache | 1 year immutable | Workers `caches.default` + `Cache-Control` so repeats avoid Class B |
-| No polling | — | Client refreshes on navigation / actions only |
+| Storage cap | 8 GiB | Refuse uploads when `usage_totals.storage_bytes` would exceed cap |
+| Class A / B caps | 80% of free | Pause uploads / uncached photo reads near the free limits |
+| Per-file / spot / day | ~600 KB · 4 photos · 20/day | Client compresses; server enforces |
+| Lists | Paginated | Map uses lean `?fields=map` (no photo join) |
+| Photos | Long cache | Workers Cache + `Cache-Control: immutable`; no R2 `ListObjects` on normal paths |
 
-Usage summary: `GET /api/usage` (storage for everyone; Class A/B counters when signed in). Shown on the Account screen.
-
-**Do not raise caps above free-tier ceilings** unless you intentionally accept paid R2.
+`GET /api/usage` (and the Admin → Usage tab) shows storage used vs cap and monthly ops. **Do not raise caps above free-tier ceilings** unless you accept paid R2.
 
 ---
 
-## D1 database
+## D1 migrations
 
-Uses the existing account database **`treeoneone_db`**
-(`e8f1b10b-465a-4c0e-a165-68378f18ca08`). Bind it to Pages as **`DB`**.
-
-App tables use **`app_users`** (not `users`) so the unused legacy `users` /
-`submissions` experiment tables are left alone. See
-`migrations/0000_note_legacy_treeoneone_db.md`.
-
-Apply schema (after the Pages `DB` binding is set):
+Bind `treeoneone_db` as `DB`, then:
 
 ```bash
 npm run db:migrate:remote
 # npx wrangler d1 migrations apply treeoneone_db --remote
 ```
 
+See `migrations/0000_note_legacy_treeoneone_db.md` for the legacy `users` / `submissions` tables.
+
 ---
 
-## R2 bucket
+## R2
 
-Bucket **`treeoneone-photos`** — bind to Pages as **`PHOTOS`** (already named in `wrangler.toml`).
+Bucket **`treeoneone-photos`** → Pages binding **`PHOTOS`** (also in `wrangler.toml`).
 
 ---
 
 ## Resend
 
-Keep `treeoneone.org` verified for `notifications@treeoneone.org`. `RESEND_API_KEY` remains a Pages secret.
+Keep `treeoneone.org` verified for `notifications@treeoneone.org`. Store the API key as `RESEND_API_KEY`.
 
 ---
 
@@ -156,49 +139,36 @@ Idempotent on `legacy_timestamp`. Updates storage / Class A counters when photos
 
 ```bash
 npm install
-cp .env.example .dev.vars   # edit secrets
+cp .env.example .dev.vars   # edit; include SUPER_ADMIN_EMAILS=joshua@joshuaadrian.com for admin testing
 npm run db:migrate:local
 npm run dev
 ```
 
 Usually `http://127.0.0.1:8788`.
 
-### Local sign-in without email
+Local sign-in without email (requires `DEV_AUTH_SECRET`):
 
 ```bash
 curl -X POST http://127.0.0.1:8788/api/auth/dev-login \
   -H 'Content-Type: application/json' \
   -c cookies.txt \
-  -d '{"email":"you@example.com","name":"Josh","secret":"local-dev-secret"}'
+  -d '{"email":"joshua@joshuaadrian.com","name":"Josh","secret":"local-dev-secret"}'
 ```
 
-### Smoke test
-
-With `npm run dev` running:
-
-```bash
-npm run test:smoke
-```
+Smoke test (with `npm run dev` running): `npm run test:smoke`
 
 ---
 
-## Product behavior
+## Admin & delete policy
 
-1. **Auth** — magic link (single-use, ~15 min). Cookie: `HttpOnly`, `Secure` on HTTPS, `SameSite=Lax`.
-2. **Submit** — logged-in; photos via native `capture` input + client compress; GPS + `/api/geocode`; stores lat/lng.
-3. **Trim** — any logged-in user; optional after photo; notify email via Resend when present.
-4. **Map / list** — Leaflet + OSM; filters; paginated list.
-5. **PWA** — manifest + icons + service worker app shell.
-6. **Admin** — emails in `SUPER_ADMIN_EMAILS` get `super_admin` on login. Admins see an Admin tab (users, spots, usage + audit). All admin mutations are role-checked server-side and written to `audit_log`.
-
-### Admin / delete policy
-
-- **Suspend / ban** — clears sessions and login tokens; blocks magic-link sign-in and posting.
-- **Delete user** — removes the account, sessions, and tokens. **Spots remain** on the map with `created_by` / `trimmed_by` cleared (community data kept). Unattached pending uploads are deleted from R2 and storage counters adjusted.
-- **Delete spot / photo** — removes D1 rows and R2 objects; decrements tracked storage bytes.
-- **Roles** — only `super_admin` can promote/demote `admin`. `super_admin` itself is granted via `SUPER_ADMIN_EMAILS`, not by in-app promotion.
+- **Suspend / ban** — clears sessions and tokens; blocks sign-in and posting.
+- **Delete user** — removes account/sessions/tokens. **Spots remain** with `created_by` / `trimmed_by` cleared. Pending uploads are deleted from R2 and storage counters adjusted.
+- **Delete spot / photo** — removes D1 rows and R2 objects; decrements tracked storage.
+- **Roles** — only `super_admin` can promote/demote `admin`. `super_admin` itself comes from `SUPER_ADMIN_EMAILS`, not in-app promotion.
 
 Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` only (no `*`).
+
+---
 
 ## API overview
 
@@ -224,3 +194,5 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | PATCH/DELETE | `/api/admin/spots/:id` | admin | Edit/status/delete |
 | DELETE | `/api/admin/photos/:id` | admin | Delete photo + R2 object |
 | GET | `/api/admin/audit` | admin | Recent admin actions |
+
+See also [CHANGELOG.md](./CHANGELOG.md).
