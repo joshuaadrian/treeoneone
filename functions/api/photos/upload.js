@@ -63,12 +63,14 @@ export async function onRequestPost(context) {
     const byteSize = bytes.byteLength;
     await assertCanUpload(env, user.id, byteSize);
 
+    // Belt-and-suspenders: assertCanUpload already enforces this with code file_too_large.
     if (byteSize > caps.maxUploadBytes) {
       return errorResponse(
         request,
         env,
         `Photo is too large (max ${Math.round(caps.maxUploadBytes / 1024)} KB).`,
-        413
+        413,
+        { code: 'file_too_large' }
       );
     }
 

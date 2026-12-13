@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.17] - 2026-12-13
+
+### Fixed
+
+- iPhone “too large” uploads: always progressive-downscale client-side (≤4096 canvas) before upload for avatars, spot photos, and after photos; size checks run only on the resized blob (never the original); encode under the server cap with one automatic 413 retry
+
 ## [2.0.16] - 2026-12-13
 
 ### Added

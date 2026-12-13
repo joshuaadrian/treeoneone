@@ -8,6 +8,7 @@ const SHELL = [
   `/scripts/app.js?v=${ASSET_V}`,
   `/scripts/austin.js?v=${ASSET_V}`,
   `/scripts/avatar.js?v=${ASSET_V}`,
+  `/scripts/image.js?v=${ASSET_V}`,
   `/scripts/geolocation.js?v=${ASSET_V}`,
   `/scripts/install.js?v=${ASSET_V}`,
   `/scripts/notifications.js?v=${ASSET_V}`,

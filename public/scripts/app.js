@@ -1,5 +1,6 @@
 import { AUSTIN, distanceKm, isFarFromAustin, withAustinDefault } from './austin.js';
-import { initialsFromUser, openAvatarCropper } from './avatar.js';
+import { initialsFromUser, openAvatarCropper, shrinkAvatarFile } from './avatar.js';
+import { compressPhoto } from './image.js';
 import {
   GEO_DENIED_HINT,
   GEO_UNAVAILABLE_HINT,
@@ -1164,50 +1165,34 @@ async function markTrimmed(spotId) {
 }
 
 async function compressImage(file, { maxDim = 1600, quality = 0.75 } = {}) {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please choose an image');
-  }
-  const targetBytes = Math.min(state.limits.maxUploadBytes || 600 * 1024, 500 * 1024);
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
-  const w = Math.max(1, Math.round(bitmap.width * scale));
-  const h = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close?.();
-
-  const blob = await new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('Compression failed'))),
-      'image/jpeg',
-      quality
-    );
-  });
-
-  // Aggressively re-encode until under target (typical phone photos → few hundred KB).
-  if (blob.size > targetBytes && (maxDim > 900 || quality > 0.5)) {
-    return compressImage(new File([blob], 'photo.jpg', { type: 'image/jpeg' }), {
-      maxDim: Math.round(maxDim * 0.85),
-      quality: Math.max(0.5, quality - 0.08),
-    });
-  }
-
-  if (blob.size > (state.limits.maxUploadBytes || 600 * 1024)) {
-    throw new Error('Could not compress photo small enough — try a simpler shot.');
-  }
-
-  return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  const serverMax = state.limits.maxUploadBytes || 600 * 1024;
+  // Stay well under the server cap so /api/photos/upload never sees an oversized blob.
+  const targetBytes = Math.min(Math.floor(serverMax * 0.85), 450 * 1024);
+  // Always downscale client-side — never gate on the original file.size.
+  return compressPhoto(file, { maxDim, maxBytes: targetBytes, quality });
 }
 
 async function uploadPhoto(file, kind) {
-  const form = new FormData();
-  form.append('file', file);
-  form.append('kind', kind);
-  const { photo } = await api('/api/photos/upload', { method: 'POST', body: form });
-  return photo.id;
+  async function post(blobFile) {
+    const form = new FormData();
+    form.append('file', blobFile);
+    form.append('kind', kind);
+    const { photo } = await api('/api/photos/upload', { method: 'POST', body: form });
+    return photo.id;
+  }
+  try {
+    return await post(file);
+  } catch (err) {
+    const tooLarge = err.status === 413 || err.data?.code === 'file_too_large';
+    if (!tooLarge) throw err;
+    // Retry once at a smaller max dimension / lower quality.
+    const smaller = await compressPhoto(file, {
+      maxDim: 1200,
+      maxBytes: Math.min(state.limits.maxUploadBytes || 600 * 1024, 350 * 1024),
+      quality: 0.55,
+    });
+    return post(smaller);
+  }
 }
 
 function renderPhotoPreviews() {
@@ -1885,15 +1870,27 @@ function wireAvatar() {
     }
     if (status) status.textContent = 'Cropping…';
     try {
-      const cropped = await openAvatarCropper(file, { toast });
+      let cropped = await openAvatarCropper(file, { toast });
       if (!cropped) {
         if (status) status.textContent = '';
         return;
       }
       if (status) status.textContent = 'Uploading…';
-      const form = new FormData();
-      form.append('file', cropped);
-      const data = await api('/api/avatar', { method: 'POST', body: form });
+      let data;
+      try {
+        const form = new FormData();
+        form.append('file', cropped);
+        data = await api('/api/avatar', { method: 'POST', body: form });
+      } catch (err) {
+        const tooLarge =
+          err.status === 413 || err.data?.code === 'file_too_large';
+        if (!tooLarge) throw err;
+        if (status) status.textContent = 'Shrinking & retrying…';
+        cropped = await shrinkAvatarFile(cropped);
+        const form = new FormData();
+        form.append('file', cropped);
+        data = await api('/api/avatar', { method: 'POST', body: form });
+      }
       if (state.user) {
         state.user.avatarUrl = data.avatarUrl;
         state.user.avatarUpdatedAt = data.avatarUpdatedAt;

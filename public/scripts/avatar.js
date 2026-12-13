@@ -1,51 +1,29 @@
-/** Client-side avatar crop → 256² WebP (JPEG fallback), ~40KB target. */
+/**
+ * Avatar crop → 256² WebP (JPEG fallback).
+ * Always downscales huge phone photos before crop/encode; never rejects for
+ * “too large” on the original file — only the resized blob is size-checked.
+ */
+
+import {
+  encodeCanvasToFile,
+  loadAndDownscale,
+  sourceSize,
+} from './image.js';
 
 const SIZE = 256;
+/** Soft target — server AVATAR_MAX_BYTES is 60KB. */
 const TARGET_BYTES = 40 * 1024;
+const SERVER_MAX_BYTES = 60 * 1024;
+/** Working decode size (enough detail for 256² output). */
+const DECODE_MAX = 2048;
 
 /**
- * Load a File/Blob into an ImageBitmap (honors EXIF orientation when supported).
- * @param {Blob} file
- */
-export async function loadImageBitmap(file) {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      return await createImageBitmap(file, { imageOrientation: 'from-image' });
-    } catch {
-      try {
-        return await createImageBitmap(file);
-      } catch {
-        /* fall through */
-      }
-    }
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Could not read that image'));
-      el.src = url;
-    });
-    const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth || img.width;
-    canvas.height = img.naturalHeight || img.height;
-    canvas.getContext('2d').drawImage(img, 0, 0);
-    return canvas;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-/**
- * Center-crop (or offset) source to square and encode.
- * @param {ImageBitmap|HTMLCanvasElement|HTMLImageElement} source
- * @param {{ offsetX?: number, offsetY?: number, quality?: number }} [opts]
+ * @param {CanvasImageSource} source
+ * @param {{ offsetX?: number, offsetY?: number, quality?: number, maxBytes?: number }} [opts]
  * @returns {Promise<File>}
  */
 export async function encodeAvatarSquare(source, opts = {}) {
-  const sw = source.width || source.naturalWidth;
-  const sh = source.height || source.naturalHeight;
+  const { w: sw, h: sh } = sourceSize(source);
   if (!sw || !sh) throw new Error('Invalid image');
 
   const side = Math.min(sw, sh);
@@ -59,40 +37,42 @@ export async function encodeAvatarSquare(source, opts = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) throw new Error('Could not crop photo');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, ox, oy, side, side, 0, 0, SIZE, SIZE);
 
-  let quality = opts.quality ?? 0.82;
-  let blob = await canvasToBlob(canvas, 'image/webp', quality);
-  let type = 'image/webp';
-  if (!blob || blob.size === 0) {
-    blob = await canvasToBlob(canvas, 'image/jpeg', quality);
-    type = 'image/jpeg';
-  }
-
-  // Re-encode down to ~40KB
-  while (blob && blob.size > TARGET_BYTES && quality > 0.45) {
-    quality -= 0.08;
-    const next = await canvasToBlob(canvas, type, quality);
-    if (!next) break;
-    blob = next;
-  }
-
-  if (!blob) throw new Error('Could not encode avatar');
-  if (blob.size > 200 * 1024) {
-    throw new Error('Could not compress avatar small enough — try a simpler photo.');
-  }
-
-  const ext = type === 'image/webp' ? 'webp' : 'jpg';
-  return new File([blob], `avatar.${ext}`, { type });
+  // Always aim under the server cap (never the original file size).
+  const maxBytes = Math.min(opts.maxBytes ?? TARGET_BYTES, SERVER_MAX_BYTES - 4 * 1024);
+  return encodeCanvasToFile(canvas, {
+    maxBytes,
+    preferWebp: true,
+    startQuality: opts.quality ?? 0.82,
+    minQuality: 0.2,
+    fileBase: 'avatar',
+  });
 }
 
-function canvasToBlob(canvas, type, quality) {
-  return new Promise((resolve) => {
-    canvas.toBlob((b) => resolve(b), type, quality);
-  });
+/** Re-encode an already-square avatar even smaller (413 retry). */
+export async function shrinkAvatarFile(file, maxBytes = Math.floor(SERVER_MAX_BYTES * 0.7)) {
+  const source = await loadAndDownscale(file, SIZE);
+  try {
+    return encodeAvatarSquare(source, {
+      offsetX: 0,
+      offsetY: 0,
+      quality: 0.4,
+      maxBytes,
+    });
+  } finally {
+    if (typeof source.close === 'function') {
+      try {
+        source.close();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 }
 
 /**
@@ -105,15 +85,21 @@ export function openAvatarCropper(file, opts = {}) {
   return new Promise(async (resolve) => {
     let bitmap;
     try {
-      bitmap = await loadImageBitmap(file);
+      // Progressive downscale so 48MP iPhone shots don’t OOM Safari.
+      bitmap = await loadAndDownscale(file, DECODE_MAX);
     } catch (err) {
       opts.toast?.(err.message || 'Could not read photo');
       resolve(null);
       return;
     }
 
-    const sw = bitmap.width;
-    const sh = bitmap.height;
+    const { w: sw, h: sh } = sourceSize(bitmap);
+    if (!sw || !sh) {
+      opts.toast?.('Could not read photo');
+      resolve(null);
+      return;
+    }
+
     const side = Math.min(sw, sh);
     let ox = (sw - side) / 2;
     let oy = (sh - side) / 2;
@@ -147,12 +133,10 @@ export function openAvatarCropper(file, opts = {}) {
       const vh = canvas.height;
       ctx.fillStyle = '#0C1B2E';
       ctx.fillRect(0, 0, vw, vh);
-      // Fit source so the square crop fills the canvas
       const scale = vw / side;
       const dx = -ox * scale;
       const dy = -oy * scale;
       ctx.drawImage(bitmap, dx, dy, sw * scale, sh * scale);
-      // Soft vignette outside? already square viewport
       ctx.strokeStyle = 'rgba(131, 195, 12, 0.9)';
       ctx.lineWidth = 3;
       ctx.strokeRect(1.5, 1.5, vw - 3, vh - 3);
@@ -195,17 +179,35 @@ export function openAvatarCropper(file, opts = {}) {
     stage.addEventListener('pointercancel', onPointerUp);
 
     function cleanup(result) {
-      bitmap.close?.();
+      if (typeof bitmap.close === 'function') {
+        try {
+          bitmap.close();
+        } catch {
+          /* ignore */
+        }
+      }
       overlay.remove();
       resolve(result);
     }
 
     overlay.querySelector('[data-crop-cancel]')?.addEventListener('click', () => cleanup(null));
     overlay.querySelector('[data-crop-save]')?.addEventListener('click', async () => {
+      const saveBtn = overlay.querySelector('[data-crop-save]');
+      if (saveBtn) saveBtn.disabled = true;
       try {
-        const encoded = await encodeAvatarSquare(bitmap, { offsetX: ox, offsetY: oy });
+        let encoded = await encodeAvatarSquare(bitmap, { offsetX: ox, offsetY: oy });
+        // Guarantee under hard server cap before upload.
+        if (encoded.size > SERVER_MAX_BYTES) {
+          encoded = await encodeAvatarSquare(bitmap, {
+            offsetX: ox,
+            offsetY: oy,
+            quality: 0.35,
+            maxBytes: Math.floor(SERVER_MAX_BYTES * 0.85),
+          });
+        }
         cleanup(encoded);
       } catch (err) {
+        if (saveBtn) saveBtn.disabled = false;
         opts.toast?.(err.message || 'Could not crop photo');
       }
     });
