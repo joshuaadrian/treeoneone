@@ -1,8 +1,26 @@
 name = "treeoneone"
-compatibility_date = "2024-01-01"
+compatibility_date = "2024-11-01"
+# Git-connected Pages build: `npm run build` → dist/
 pages_build_output_dir = "dist"
 
+# Prefer a NEW D1 database named `treeoneone` (see README).
+# Do not point this at existing `treeoneone_db` (e8f1b10b-…) without renaming
+# its legacy `users` / `submissions` tables first — `users` schema conflicts.
+[[d1_databases]]
+binding = "DB"
+database_name = "treeoneone"
+# Replace after: wrangler d1 create treeoneone
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+# R2 bucket (enabled): bind as PHOTOS → treeoneone-photos
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "treeoneone-photos"
+preview_bucket_name = "treeoneone-photos"
+
+# Existing production KV (legacy requests array + migrate-from-kv)
 [[kv_namespaces]]
 binding = "REQUESTS"
-id = "${CF_KV_NAMESPACE_ID}"
-preview_id = "${CF_KV_PREVIEW_ID}" 
+id = "a7f93f42e9d04cfb8866c26aeca6c7f7"
+preview_id = "aa0f482e8d9e4769bb6ce18aae663123"

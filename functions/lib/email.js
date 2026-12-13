@@ -1,0 +1,80 @@
+export async function sendEmail(env, { to, subject, html, text }) {
+  if (!env.RESEND_API_KEY) {
+    throw new Error('RESEND_API_KEY is not configured');
+  }
+
+  const from = env.EMAIL_FROM || 'TreeOneOne <notifications@treeoneone.org>';
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      html,
+      text,
+    }),
+  });
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = body?.message || body?.error || `Resend error (${res.status})`;
+    throw new Error(msg);
+  }
+  return body;
+}
+
+export function magicLinkEmail({ appUrl, link }) {
+  return {
+    subject: 'Your TreeOneOne sign-in link',
+    html: `
+      <div style="font-family: Barlow, Helvetica, Arial, sans-serif; color: #0C1B2E; line-height: 1.5;">
+        <h1 style="font-family: Georgia, serif; color: #1ea962;">TreeOneOne</h1>
+        <p>Hey there, sapling.</p>
+        <p>Tap the button below to sign in. This link works once and expires in 15 minutes.</p>
+        <p style="margin: 28px 0;">
+          <a href="${link}" style="background:#83c30c;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700;">
+            Sign in to TreeOneOne
+          </a>
+        </p>
+        <p style="font-size:14px;color:#6c747a;">If you didn’t ask for this, you can ignore it. Branches happen.</p>
+        <p style="font-size:12px;color:#A0A0A0;">Or paste this URL:<br>${link}</p>
+        <p style="font-size:12px;color:#A0A0A0;">${appUrl}</p>
+      </div>
+    `,
+    text: `Sign in to TreeOneOne:\n\n${link}\n\nThis link works once and expires in 15 minutes.\nIf you didn’t ask for this, ignore this email.`,
+  };
+}
+
+export function cleanedUpEmail({ address, afterPhotoUrl }) {
+  const photoBlock = afterPhotoUrl
+    ? `<p>Here’s the after photo: <a href="${afterPhotoUrl}">${afterPhotoUrl}</a></p>`
+    : '';
+  const photoText = afterPhotoUrl ? `\nAfter photo: ${afterPhotoUrl}\n` : '';
+
+  return {
+    subject: 'Your TreeOneOne spot got trimmed!',
+    html: `
+      <div style="font-family: Barlow, Helvetica, Arial, sans-serif; color: #0C1B2E; line-height: 1.5;">
+        <h1 style="font-family: Georgia, serif; color: #1ea962;">Branch be gone</h1>
+        <p>Good news: the spot you flagged at <strong>${escapeHtml(address)}</strong> has been marked trimmed.</p>
+        ${photoBlock}
+        <p>Thanks for keeping faces (and bikes) branch-free.</p>
+        <p>— TreeOneOne</p>
+      </div>
+    `,
+    text: `Good news: the spot you flagged at ${address} has been marked trimmed.${photoText}\nThanks for keeping faces (and bikes) branch-free.\n— TreeOneOne`,
+  };
+}
+
+function escapeHtml(str = '') {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}

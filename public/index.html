@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#83c30c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="TreeOneOne — report overhanging branches and mark them trimmed.">
+  <title>TreeOneOne</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="https://use.typekit.net/ouq7jki.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/styles/app.css?v=3.0.0">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="too-header">
+    <button type="button" class="too-brand" data-nav="map" aria-label="TreeOneOne home">
+      <img src="/images/logo.svg" alt="TreeOneOne" class="too-brand__logo">
+    </button>
+    <div class="too-header__actions">
+      <button type="button" class="too-chip" id="authChip" data-nav="account">Sign in</button>
+    </div>
+  </header>
+
+  <main id="main" class="too-main">
+    <!-- MAP -->
+    <section id="view-map" class="too-view is-active" data-view="map" aria-label="Map of spots">
+      <div id="map" class="too-map" role="presentation"></div>
+      <div class="too-map__legend" aria-hidden="true">
+        <span class="legend legend--needs">Needs trimming</span>
+        <span class="legend legend--trimmed">Trimmed</span>
+      </div>
+    </section>
+
+    <!-- LIST -->
+    <section id="view-list" class="too-view" data-view="list" hidden aria-label="List of spots">
+      <div class="too-panel too-panel--hero">
+        <img class="too-panel__tree" src="/images/tree-one.png" alt="">
+        <p class="too-lede">Riding around and get whacked by a branch? Flag it. A friendly lopper may just help us all out.</p>
+      </div>
+
+      <div class="too-toolbar">
+        <label class="too-search">
+          <span class="sr-only">Search</span>
+          <input type="search" id="listSearch" placeholder="Search address…" autocomplete="off">
+        </label>
+        <div class="too-filters" role="group" aria-label="Filter spots">
+          <button type="button" class="too-filter is-active" data-filter="needs_trimming">Needs trim</button>
+          <button type="button" class="too-filter" data-filter="trimmed">Trimmed</button>
+          <button type="button" class="too-filter" data-filter="all">All</button>
+        </div>
+      </div>
+
+      <p class="too-count"><span id="spotCount">0</span> spots</p>
+      <ul id="spotList" class="too-spot-list"></ul>
+      <p id="listEmpty" class="too-empty" hidden>No spots here yet. Be the first to flag a face-whacker.</p>
+      <div class="too-sheet" style="padding-top:0">
+        <button type="button" class="too-btn too-btn--outline too-btn--block" id="loadMoreBtn" hidden>Load more</button>
+      </div>
+    </section>
+
+    <!-- SUBMIT -->
+    <section id="view-submit" class="too-view" data-view="submit" hidden aria-label="Submit a spot">
+      <div class="too-sheet">
+        <h1 class="too-title">Get that branch outta my face</h1>
+        <p class="too-lede too-lede--tight">Snap a photo, drop a pin, and we’ll put it on the map.</p>
+
+        <div id="submitGate" class="too-gate" hidden>
+          <p>Sign in with an email link to submit a spot. No passwords, just vibes.</p>
+          <button type="button" class="too-btn too-btn--primary" data-nav="account">Sign in</button>
+        </div>
+
+        <form id="submitForm" class="too-form" novalidate>
+          <div class="too-field">
+            <div class="too-field__row">
+              <label for="address">Address</label>
+              <button type="button" class="too-linkish" id="useLocationBtn">Use my location</button>
+            </div>
+            <input type="text" id="address" name="address" required placeholder="Where’s the branch?" autocomplete="street-address">
+            <input type="hidden" id="lat" name="lat">
+            <input type="hidden" id="lng" name="lng">
+            <p id="geoStatus" class="too-hint" aria-live="polite"></p>
+          </div>
+
+          <div class="too-field">
+            <label for="description">What’s the deal? <span class="optional">(optional)</span></label>
+            <textarea id="description" name="description" rows="3" placeholder="Bike lane, sidewalk, eye level…"></textarea>
+          </div>
+
+          <div class="too-field">
+            <label for="notifyEmail">Notify me when trimmed <span class="optional">(optional)</span></label>
+            <input type="email" id="notifyEmail" name="notifyEmail" placeholder="you@example.com" autocomplete="email">
+          </div>
+
+          <div class="too-field">
+            <span class="too-label">Photos</span>
+            <p class="too-hint">At least one photo. Phone camera works great.</p>
+            <div class="too-photo-picker">
+              <label class="too-photo-add">
+                <input type="file" id="photoInput" accept="image/*" capture="environment" multiple>
+                <span>+ Add photos</span>
+              </label>
+              <div id="photoPreviews" class="too-photo-previews"></div>
+            </div>
+          </div>
+
+          <button type="submit" class="too-btn too-btn--primary too-btn--block" id="submitBtn">Submit spot</button>
+          <p id="submitStatus" class="too-hint" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section id="view-account" class="too-view" data-view="account" hidden aria-label="Account">
+      <div class="too-sheet">
+        <img class="too-sheet__tree" src="/images/tree-two.png" alt="">
+        <h1 class="too-title" id="accountTitle">Sign in</h1>
+        <p class="too-lede too-lede--tight" id="accountLede">We’ll email you a magic link. No passwords to forget under a pile of leaves.</p>
+
+        <div id="accountSignedOut">
+          <form id="loginForm" class="too-form" novalidate>
+            <div class="too-field">
+              <label for="loginEmail">Email</label>
+              <input type="email" id="loginEmail" name="email" required placeholder="you@example.com" autocomplete="email">
+            </div>
+            <div class="too-field">
+              <label for="loginName">Name <span class="optional">(optional)</span></label>
+              <input type="text" id="loginName" name="name" placeholder="What should we call you?" autocomplete="nickname" maxlength="80">
+            </div>
+            <button type="submit" class="too-btn too-btn--primary too-btn--block">Email me a link</button>
+            <p id="loginStatus" class="too-hint" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div id="accountSignedIn" hidden>
+          <p class="too-account-email" id="accountEmail"></p>
+          <button type="button" class="too-btn too-btn--outline too-btn--block" id="logoutBtn">Sign out</button>
+          <p class="too-hint">Logged-in folks can submit spots and mark them trimmed.</p>
+        </div>
+
+        <div class="too-usage" id="usagePanel" aria-live="polite">
+          <h2 class="too-usage__title">Free-tier headroom</h2>
+          <p class="too-hint">We cap ourselves under Cloudflare’s free R2 plan so this never turns into a bill.</p>
+          <div class="too-usage__meter" aria-hidden="true"><span id="usageBar"></span></div>
+          <p id="usageStorage" class="too-usage__stat">Storage: …</p>
+          <p id="usageOps" class="too-usage__stat too-hint"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Spot detail / trim sheet -->
+  <div id="spotSheet" class="too-modal" hidden>
+    <div class="too-modal__backdrop" data-close-sheet></div>
+    <div class="too-modal__panel" role="dialog" aria-modal="true" aria-labelledby="spotSheetTitle">
+      <button type="button" class="too-modal__close" data-close-sheet aria-label="Close">×</button>
+      <h2 id="spotSheetTitle" class="too-title too-title--sm">Spot</h2>
+      <div id="spotSheetBody"></div>
+    </div>
+  </div>
+
+  <nav class="too-tabbar" aria-label="Primary">
+    <button type="button" class="too-tab is-active" data-nav="map">
+      <span class="too-tab__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2c-3.3 0-6 2.5-6 6.1C6 12.4 12 22 12 22s6-9.6 6-13.9C18 4.5 15.3 2 12 2zm0 8.5A2.5 2.5 0 1 1 12 5a2.5 2.5 0 0 1 0 5.5z"/></svg>
+      </span>
+      <span>Map</span>
+    </button>
+    <button type="button" class="too-tab" data-nav="list">
+      <span class="too-tab__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>
+      </span>
+      <span>List</span>
+    </button>
+    <button type="button" class="too-tab too-tab--cta" data-nav="submit">
+      <span class="too-tab__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </span>
+      <span>Submit</span>
+    </button>
+    <button type="button" class="too-tab" data-nav="account">
+      <span class="too-tab__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg>
+      </span>
+      <span>You</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="too-toast" hidden role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module" src="/scripts/app.js?v=3.0.0"></script>
+</body>
+</html>
