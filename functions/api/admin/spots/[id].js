@@ -1,5 +1,6 @@
 import { requireAdmin } from '../../../lib/auth.js';
 import { writeAudit } from '../../../lib/audit.js';
+import { getAppUrl } from '../../../lib/app-url.js';
 import { attachPhotos, SPOT_SELECT, validateAddress, validateCoords } from '../../../lib/spots.js';
 import { deleteSpotCascade } from '../../../lib/r2.js';
 import { cleanedUpEmail, sendEmail } from '../../../lib/email.js';
@@ -103,8 +104,7 @@ export async function onRequestPatch(context) {
 
     if (statusChangedToTrimmed && existing.notify_email) {
       try {
-        const url = new URL(request.url);
-        const appUrl = env.APP_URL || url.origin;
+        const appUrl = getAppUrl(env, request);
         const after = (spot.photos || []).find((p) => p.kind === 'after');
         const content = cleanedUpEmail({
           address: spot.address,

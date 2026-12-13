@@ -4,13 +4,14 @@ import {
   createSession,
   sessionCookieHeader,
 } from '../../lib/auth.js';
+import { getAppUrl } from '../../lib/app-url.js';
 import { redirect } from '../../lib/response.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const token = url.searchParams.get('token');
-  const appUrl = env.APP_URL || url.origin;
+  const appUrl = getAppUrl(env, request);
 
   if (!token) {
     return redirect(`${appUrl}/?auth=missing`);

@@ -42,42 +42,44 @@ The app is built to stay on Cloudflare’s **free tier**: storage and R2 op caps
 
 ## Bindings, secrets, and vars
 
-Configure on the Pages project (**Settings → Bindings** / **Variables and secrets**) for Production and Preview.
+**`wrangler.toml` is the source of truth** for Pages plain-text vars and bindings. On deploy, Cloudflare overwrites dashboard plain-text variables with `[vars]` / `[env.preview.vars]`. Edit that file (not the dashboard) for non-secret config.
 
 ### Bindings
+
+Declared in `wrangler.toml` (and re-declared under `[env.preview]` — Pages requires every binding in an env override). Preview `REQUESTS` points at KV namespace `aa0f482e8d9e4769bb6ce18aae663123`.
 
 | Binding | Type | Value | Notes |
 |---------|------|-------|-------|
 | `DB` | D1 | `treeoneone_db` (`e8f1b10b-465a-4c0e-a165-68378f18ca08`) | App tables use `app_users` so legacy experiment `users` / `submissions` are left alone |
 | `PHOTOS` | R2 | `treeoneone-photos` | Binding name is **`PHOTOS`** |
-| `REQUESTS` | KV | `a7f93f42e9d04cfb8866c26aeca6c7f7` | Preview: `aa0f482e8d9e4769bb6ce18aae663123`. Only for one-time KV → D1 import |
+| `REQUESTS` | KV | Prod `a7f93f42…` / Preview `aa0f482e…` | Only for one-time KV → D1 import |
 
-### Secrets
+### Secrets (dashboard only)
+
+Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Variables and secrets**). Do **not** put them in `wrangler.toml` — they are not wiped by `[vars]`, but they also are not set by it.
 
 | Name | Required | Notes |
 |------|----------|-------|
-| `RESEND_API_KEY` | **Yes** | Magic links + cleaned-up emails |
+| `RESEND_API_KEY` | **Yes** (prod + preview) | Magic links + cleaned-up emails. Set for Production **and** Preview. If missing, `/api/auth/request-link` returns **503** with a clear message instead of failing obscurely. |
 | `MIGRATE_SECRET` | For migration | Header `X-Migrate-Secret` on `/api/migrate-from-kv` |
 
-### Environment variables
+### Environment variables (`wrangler.toml` `[vars]`)
 
-| Name | Required | Suggested value |
-|------|----------|-----------------|
-| `APP_URL` | **Yes** (prod) | `https://treeoneone.org` |
-| `SUPER_ADMIN_EMAILS` | **Yes** (prod) | `joshua@joshuaadrian.com` (comma-separated allowlist; grants `super_admin` on sign-in) |
-| `EMAIL_FROM` | No | `TreeOneOne <notifications@treeoneone.org>` |
-| `ALLOWED_ORIGINS` | Recommended | `https://treeoneone.org,https://treeoneone.pages.dev` |
-| `GEOCODE_URL` | No | Nominatim by default; `{lat}` / `{lng}` placeholders |
-| `GEOCODE_USER_AGENT` | No | Default `TreeOneOne/1.0 (https://treeoneone.org)` |
-| `FORCE_SECURE_COOKIES` | No | Rarely needed |
-| `DEV_AUTH_SECRET` | **Omit in production** | Local `/api/auth/dev-login` only |
-| `R2_STORAGE_CAP_BYTES` | Recommended | `8589934592` (8 GiB; under 10 GB free) |
-| `R2_CLASS_A_MONTHLY_CAP` | Recommended | `800000` (80% of 1M free writes) |
-| `R2_CLASS_B_MONTHLY_CAP` | Recommended | `8000000` (80% of 10M free reads) |
-| `MAX_UPLOAD_BYTES` | No | `614400` (~600 KB) |
-| `MAX_PHOTOS_PER_SPOT` | No | `4` |
-| `MAX_UPLOADS_PER_USER_PER_DAY` | No | `20` |
-| `SPOTS_PAGE_SIZE` | No | `50` |
+| Name | Production default | Notes |
+|------|--------------------|-------|
+| `APP_URL` | `https://treeoneone.org` | On `*.pages.dev`, runtime uses the **request origin** so branch previews work without per-branch values |
+| `ALLOWED_ORIGINS` | `https://treeoneone.org,https://treeoneone.pages.dev` | CORS also allows any `*.treeoneone.pages.dev` host |
+| `EMAIL_FROM` | `TreeOneOne <notifications@treeoneone.org>` | |
+| `SUPER_ADMIN_EMAILS` | `joshua@joshuaadrian.com` | Comma-separated; grants `super_admin` on sign-in |
+| `R2_STORAGE_CAP_BYTES` | `8589934592` | 8 GiB (under 10 GB free) |
+| `R2_CLASS_A_MONTHLY_CAP` | `800000` | 80% of 1M free writes |
+| `R2_CLASS_B_MONTHLY_CAP` | `8000000` | 80% of 10M free reads |
+| `MAX_UPLOAD_BYTES` | `614400` | ~600 KB |
+| `MAX_PHOTOS_PER_SPOT` | `4` | |
+| `MAX_UPLOADS_PER_USER_PER_DAY` | `20` | |
+| `SPOTS_PAGE_SIZE` | `50` | |
+
+Optional / local-only (not in `wrangler.toml`): `GEOCODE_URL`, `GEOCODE_USER_AGENT`, `FORCE_SECURE_COOKIES`, `DEV_AUTH_SECRET` (**omit in production**).
 
 Safe to remove obsolete Pages env vars `CF_KV_NAMESPACE_ID` / `CF_KV_PREVIEW_ID` (KV is the `REQUESTS` binding).
 
@@ -120,7 +122,7 @@ Bucket **`treeoneone-photos`** → Pages binding **`PHOTOS`** (also in `wrangler
 
 ## Resend
 
-Keep `treeoneone.org` verified for `notifications@treeoneone.org`. Store the API key as `RESEND_API_KEY`.
+Keep `treeoneone.org` verified for `notifications@treeoneone.org`. Store the API key as the **dashboard secret** `RESEND_API_KEY` (Production and Preview). Without it, sign-in requests fail with HTTP 503 and a message telling you to add the secret.
 
 ---
 

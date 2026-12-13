@@ -1,6 +1,17 @@
+export class EmailConfigError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'EmailConfigError';
+    this.status = 503;
+    this.code = 'resend_not_configured';
+  }
+}
+
 export async function sendEmail(env, { to, subject, html, text }) {
   if (!env.RESEND_API_KEY) {
-    throw new Error('RESEND_API_KEY is not configured');
+    throw new EmailConfigError(
+      'Email isn’t configured yet — add the RESEND_API_KEY secret in the Cloudflare Pages dashboard (Settings → Variables and secrets). Sign-in links and cleaned-up notifications can’t send without it.'
+    );
   }
 
   const from = env.EMAIL_FROM || 'TreeOneOne <notifications@treeoneone.org>';

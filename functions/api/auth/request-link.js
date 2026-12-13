@@ -1,5 +1,6 @@
 import { createLoginToken, findOrCreateUser, isValidEmail } from '../../lib/auth.js';
-import { magicLinkEmail, sendEmail } from '../../lib/email.js';
+import { getAppUrl } from '../../lib/app-url.js';
+import { EmailConfigError, magicLinkEmail, sendEmail } from '../../lib/email.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
 export async function onRequestOptions(context) {
@@ -10,6 +11,16 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
+    if (!env.RESEND_API_KEY) {
+      return errorResponse(
+        request,
+        env,
+        'Email isn’t configured yet — add the RESEND_API_KEY secret in the Cloudflare Pages dashboard (Settings → Variables and secrets). Sign-in links can’t send without it.',
+        503,
+        { code: 'resend_not_configured' }
+      );
+    }
+
     const body = await request.json();
     const email = (body.email || '').trim().toLowerCase();
     const name = body.name ? String(body.name).trim().slice(0, 80) : null;
@@ -21,8 +32,7 @@ export async function onRequestPost(context) {
     const user = await findOrCreateUser(env, email, name);
     const { token } = await createLoginToken(env, user.id);
 
-    const url = new URL(request.url);
-    const appUrl = env.APP_URL || url.origin;
+    const appUrl = getAppUrl(env, request);
     const link = `${appUrl}/api/auth/verify?token=${encodeURIComponent(token)}`;
     const content = magicLinkEmail({ appUrl, link });
 
@@ -34,6 +44,9 @@ export async function onRequestPost(context) {
     });
   } catch (error) {
     console.error('request-link error', error);
-    return errorResponse(request, env, error.message || 'Failed to send sign-in link', 500);
+    const status = error.status || (error instanceof EmailConfigError ? 503 : 500);
+    return errorResponse(request, env, error.message || 'Failed to send sign-in link', status, {
+      code: error.code,
+    });
   }
 }

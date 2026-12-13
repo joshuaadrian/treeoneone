@@ -1,3 +1,5 @@
+import { isTreeOneOnePagesHost } from './app-url.js';
+
 const DEFAULT_HEADERS = {
   'Content-Type': 'application/json',
   'X-Content-Type-Options': 'nosniff',
@@ -13,16 +15,25 @@ function originAllowed(request, env) {
     .filter(Boolean);
 
   const url = new URL(request.url);
-  const sameOrigin = origin === url.origin;
-  if (sameOrigin || allowed.includes(origin) || allowed.includes('*')) {
+  if (origin === url.origin || allowed.includes(origin) || allowed.includes('*')) {
     return origin;
   }
+
+  try {
+    const o = new URL(origin);
+    if (isTreeOneOnePagesHost(o.hostname)) {
+      return origin;
+    }
+  } catch {
+    /* ignore */
+  }
+
   return null;
 }
 
 export function corsHeaders(request, env, { allowCredentials = true } = {}) {
   const headers = {
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS, PATCH',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
   };

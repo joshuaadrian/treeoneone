@@ -1,4 +1,5 @@
 import { requireUser } from '../../../lib/auth.js';
+import { getAppUrl } from '../../../lib/app-url.js';
 import { cleanedUpEmail, sendEmail } from '../../../lib/email.js';
 import { attachPhotos, SPOT_SELECT } from '../../../lib/spots.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../../lib/response.js';
@@ -59,8 +60,7 @@ export async function onRequestPost(context) {
 
     if (existing.notify_email) {
       try {
-        const url = new URL(request.url);
-        const appUrl = env.APP_URL || url.origin;
+        const appUrl = getAppUrl(env, request);
         const after = (spot.photos || []).find((p) => p.kind === 'after');
         const afterPhotoUrl = after ? `${appUrl}${after.url}` : null;
         const content = cleanedUpEmail({

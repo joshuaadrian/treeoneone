@@ -29,6 +29,7 @@ Rebuild of TreeOneOne as a mobile-first Cloudflare Pages app (this PR).
 - Replaced single KV JSON array with D1 tables; photos no longer stored as data URLs in KV
 - Replaced open CORS `*` mutation APIs with same-origin / allowlisted CORS and auth on writes
 - Reused existing D1 database `treeoneone_db` with `app_users` to avoid colliding with unused legacy `users` / `submissions` tables
+- `wrangler.toml` now declares `[vars]` and full `[env.preview]` bindings/vars (Pages source of truth); secrets stay dashboard-only; `APP_URL` derives from request origin on `*.pages.dev`
 
 ### Security
 
