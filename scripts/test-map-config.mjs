@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unit tests for GET /api/map-config (CARTO key → Positron URL, else OSM).
+ * Unit tests for GET /api/map-config (CARTO key → Voyager URL, else OSM).
  * Run: node scripts/test-map-config.mjs
  */
 import assert from 'node:assert/strict';
@@ -35,10 +35,11 @@ await check('without key returns OSM + fallback', async () => {
   assert.ok(!String(body.url).includes('key='));
 });
 
-await check('with key returns keyed Positron light_all + OSM fallback', async () => {
+await check('with key returns keyed Voyager labels_under + OSM fallback', async () => {
   const body = await getJson({ CARTO_API_KEY: 'test-key-value' });
   assert.equal(body.provider, 'carto');
-  assert.match(body.url, /basemaps\.cartocdn\.com\/light_all\//);
+  assert.match(body.url, /basemaps\.cartocdn\.com\/rastertiles\/voyager_labels_under\//);
+  assert.match(body.url, /\{r\}\.png/);
   assert.match(body.url, /[?&]key=test-key-value/);
   assert.match(body.attribution, /CARTO/);
   assert.match(body.fallbackUrl, /tile\.openstreetmap\.org/);

@@ -17,10 +17,11 @@ export const AUSTIN = {
 /**
  * Raster basemap for Leaflet.
  *
- * Preferred: CARTO Positron via `/api/map-config` (Pages secret `CARTO_API_KEY`,
- * free ≤5M non-commercial / ≤1M commercial tile requests per month).
- * Fallback: OpenStreetMap raster — used when the key is missing or keyed tiles
- * error (tileerror storm / 401 / 403) so the map never stays blank.
+ * Preferred: CARTO Voyager (`rastertiles/voyager_labels_under`) via
+ * `/api/map-config` (Pages secret `CARTO_API_KEY`, free ≤5M non-commercial /
+ * ≤1M commercial tile requests per month). Fallback: OpenStreetMap raster —
+ * used when the key is missing or keyed tiles error (tileerror storm /
+ * 401 / 403) so the map never stays blank.
  */
 export const OSM_BASEMAP_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const OSM_BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors';
@@ -29,8 +30,10 @@ export const OSM_BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors';
 export const BASEMAP_URL = OSM_BASEMAP_URL;
 export const BASEMAP_ATTRIBUTION = OSM_BASEMAP_ATTRIBUTION;
 
-export const CARTO_POSITRON_URL =
-  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+export const CARTO_VOYAGER_URL =
+  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png';
+/** @deprecated Prefer CARTO_VOYAGER_URL. */
+export const CARTO_POSITRON_URL = CARTO_VOYAGER_URL;
 export const CARTO_BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors, © CARTO';
 
 /** Default config when `/api/map-config` is unavailable. */

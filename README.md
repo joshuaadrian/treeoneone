@@ -209,7 +209,7 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | GET | `/api/auth/me` | cookie | Current user |
 | DELETE | `/api/account` | session | Self-delete account + posts + avatar (confirm: `"delete"`) |
 | GET/PUT/DELETE | `/api/account/home` | session | Private starting point (`lat`/`lng`/`label`); Texas bounds; owner-only |
-| GET | `/api/map-config` | no | Basemap tile URL (CARTO Positron when `CARTO_API_KEY` set; else OSM + fallback fields) |
+| GET | `/api/map-config` | no | Basemap tile URL (CARTO Voyager labels-under when `CARTO_API_KEY` set; else OSM + fallback fields) |
 | POST / DELETE | `/api/avatar` | session | Upload / remove own profile photo (WebP/JPEG/PNG ≤60KB; 10/day) |
 | GET | `/api/avatars/:userId` | no | Serve avatar (`?v=` cache-bust); long `Cache-Control` |
 | POST | `/api/auth/dev-login` | `DEV_AUTH_SECRET` | Local only |

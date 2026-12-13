@@ -1,6 +1,6 @@
 /**
  * Public map tile config for the Leaflet client.
- * Exposes the CARTO Positron URL with `?key=` when `CARTO_API_KEY` is set
+ * Exposes the CARTO Voyager URL with `?key=` when `CARTO_API_KEY` is set
  * (Pages dashboard secret). The key is visible in the browser by design —
  * it is a tile key, not an app auth secret. Falls back to OSM when unset.
  */
@@ -9,9 +9,9 @@ import { jsonWithCors, optionsResponse } from '../lib/response.js';
 const OSM_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 
-/** Leaflet-friendly Positron raster (same style as `rastertiles/light_all`). */
-const CARTO_POSITRON_URL =
-  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+/** Leaflet-friendly Voyager (labels under) with `{r}` retina. */
+const CARTO_VOYAGER_URL =
+  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png';
 const CARTO_ATTRIBUTION = '© OpenStreetMap contributors, © CARTO';
 
 export async function onRequestOptions(context) {
@@ -43,7 +43,7 @@ export async function onRequestGet(context) {
 
   // Free CARTO basemaps tier (non-commercial ≤5M / commercial ≤1M tile req/month).
   // Docs: https://carto.com/basemaps/apikey/ — query param is `key`, not `api_key`.
-  const url = `${CARTO_POSITRON_URL}?key=${encodeURIComponent(key)}`;
+  const url = `${CARTO_VOYAGER_URL}?key=${encodeURIComponent(key)}`;
   return jsonWithCors(
     request,
     env,

@@ -5,11 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.24] - 2026-12-13
+
+### Changed
+
+- Map tiles: CARTO style switched from Positron (`light_all`) to **Voyager labels-under** (`rastertiles/voyager_labels_under`, retina `{r}`). Same `/api/map-config` + OSM fallback path; pin rim shadow nudged slightly for warmer land fills.
+
 ## [2.0.23] - 2026-12-13
 
 ### Added
 
-- **CARTO Positron basemap** with free API key: `GET /api/map-config` reads Pages secret `CARTO_API_KEY` and returns the keyed tile URL (`?key=`). Client falls back to OpenStreetMap after several `tileerror`s so the map never stays on broken tiles. CSP allows `*.basemaps.cartocdn.com`. Key is never committed; visible in the browser as a tile key (expected).
+- **CARTO basemap** with free API key: `GET /api/map-config` reads Pages secret `CARTO_API_KEY` and returns the keyed tile URL (`?key=`). Client falls back to OpenStreetMap after several `tileerror`s so the map never stays on broken tiles. CSP allows `*.basemaps.cartocdn.com`. Key is never committed; visible in the browser as a tile key (expected).
 
 ## [2.0.22] - 2026-12-13
 

@@ -346,7 +346,7 @@ a {
   }
 }
 
-/* Leaflet marker tweaks — strong edge so pins read on light CARTO Positron tiles */
+/* Leaflet marker tweaks — white rim + shadow so pins read on warmer Voyager tiles */
 .too-pin {
   width: 28px;
   height: 28px;
@@ -354,8 +354,8 @@ a {
   transform: rotate(-45deg);
   border: 3px solid var(--white);
   box-shadow:
-    0 0 0 1px rgba(45, 50, 53, 0.18),
-    0 4px 12px rgba(0, 0, 0, 0.28);
+    0 0 0 1px rgba(45, 50, 53, 0.22),
+    0 4px 12px rgba(0, 0, 0, 0.32);
 }
 
 .too-pin--needs {
