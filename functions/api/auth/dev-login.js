@@ -37,7 +37,7 @@ export async function onRequestPost(context) {
     return jsonWithCors(
       request,
       env,
-      { success: true, user: { id: user.id, email: user.email, name: user.name } },
+      { success: true, user },
       200,
       { 'Set-Cookie': sessionCookieHeader(session.token, request, env) }
     );

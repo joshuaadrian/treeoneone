@@ -1,3 +1,5 @@
+import { createAdminController } from './admin.js';
+
 const state = {
   user: null,
   spots: [],
@@ -13,6 +15,8 @@ const state = {
   limits: { maxPhotosPerSpot: 4, maxUploadBytes: 600 * 1024 },
   usage: null,
 };
+
+let admin;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -64,6 +68,9 @@ function formatDate(iso) {
 }
 
 function setView(name) {
+  if (name === 'admin' && admin && !admin.isAdminUser(state.user)) {
+    name = 'account';
+  }
   $$('.too-view').forEach((view) => {
     const active = view.dataset.view === name;
     view.classList.toggle('is-active', active);
@@ -76,6 +83,7 @@ function setView(name) {
     setTimeout(() => state.map.invalidateSize(), 50);
   }
   if (name === 'submit') syncSubmitGate();
+  if (name === 'admin') admin?.onEnterAdmin();
   history.replaceState(null, '', `#${name}`);
 }
 
@@ -101,6 +109,7 @@ function syncAuthUi() {
       'We’ll email you a magic link. No passwords to forget under a pile of leaves.';
   }
   syncSubmitGate();
+  admin?.syncAdminVisibility();
 }
 
 function syncSubmitGate() {
@@ -635,6 +644,17 @@ function registerSw() {
 }
 
 async function boot() {
+  admin = createAdminController({
+    api,
+    toast,
+    formatDate,
+    escapeHtml,
+    state,
+    refreshUsage,
+    $,
+  });
+  admin.wireAdmin();
+
   wireNav();
   wireListFilters();
   wireAuth();
@@ -644,7 +664,8 @@ async function boot() {
   handleAuthQuery();
 
   const initial = (location.hash || '#map').replace('#', '');
-  setView(['map', 'list', 'submit', 'account'].includes(initial) ? initial : 'map');
+  const allowed = ['map', 'list', 'submit', 'account', 'admin'];
+  setView(allowed.includes(initial) ? initial : 'map');
 
   try {
     await refreshUser();
@@ -658,6 +679,10 @@ async function boot() {
   } catch (err) {
     console.error(err);
     toast('Could not load spots');
+  }
+
+  if (initial === 'admin' && admin.isAdminUser(state.user)) {
+    setView('admin');
   }
 }
 

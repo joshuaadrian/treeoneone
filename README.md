@@ -54,6 +54,7 @@ Configure via the Cloudflare API or dashboard (**Settings → Bindings** and **V
 | `GEOCODE_USER_AGENT` | No | Default `TreeOneOne/1.0 (https://treeoneone.org)` |
 | `FORCE_SECURE_COOKIES` | No | Rarely needed |
 | `DEV_AUTH_SECRET` | **Omit in production** | Enables `/api/auth/dev-login` |
+| `SUPER_ADMIN_EMAILS` | **Yes** (prod) | Comma-separated emails granted `super_admin` on every sign-in (e.g. `joshua@joshuaadrian.com`). Not a secret — just allowlisting. |
 | `R2_STORAGE_CAP_BYTES` | Recommended | `8589934592` (8 GiB; under 10 GB free) |
 | `R2_CLASS_A_MONTHLY_CAP` | Recommended | `800000` (80% of 1M free writes) |
 | `R2_CLASS_B_MONTHLY_CAP` | Recommended | `8000000` (80% of 10M free reads) |
@@ -188,6 +189,14 @@ npm run test:smoke
 3. **Trim** — any logged-in user; optional after photo; notify email via Resend when present.
 4. **Map / list** — Leaflet + OSM; filters; paginated list.
 5. **PWA** — manifest + icons + service worker app shell.
+6. **Admin** — emails in `SUPER_ADMIN_EMAILS` get `super_admin` on login. Admins see an Admin tab (users, spots, usage + audit). All admin mutations are role-checked server-side and written to `audit_log`.
+
+### Admin / delete policy
+
+- **Suspend / ban** — clears sessions and login tokens; blocks magic-link sign-in and posting.
+- **Delete user** — removes the account, sessions, and tokens. **Spots remain** on the map with `created_by` / `trimmed_by` cleared (community data kept). Unattached pending uploads are deleted from R2 and storage counters adjusted.
+- **Delete spot / photo** — removes D1 rows and R2 objects; decrements tracked storage bytes.
+- **Roles** — only `super_admin` can promote/demote `admin`. `super_admin` itself is granted via `SUPER_ADMIN_EMAILS`, not by in-app promotion.
 
 Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` only (no `*`).
 
@@ -209,3 +218,9 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | GET | `/api/usage` | optional | Storage / op headroom |
 | GET | `/api/geocode` | no | Reverse geocode |
 | POST | `/api/migrate-from-kv` | `MIGRATE_SECRET` | Legacy KV import |
+| GET | `/api/admin/users` | admin | List/search users |
+| PATCH/DELETE | `/api/admin/users/:id` | admin | Role/status or delete |
+| GET | `/api/admin/spots` | admin | List/search spots |
+| PATCH/DELETE | `/api/admin/spots/:id` | admin | Edit/status/delete |
+| DELETE | `/api/admin/photos/:id` | admin | Delete photo + R2 object |
+| GET | `/api/admin/audit` | admin | Recent admin actions |
