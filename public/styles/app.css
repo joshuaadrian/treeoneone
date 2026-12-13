@@ -1318,7 +1318,7 @@ a {
 
 .too-spot-detail__address:hover,
 .too-spot-detail__address:focus-visible {
-  color: var(--green-700, #3d6a08);
+  color: var(--green-300);
   outline: none;
 }
 
