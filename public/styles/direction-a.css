@@ -494,13 +494,19 @@ body.has-map-preview .too-a2hs-banner {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  margin: 0;
   padding: 12px;
   background: var(--white) !important;
-  border: 1px solid var(--line) !important;
+  border: 1px solid rgba(12, 27, 46, 0.08) !important;
   border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 4px 14px rgba(12, 27, 46, 0.06);
   text-align: left;
   outline: none;
+}
+
+.too-spot:focus {
+  outline: none;
+  box-shadow: 0 4px 14px rgba(12, 27, 46, 0.06);
 }
 
 .too-spot:focus-visible {
