@@ -162,6 +162,7 @@ export function initInstallCta(opts = {}) {
           <li>Confirm the name is <strong>TreeOneOne</strong>, then tap <strong>Add</strong>.</li>
         </ol>
         <p class="too-hint">Tip: Share lives at the bottom of Safari on iPhone (top on some iPads).</p>
+        <p class="too-hint"><strong>Notifications:</strong> on iOS they only work after install — open the home-screen app, then turn them on under Account.</p>
       `;
       return;
     }

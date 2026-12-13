@@ -156,6 +156,44 @@
           <p class="too-hint" id="a2hsAccountHint" hidden></p>
         </div>
 
+        <div class="too-notify" id="notifyPanel" hidden>
+          <h2 class="too-usage__title">Notifications</h2>
+          <p class="too-hint" id="notifyIosInstallNote" hidden></p>
+          <p class="too-hint" id="notifyStatus" aria-live="polite"></p>
+          <button type="button" class="too-btn too-btn--primary too-btn--block" id="notifyEnableBtn" hidden>
+            Turn on notifications
+          </button>
+          <div id="notifyToggles" class="too-notify__toggles" hidden>
+            <label class="too-notify__row">
+              <input type="checkbox" id="prefTrimmed">
+              <span>My reported spot was trimmed</span>
+            </label>
+            <label class="too-notify__row">
+              <input type="checkbox" id="prefNearby">
+              <span>New spot near my home</span>
+            </label>
+            <div class="too-notify__nested">
+              <label class="too-field">
+                <span class="too-label">Nearby radius</span>
+                <select id="prefNearbyRadius" aria-label="Nearby alert radius"></select>
+              </label>
+              <p class="too-hint" id="prefHomeStatus"></p>
+              <div class="too-notify__home-actions">
+                <button type="button" class="too-btn too-btn--outline" id="prefUseLocation">Use GPS</button>
+                <button type="button" class="too-btn too-btn--outline" id="prefUseMapCenter">Use map center</button>
+              </div>
+            </div>
+            <label class="too-notify__row">
+              <input type="checkbox" id="prefAllAustin">
+              <span>Any new spot in Austin</span>
+            </label>
+            <label class="too-notify__row" id="prefAdminRow" hidden>
+              <input type="checkbox" id="prefAdminEvents">
+              <span>Admin: every new spot + new signup</span>
+            </label>
+          </div>
+        </div>
+
         <div class="too-usage" id="usagePanel" aria-live="polite">
           <h2 class="too-usage__title">Free-tier headroom</h2>
           <p class="too-hint">We cap ourselves under Cloudflare’s free R2 plan so this never turns into a bill.</p>

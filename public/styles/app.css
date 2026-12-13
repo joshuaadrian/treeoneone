@@ -970,6 +970,54 @@ a {
   gap: 8px;
 }
 
+.too-notify {
+  margin: 20px 0 8px;
+  padding: 16px;
+  border: 3px solid var(--green-200);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.75);
+  display: grid;
+  gap: 10px;
+}
+
+.too-notify__toggles {
+  display: grid;
+  gap: 10px;
+}
+
+.too-notify__row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.too-notify__row input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green-400);
+}
+
+.too-notify__nested {
+  margin-left: 28px;
+  display: grid;
+  gap: 8px;
+}
+
+.too-notify__home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.too-notify__home-actions .too-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.75rem;
+}
+
 .too-a2hs__tree {
   width: min(140px, 40vw);
   margin: 0 auto 12px;

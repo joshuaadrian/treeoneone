@@ -1,6 +1,7 @@
 import { requireUser } from '../lib/auth.js';
 import { isFarFromAustin } from '../lib/austin.js';
 import { randomId } from '../lib/crypto.js';
+import { notifyNewSpot } from '../lib/push.js';
 import {
   attachPhotos,
   SPOT_SELECT,
@@ -172,6 +173,13 @@ export async function onRequestPost(context) {
       lat != null && lng != null && isFarFromAustin(lat, lng)
         ? 'This spot looks outside the Austin, TX area — saved anyway.'
         : undefined;
+
+    context.waitUntil(
+      notifyNewSpot(env, { spot, actorUserId: user.id }).catch((err) =>
+        console.error('notifyNewSpot', err)
+      )
+    );
+
     return jsonWithCors(request, env, { spot, warning: far }, 201);
   } catch (error) {
     const status = error.status || 500;

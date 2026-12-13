@@ -5,6 +5,8 @@ const SHELL = [
   '/index.html',
   '/styles/app.css',
   '/scripts/app.js',
+  '/scripts/install.js',
+  '/scripts/notifications.js',
   '/manifest.webmanifest',
   '/images/logo.svg',
   '/images/tree-one.png',
@@ -111,4 +113,74 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(cacheFirst(request, url));
+});
+
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'TreeOneOne',
+    body: 'Something happened on TreeOneOne.',
+    url: '/#map',
+  };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      data = { ...data, ...parsed };
+    }
+  } catch {
+    try {
+      data.body = event.data?.text() || data.body;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'TreeOneOne', {
+      body: data.body || '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/favicon-32x32.png',
+      data: {
+        url: data.url || (data.spotId ? `/#map?spot=${encodeURIComponent(data.spotId)}` : '/#map'),
+        spotId: data.spotId || null,
+        type: data.type || null,
+      },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target =
+    event.notification?.data?.url ||
+    (event.notification?.data?.spotId
+      ? `/#map?spot=${encodeURIComponent(event.notification.data.spotId)}`
+      : '/#map');
+  const abs = new URL(target, self.location.origin).href;
+
+  event.waitUntil(
+    (async () => {
+      const clientsList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+      for (const client of clientsList) {
+        if ('focus' in client) {
+          await client.focus();
+          if ('navigate' in client) {
+            try {
+              await client.navigate(abs);
+              return;
+            } catch {
+              /* fall through */
+            }
+          }
+          client.postMessage({ type: 'too:open', url: abs });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        await self.clients.openWindow(abs);
+      }
+    })()
+  );
 });

@@ -62,6 +62,7 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 |------|----------|-------|
 | `RESEND_API_KEY` | **Yes** (prod + preview) | Magic links + cleaned-up emails. Set for Production **and** Preview. If missing, `/api/auth/request-link` returns **503** with a clear message instead of failing obscurely. |
 | `MIGRATE_SECRET` | For migration | Header `X-Migrate-Secret` on `/api/migrate-from-kv` |
+| `VAPID_PRIVATE_KEY` | **Yes** for Web Push (prod + preview) | Companion to `VAPID_PUBLIC_KEY` in `wrangler.toml`. Never commit. |
 
 ### Environment variables (`wrangler.toml` `[vars]`)
 
@@ -71,6 +72,10 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 | `ALLOWED_ORIGINS` | `https://treeoneone.org,https://treeoneone.pages.dev` | CORS also allows any `*.treeoneone.pages.dev` host |
 | `EMAIL_FROM` | `TreeOneOne <notifications@treeoneone.org>` | |
 | `SUPER_ADMIN_EMAILS` | `joshua@joshuaadrian.com` | Comma-separated; grants `super_admin` on sign-in |
+| `VAPID_PUBLIC_KEY` | (set in wrangler) | Web Push applicationServerKey |
+| `VAPID_SUBJECT` | `mailto:joshua@joshuaadrian.com` | VAPID contact claim |
+| `PUSH_DAILY_CAP` | `2000` | Max push sends per UTC day (tracked in `usage_totals`) |
+| `PUSH_EVENT_CAP` | `500` | Max recipients per notify fan-out |
 | `R2_STORAGE_CAP_BYTES` | `8589934592` | 8 GiB (under 10 GB free) |
 | `R2_CLASS_A_MONTHLY_CAP` | `800000` | 80% of 1M free writes |
 | `R2_CLASS_B_MONTHLY_CAP` | `8000000` | 80% of 10M free reads |
@@ -78,6 +83,10 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 | `MAX_PHOTOS_PER_SPOT` | `4` | |
 | `MAX_UPLOADS_PER_USER_PER_DAY` | `20` | |
 | `SPOTS_PAGE_SIZE` | `50` | |
+
+### Web Push
+
+Opt-in only (Account → **Turn on notifications**). Toggles: trimmed spots, nearby (home lat/lng + 0.5/1/2 mi), all Austin, admin events. iOS 16.4+ requires the home-screen app. Push uses VAPID + `aes128gcm` via `@block65/webcrypto-web-push`.
 
 Optional / local-only (not in `wrangler.toml`): `GEOCODE_URL`, `GEOCODE_USER_AGENT`, `FORCE_SECURE_COOKIES`, `DEV_AUTH_SECRET` (**omit in production**).
 

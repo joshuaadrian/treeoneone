@@ -208,7 +208,7 @@ export async function findOrCreateUser(env, email, name = null) {
     )
       .bind(existing.id)
       .first();
-    return serializeUser(refreshed);
+    return { user: serializeUser(refreshed), created: false };
   }
 
   const id = randomId();
@@ -223,15 +223,18 @@ export async function findOrCreateUser(env, email, name = null) {
     .bind(id, normalized, name, role)
     .run();
 
-  return serializeUser({
-    id,
-    email: normalized,
-    name,
-    role,
-    status: STATUSES.ACTIVE,
-    last_active_at: new Date().toISOString(),
-    created_at: new Date().toISOString(),
-  });
+  return {
+    user: serializeUser({
+      id,
+      email: normalized,
+      name,
+      role,
+      status: STATUSES.ACTIVE,
+      last_active_at: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+    }),
+    created: true,
+  };
 }
 
 export async function createLoginToken(env, userId) {

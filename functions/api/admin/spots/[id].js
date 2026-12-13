@@ -4,6 +4,7 @@ import { getAppUrl } from '../../../lib/app-url.js';
 import { attachPhotos, SPOT_SELECT, validateAddress, validateCoords } from '../../../lib/spots.js';
 import { deleteSpotCascade } from '../../../lib/r2.js';
 import { cleanedUpEmail, sendEmail } from '../../../lib/email.js';
+import { notifySpotTrimmed } from '../../../lib/push.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../../lib/response.js';
 
 export async function onRequestOptions(context) {
@@ -114,6 +115,15 @@ export async function onRequestPatch(context) {
       } catch (emailErr) {
         console.error('admin trim notify failed', emailErr);
       }
+    }
+
+    if (statusChangedToTrimmed) {
+      context.waitUntil(
+        notifySpotTrimmed(env, {
+          spot: { ...spot, created_by: existing.created_by },
+          actorUserId: actor.id,
+        }).catch((err) => console.error('notifySpotTrimmed', err))
+      );
     }
 
     return jsonWithCors(request, env, { spot });

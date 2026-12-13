@@ -1,6 +1,7 @@
 import { createAdminController } from './admin.js';
 import { AUSTIN, isFarFromAustin } from './austin.js';
 import { initInstallCta } from './install.js';
+import { handleNotificationDeepLink, initNotifications } from './notifications.js';
 
 const state = {
   user: null,
@@ -115,6 +116,8 @@ function syncAuthUi() {
   }
   syncSubmitGate();
   admin?.syncAdminVisibility();
+  // Refresh notification panel when auth changes
+  window.dispatchEvent(new CustomEvent('too:auth'));
 }
 
 function syncSubmitGate() {
@@ -708,11 +711,12 @@ async function boot() {
   wireAuth();
   wireSubmit();
   initInstallCta({ toast });
+  const notifications = initNotifications({ api, toast, $, state });
   initMap();
   registerSw();
   handleAuthQuery();
 
-  const initial = (location.hash || '#map').replace('#', '');
+  const initial = (location.hash || '#map').replace('#', '').split('?')[0];
   const allowed = ['map', 'list', 'submit', 'account', 'admin'];
   setView(allowed.includes(initial) ? initial : 'map');
 
@@ -729,6 +733,10 @@ async function boot() {
     console.error(err);
     toast('Could not load spots');
   }
+
+  await notifications.refresh();
+
+  handleNotificationDeepLink({ openSpot, setView, toast });
 
   if (initial === 'admin' && admin.isAdminUser(state.user)) {
     setView('admin');

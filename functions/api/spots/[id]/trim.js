@@ -1,6 +1,7 @@
 import { requireUser } from '../../../lib/auth.js';
 import { getAppUrl } from '../../../lib/app-url.js';
 import { cleanedUpEmail, sendEmail } from '../../../lib/email.js';
+import { notifySpotTrimmed } from '../../../lib/push.js';
 import { attachPhotos, SPOT_SELECT } from '../../../lib/spots.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../../lib/response.js';
 
@@ -72,6 +73,13 @@ export async function onRequestPost(context) {
         console.error('trim notify email failed', emailError);
       }
     }
+
+    context.waitUntil(
+      notifySpotTrimmed(env, {
+        spot: { ...spot, created_by: existing.created_by },
+        actorUserId: user.id,
+      }).catch((err) => console.error('notifySpotTrimmed', err))
+    );
 
     return jsonWithCors(request, env, { spot });
   } catch (error) {

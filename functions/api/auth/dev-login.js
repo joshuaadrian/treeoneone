@@ -31,7 +31,7 @@ export async function onRequestPost(context) {
       return errorResponse(request, env, 'Valid email required', 400);
     }
 
-    const user = await findOrCreateUser(env, email, body.name || null);
+    const { user } = await findOrCreateUser(env, email, body.name || null);
     const session = await createSession(env, user.id);
 
     return jsonWithCors(

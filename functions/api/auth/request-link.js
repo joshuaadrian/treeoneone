@@ -1,6 +1,7 @@
 import { createLoginToken, findOrCreateUser, isValidEmail } from '../../lib/auth.js';
 import { getAppUrl } from '../../lib/app-url.js';
 import { EmailConfigError, magicLinkEmail, sendEmail } from '../../lib/email.js';
+import { notifyNewUser } from '../../lib/push.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
 export async function onRequestOptions(context) {
@@ -29,7 +30,7 @@ export async function onRequestPost(context) {
       return errorResponse(request, env, 'A valid email is required', 400);
     }
 
-    const user = await findOrCreateUser(env, email, name);
+    const { user, created } = await findOrCreateUser(env, email, name);
     const { token } = await createLoginToken(env, user.id);
 
     const appUrl = getAppUrl(env, request);
@@ -37,6 +38,14 @@ export async function onRequestPost(context) {
     const content = magicLinkEmail({ appUrl, link });
 
     await sendEmail(env, { to: email, ...content });
+
+    if (created) {
+      context.waitUntil(
+        notifyNewUser(env, { newUserId: user.id, email: user.email }).catch((err) =>
+          console.error('notifyNewUser', err)
+        )
+      );
+    }
 
     return jsonWithCors(request, env, {
       success: true,

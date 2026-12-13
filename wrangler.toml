@@ -21,12 +21,15 @@ bucket_name = "treeoneone-photos"
 binding = "REQUESTS"
 id = "a7f93f42e9d04cfb8866c26aeca6c7f7"
 
-# Non-secret configuration (secrets: RESEND_API_KEY, MIGRATE_SECRET → dashboard only)
+# Non-secret configuration (secrets stay dashboard-only:
+# RESEND_API_KEY, MIGRATE_SECRET, VAPID_PRIVATE_KEY)
 [vars]
 APP_URL = "https://treeoneone.org"
 ALLOWED_ORIGINS = "https://treeoneone.org,https://treeoneone.pages.dev"
 EMAIL_FROM = "TreeOneOne <notifications@treeoneone.org>"
 SUPER_ADMIN_EMAILS = "joshua@joshuaadrian.com"
+VAPID_PUBLIC_KEY = "BApIHsTPzdUptptUeKifyamL-BmjfFRpNZHC3PPngDNE2OkKK55hCa0KlSf5MeJdGe9g3KAx-MuwcNGvd0kWplc"
+VAPID_SUBJECT = "mailto:joshua@joshuaadrian.com"
 R2_STORAGE_CAP_BYTES = "8589934592"
 R2_CLASS_A_MONTHLY_CAP = "800000"
 R2_CLASS_B_MONTHLY_CAP = "8000000"
@@ -34,6 +37,8 @@ MAX_UPLOAD_BYTES = "614400"
 MAX_PHOTOS_PER_SPOT = "4"
 MAX_UPLOADS_PER_USER_PER_DAY = "20"
 SPOTS_PAGE_SIZE = "50"
+PUSH_DAILY_CAP = "2000"
+PUSH_EVENT_CAP = "500"
 
 # --- Preview deployments ---
 # Pages requires re-declaring ALL bindings under an env override.
@@ -59,6 +64,8 @@ APP_URL = "https://treeoneone.pages.dev"
 ALLOWED_ORIGINS = "https://treeoneone.org,https://treeoneone.pages.dev"
 EMAIL_FROM = "TreeOneOne <notifications@treeoneone.org>"
 SUPER_ADMIN_EMAILS = "joshua@joshuaadrian.com"
+VAPID_PUBLIC_KEY = "BApIHsTPzdUptptUeKifyamL-BmjfFRpNZHC3PPngDNE2OkKK55hCa0KlSf5MeJdGe9g3KAx-MuwcNGvd0kWplc"
+VAPID_SUBJECT = "mailto:joshua@joshuaadrian.com"
 R2_STORAGE_CAP_BYTES = "8589934592"
 R2_CLASS_A_MONTHLY_CAP = "800000"
 R2_CLASS_B_MONTHLY_CAP = "8000000"
@@ -66,3 +73,5 @@ MAX_UPLOAD_BYTES = "614400"
 MAX_PHOTOS_PER_SPOT = "4"
 MAX_UPLOADS_PER_USER_PER_DAY = "20"
 SPOTS_PAGE_SIZE = "50"
+PUSH_DAILY_CAP = "2000"
+PUSH_EVENT_CAP = "500"
