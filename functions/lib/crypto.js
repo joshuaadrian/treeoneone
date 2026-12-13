@@ -16,6 +16,20 @@ export async function sha256(value) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Constant-time string equality (equal length required for meaningful timing safety). */
+export function timingSafeEqual(a, b) {
+  const left = String(a || '');
+  const right = String(b || '');
+  const len = Math.max(left.length, right.length);
+  let mismatch = left.length === right.length ? 0 : 1;
+  for (let i = 0; i < len; i += 1) {
+    const x = left.charCodeAt(i) || 0;
+    const y = right.charCodeAt(i) || 0;
+    mismatch |= x ^ y;
+  }
+  return mismatch === 0;
+}
+
 export function addMinutes(date, minutes) {
   return new Date(date.getTime() + minutes * 60_000);
 }

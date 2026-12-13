@@ -319,7 +319,7 @@ function syncAuthUi() {
     signedIn.hidden = true;
     $('#accountTitle').textContent = 'Sign in';
     $('#accountLede').textContent =
-      'We’ll email a magic link and a 6-digit code. On iPhone, use the code (or open the link then switch back) so the home-screen app can sign in.';
+      'We’ll email a 4-digit PIN. Enter it here — no links to tap.';
   }
   syncSubmitGate();
   const deletePanel = $('#deleteAccountPanel');
@@ -1500,62 +1500,7 @@ function wireDeleteAccount() {
   });
 }
 
-const PENDING_LOGIN_KEY = 'too_pending_login';
-
-function readPendingLogin() {
-  try {
-    const raw = sessionStorage.getItem(PENDING_LOGIN_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (!data?.id || !data?.expiresAt) return null;
-    if ((parseUtc(data.expiresAt)?.getTime() || 0) <= Date.now()) {
-      sessionStorage.removeItem(PENDING_LOGIN_KEY);
-      return null;
-    }
-    return data;
-  } catch {
-    return null;
-  }
-}
-
-function writePendingLogin(pendingId, expiresAt, email, confirmCode) {
-  try {
-    sessionStorage.setItem(
-      PENDING_LOGIN_KEY,
-      JSON.stringify({
-        id: pendingId,
-        expiresAt,
-        email: email || null,
-        confirmCode: confirmCode || null,
-      })
-    );
-  } catch {
-    /* private mode */
-  }
-}
-
-function clearPendingLogin() {
-  try {
-    sessionStorage.removeItem(PENDING_LOGIN_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-function showLoginConfirmCode(confirmCode) {
-  const box = $('#loginConfirmBox');
-  const digits = $('#loginConfirmCode');
-  if (!box || !digits) return;
-  if (confirmCode) {
-    digits.textContent = String(confirmCode);
-    box.hidden = false;
-  } else {
-    digits.textContent = '••';
-    box.hidden = true;
-  }
-}
-
-function showLoginCodePanel(email, confirmCode) {
+function showLoginCodePanel(email) {
   const panel = $('#loginCodePanel');
   if (!panel) return;
   panel.hidden = false;
@@ -1563,148 +1508,126 @@ function showLoginCodePanel(email, confirmCode) {
     const emailInput = $('#loginEmail');
     if (emailInput && !emailInput.value.trim()) emailInput.value = email;
   }
-  const pending = readPendingLogin();
-  showLoginConfirmCode(confirmCode || pending?.confirmCode || null);
-  const handoff = $('#loginHandoffStatus');
-  if (handoff) {
-    handoff.hidden = false;
-    handoff.textContent =
-      'Waiting for you to open the email link and enter the number above… or type the 6-digit code below.';
-  }
+  clearPinDigits();
+  startResendCooldown();
+  requestAnimationFrame(() => $('#loginPin0')?.focus());
 }
 
 function hideLoginCodePanel() {
   const panel = $('#loginCodePanel');
   if (panel) panel.hidden = true;
-  const handoff = $('#loginHandoffStatus');
-  if (handoff) {
-    handoff.hidden = true;
-    handoff.textContent = '';
-  }
-  showLoginConfirmCode(null);
+  clearPinDigits();
+  stopResendCooldown();
 }
 
-let pendingPollTimer = null;
+function pinDigitInputs() {
+  return [0, 1, 2, 3].map((i) => $(`#loginPin${i}`)).filter(Boolean);
+}
 
-function stopPendingLoginPoll() {
-  if (pendingPollTimer) {
-    clearTimeout(pendingPollTimer);
-    pendingPollTimer = null;
+function readPinDigits() {
+  return pinDigitInputs()
+    .map((el) => (el.value || '').replace(/\D/g, '').slice(0, 1))
+    .join('')
+    .slice(0, 4);
+}
+
+function clearPinDigits() {
+  pinDigitInputs().forEach((el) => {
+    el.value = '';
+  });
+  const hidden = $('#loginCode');
+  if (hidden) hidden.value = '';
+}
+
+function syncHiddenPin() {
+  const hidden = $('#loginCode');
+  if (hidden) hidden.value = readPinDigits();
+}
+
+let resendTimer = null;
+let resendRemaining = 0;
+
+function stopResendCooldown() {
+  if (resendTimer) {
+    clearInterval(resendTimer);
+    resendTimer = null;
+  }
+  resendRemaining = 0;
+  const btn = $('#loginPinResend');
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = 'Resend PIN';
   }
 }
 
-async function onPendingLoginApproved() {
-  stopPendingLoginPoll();
-  clearPendingLogin();
-  hideLoginCodePanel();
-  try {
-    await refreshUser();
-  } catch {
-    /* ignore */
-  }
-  toast('Signed in — welcome');
-  setView('map');
-}
-
-let pendingPollAttempt = 0;
-const PENDING_POLL_STARTED_KEY = 'too:pendingPollStarted';
-
-function nextPollDelayMs() {
-  // 3s → 10s → 30s backoff; stop after 5 minutes wall clock
-  if (pendingPollAttempt <= 1) return 3000;
-  if (pendingPollAttempt === 2) return 10000;
-  return 30000;
-}
-
-function schedulePendingLoginPoll(delayMs) {
-  stopPendingLoginPoll();
-  const delay = delayMs == null ? nextPollDelayMs() : delayMs;
-  pendingPollTimer = setTimeout(() => {
-    pollPendingLoginOnce().catch(() => {});
-  }, delay);
-}
-
-async function pollPendingLoginOnce() {
-  const pending = readPendingLogin();
-  if (!pending?.id) {
-    stopPendingLoginPoll();
-    return;
-  }
-  if (document.visibilityState === 'hidden') {
-    schedulePendingLoginPoll(10000);
-    return;
-  }
-  let started = Number(sessionStorage.getItem(PENDING_POLL_STARTED_KEY) || 0);
-  if (!started) {
-    started = Date.now();
-    sessionStorage.setItem(PENDING_POLL_STARTED_KEY, String(started));
-  }
-  if (Date.now() - started > 5 * 60 * 1000) {
-    stopPendingLoginPoll();
-    const handoff = $('#loginHandoffStatus');
-    if (handoff) {
-      handoff.hidden = false;
-      handoff.textContent = 'Still waiting — open the email link, or enter the 6-digit code. Polling paused to save resources.';
-    }
-    return;
-  }
-  if ((parseUtc(pending.expiresAt)?.getTime() || 0) <= Date.now()) {
-    clearPendingLogin();
-    stopPendingLoginPoll();
-    sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
-    const handoff = $('#loginHandoffStatus');
-    if (handoff) {
-      handoff.hidden = false;
-      handoff.textContent = 'That sign-in email expired. Request a new link.';
-    }
-    return;
-  }
-
-  pendingPollAttempt += 1;
-  try {
-    const data = await api(`/api/auth/poll?id=${encodeURIComponent(pending.id)}`);
-    if (data.status === 'approved') {
-      sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
-      await onPendingLoginApproved();
+function startResendCooldown(seconds = 60) {
+  stopResendCooldown();
+  const btn = $('#loginPinResend');
+  if (!btn) return;
+  resendRemaining = seconds;
+  btn.disabled = true;
+  const tick = () => {
+    if (resendRemaining <= 0) {
+      stopResendCooldown();
       return;
     }
-    if (data.status === 'claimed') {
-      clearPendingLogin();
-      stopPendingLoginPoll();
-      sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
-      if (!state.user) {
-        try {
-          await refreshUser();
-        } catch {
-          /* ignore */
-        }
+    btn.textContent = `Resend PIN (${resendRemaining}s)`;
+    resendRemaining -= 1;
+  };
+  tick();
+  resendTimer = setInterval(tick, 1000);
+}
+
+function wirePinInputs() {
+  const inputs = pinDigitInputs();
+  if (!inputs.length) return;
+
+  inputs.forEach((input, idx) => {
+    input.addEventListener('input', (e) => {
+      const digits = (e.target.value || '').replace(/\D/g, '');
+      if (digits.length > 1) {
+        // Paste into this box — distribute
+        distributePin(digits, idx);
+        return;
       }
-      return;
-    }
-    if (data.status === 'expired' || data.status === 'not_found' || data.status === 'invalid') {
-      clearPendingLogin();
-      stopPendingLoginPoll();
-      sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
-      const handoff = $('#loginHandoffStatus');
-      if (handoff) {
-        handoff.hidden = false;
-        handoff.textContent = 'Sign-in expired. Request a new link or enter a fresh code.';
+      e.target.value = digits.slice(0, 1);
+      syncHiddenPin();
+      if (digits && idx < inputs.length - 1) inputs[idx + 1].focus();
+      if (readPinDigits().length === 4) {
+        $('#loginCodeForm')?.requestSubmit?.();
       }
-      return;
-    }
-  } catch (err) {
-    console.warn('pending login poll', err);
-  }
-  schedulePendingLoginPoll();
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !e.target.value && idx > 0) {
+        inputs[idx - 1].focus();
+        inputs[idx - 1].value = '';
+        syncHiddenPin();
+      }
+    });
+
+    input.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      distributePin(text.replace(/\D/g, ''), idx);
+    });
+  });
 }
 
-function startPendingLoginPoll() {
-  const pending = readPendingLogin();
-  if (!pending?.id) return;
-  pendingPollAttempt = 0;
-  sessionStorage.setItem(PENDING_POLL_STARTED_KEY, String(Date.now()));
-  showLoginCodePanel(pending.email);
-  schedulePendingLoginPoll(1200);
+function distributePin(digits, startIdx = 0) {
+  const inputs = pinDigitInputs();
+  const chars = String(digits || '').replace(/\D/g, '').slice(0, 4);
+  chars.split('').forEach((ch, i) => {
+    const el = inputs[startIdx + i];
+    if (el) el.value = ch;
+  });
+  syncHiddenPin();
+  const nextEmpty = inputs.findIndex((el) => !el.value);
+  if (nextEmpty >= 0) inputs[nextEmpty].focus();
+  else inputs[inputs.length - 1]?.focus();
+  if (readPinDigits().length === 4) {
+    $('#loginCodeForm')?.requestSubmit?.();
+  }
 }
 
 let turnstileWidgetId = null;
@@ -1764,39 +1687,49 @@ function resetTurnstile() {
   }
 }
 
+async function requestLoginPin({ statusEl } = {}) {
+  const status = statusEl || $('#loginStatus');
+  const email = $('#loginEmail').value.trim();
+  const name = $('#loginName').value.trim();
+  const website = $('#loginWebsite')?.value || '';
+  if (status) status.textContent = 'Sending PIN…';
+  await mountTurnstile();
+  let token = getTurnstileToken();
+  if (!token && window.turnstile && turnstileWidgetId != null) {
+    await new Promise((r) => setTimeout(r, 400));
+    token = getTurnstileToken();
+  }
+  const data = await api('/api/auth/request-link', {
+    method: 'POST',
+    body: {
+      email,
+      name: name || null,
+      turnstileToken: token,
+      website,
+    },
+  });
+  if (status) {
+    status.textContent =
+      data?.message || 'If that email can receive mail, a sign-in PIN is on the way.';
+  }
+  toast('Check your email for a PIN');
+  showLoginCodePanel(email);
+  const cooldown = Number(data?.cooldownSec) || 60;
+  startResendCooldown(cooldown);
+  resetTurnstile();
+  return data;
+}
+
 function wireAuth() {
+  wirePinInputs();
+
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const status = $('#loginStatus');
-    const email = $('#loginEmail').value.trim();
-    const name = $('#loginName').value.trim();
-    status.textContent = 'Sending link…';
-    stopPendingLoginPoll();
     try {
-      await mountTurnstile();
-      let token = getTurnstileToken();
-      if (!token && window.turnstile && turnstileWidgetId != null) {
-        // Give managed widget a moment if still solving
-        await new Promise((r) => setTimeout(r, 400));
-        token = getTurnstileToken();
-      }
-      const data = await api('/api/auth/request-link', {
-        method: 'POST',
-        body: { email, name: name || null, turnstileToken: token },
-      });
-      status.textContent =
-        'Check your email — open the link and enter the 2-digit number below, or type the 6-digit code.';
-      toast('Magic link sent');
-      if (data?.pendingId && data?.expiresAt) {
-        writePendingLogin(data.pendingId, data.expiresAt, email, data.confirmCode);
-        showLoginCodePanel(email, data.confirmCode);
-        startPendingLoginPoll();
-      } else {
-        showLoginCodePanel(email, data?.confirmCode);
-      }
-      $('#loginCode')?.focus();
+      await requestLoginPin({ statusEl: status });
     } catch (err) {
-      status.textContent = err.message || 'Could not send link';
+      status.textContent = err.message || 'Could not send PIN';
       resetTurnstile();
     }
   });
@@ -1805,39 +1738,41 @@ function wireAuth() {
     e.preventDefault();
     const status = $('#loginCodeStatus');
     const email = $('#loginEmail').value.trim();
-    const code = ($('#loginCode').value || '').replace(/\D/g, '').slice(0, 6);
+    syncHiddenPin();
+    const code = readPinDigits();
     if (!email) {
       if (status) status.textContent = 'Enter the same email you used above.';
       return;
     }
-    if (code.length !== 6) {
-      if (status) status.textContent = 'Enter the 6-digit code from the email.';
+    if (code.length !== 4) {
+      if (status) status.textContent = 'Enter the 4-digit PIN from the email.';
       return;
     }
-    if (status) status.textContent = 'Checking code…';
+    if (status) status.textContent = 'Checking PIN…';
     try {
       await api('/api/auth/verify-code', {
         method: 'POST',
         body: { email, code },
       });
-      stopPendingLoginPoll();
-      clearPendingLogin();
       hideLoginCodePanel();
       await refreshUser();
       toast('Signed in — welcome');
       setView('map');
     } catch (err) {
-      if (status) status.textContent = err.message || 'Could not verify code';
+      if (status) status.textContent = err.message || 'Could not verify PIN';
+      clearPinDigits();
+      $('#loginPin0')?.focus();
     }
   });
 
-  $('#loginCode')?.addEventListener('input', (e) => {
-    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
-  });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && readPendingLogin()) {
-      pollPendingLoginOnce().catch(() => {});
+  $('#loginPinResend')?.addEventListener('click', async () => {
+    const status = $('#loginCodeStatus');
+    try {
+      await requestLoginPin({ statusEl: status });
+      if (status) status.textContent = 'New PIN sent — check your email.';
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not resend PIN';
+      resetTurnstile();
     }
   });
 
@@ -1845,8 +1780,6 @@ function wireAuth() {
   wireAvatar();
 
   $('#logoutBtn').addEventListener('click', async () => {
-    stopPendingLoginPoll();
-    clearPendingLogin();
     await api('/api/auth/logout', { method: 'POST' });
     state.user = null;
     syncAuthUi();
@@ -2109,33 +2042,6 @@ function wireSubmit() {
   });
 }
 
-function openAuthHandoffSheet() {
-  const sheet = $('#authHandoffSheet');
-  if (!sheet) return;
-  sheet.hidden = false;
-  sheet.querySelector('.too-modal__panel')?.focus?.();
-  // Never show A2HS on the magic-link landing
-  window.dispatchEvent(new CustomEvent('too:auth-landing', { detail: { active: true } }));
-}
-
-function closeAuthHandoffSheet() {
-  const sheet = $('#authHandoffSheet');
-  if (sheet) sheet.hidden = true;
-  window.dispatchEvent(new CustomEvent('too:auth-landing', { detail: { active: false } }));
-}
-
-function wireAuthHandoffSheet() {
-  const sheet = $('#authHandoffSheet');
-  if (!sheet) return;
-  sheet.querySelectorAll('[data-close-auth-handoff]').forEach((el) => {
-    el.addEventListener('click', () => {
-      closeAuthHandoffSheet();
-      const nav = el.dataset.nav;
-      if (nav) setView(nav);
-    });
-  });
-}
-
 function handleAuthQuery() {
   const params = new URLSearchParams(location.search);
   const auth = params.get('auth');
@@ -2143,13 +2049,14 @@ function handleAuthQuery() {
   const url = new URL(location.href);
   url.searchParams.delete('auth');
   history.replaceState(null, '', url.pathname + url.hash || '/');
+  // Legacy magic-link landings — steer people to PIN entry.
   if (auth === 'signed-in' || auth === 'ok') {
-    openAuthHandoffSheet();
-    toast('Signed in — welcome');
+    toast('You’re signed in');
     refreshUser().catch(() => {});
-  } else if (auth === 'invalid') toast('That sign-in link is invalid or expired');
-  else if (auth === 'missing') toast('Missing sign-in token');
-  else if (auth === 'error') toast('Sign-in failed');
+  } else if (auth === 'invalid' || auth === 'missing' || auth === 'error') {
+    toast('Sign-in links aren’t used anymore — request a PIN on the Sign in screen.');
+    setView('account');
+  }
 }
 
 function registerSw() {
@@ -2200,7 +2107,6 @@ async function boot() {
   wireNav();
   wireListFilters();
   wireAuth();
-  wireAuthHandoffSheet();
   wireSubmit();
   handleSpotRouting();
   window.addEventListener('popstate', () => {
@@ -2215,7 +2121,6 @@ async function boot() {
   initMap();
   registerSw();
   handleAuthQuery();
-  startPendingLoginPoll();
 
   const lbLoc = parseLeaderboardLocation();
   const deepSpotId = parseSpotIdFromLocation();

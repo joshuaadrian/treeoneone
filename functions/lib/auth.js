@@ -1,5 +1,13 @@
 import { avatarFields } from './avatar.js';
-import { addDays, isExpired, randomId, randomToken, sha256, toIso } from './crypto.js';
+import {
+  addDays,
+  isExpired,
+  randomId,
+  randomToken,
+  sha256,
+  timingSafeEqual,
+  toIso,
+} from './crypto.js';
 import { parseUtc, toUtcIso } from './time.js';
 
 export const SESSION_COOKIE = 'too_session';
@@ -15,7 +23,9 @@ export const STATUSES = {
 };
 
 const SESSION_DAYS = 30;
-const LOGIN_TOKEN_MINUTES = 15;
+/** PIN lifetime (minutes). */
+const LOGIN_TOKEN_MINUTES = 10;
+const MAX_PIN_ATTEMPTS = 5;
 
 export function parseCookies(request) {
   const header = request.headers.get('Cookie') || '';
@@ -244,52 +254,49 @@ export async function findOrCreateUser(env, email, name = null) {
   };
 }
 
-const MAX_CODE_ATTEMPTS = 5;
+/** Cryptographically random 4-digit PIN (0000–9999). Only the hash is stored. */
+export function generateLoginPin() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(arr[0] % 10_000).padStart(4, '0');
+}
 
-/** Cryptographically random 6-digit code (000000–999999). */
+/** @deprecated Use generateLoginPin */
 export function generateLoginCode() {
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
-  return String(arr[0] % 1_000_000).padStart(6, '0');
+  return generateLoginPin();
 }
 
-/** Two-digit confirm number shown in the requesting app (10–99). */
-export function generateConfirmCode() {
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
-  return String(10 + (arr[0] % 90));
-}
-
-const MAX_CONFIRM_ATTEMPTS = 5;
-
+/**
+ * Mint a new login PIN for a user. Invalidates any older unused PINs first.
+ * token_hash is a random placeholder (schema NOT NULL) — never emailed.
+ * @returns {{ pin: string, expiresAt: string, loginTokenId: string }}
+ */
 export async function createLoginToken(env, userId) {
-  const token = randomToken(32);
-  const tokenHash = await sha256(token);
-  const code = generateLoginCode();
-  const codeHash = await sha256(code);
-  const confirmCode = generateConfirmCode();
-  const confirmHash = await sha256(confirmCode);
+  // New request invalidates older open PINs for this user.
+  await env.DB.prepare(
+    `UPDATE login_tokens
+     SET used_at = datetime('now')
+     WHERE user_id = ? AND used_at IS NULL`
+  )
+    .bind(userId)
+    .run();
+
+  const pin = generateLoginPin();
+  const codeHash = await sha256(pin);
+  // Satisfy NOT NULL unique token_hash without issuing a magic-link token.
+  const tokenHash = await sha256(`pin:${randomToken(32)}`);
   const id = randomId();
   const expiresAt = toIso(new Date(Date.now() + LOGIN_TOKEN_MINUTES * 60_000));
-  const pendingId = randomToken(24);
-  const pendingHash = await sha256(pendingId);
 
   await env.DB.prepare(
     `INSERT INTO login_tokens
-       (id, user_id, token_hash, code_hash, attempt_count, confirm_hash, confirm_attempts, expires_at)
-     VALUES (?, ?, ?, ?, 0, ?, 0, ?)`
+       (id, user_id, token_hash, code_hash, attempt_count, expires_at)
+     VALUES (?, ?, ?, ?, 0, ?)`
   )
-    .bind(id, userId, tokenHash, codeHash, confirmHash, expiresAt)
+    .bind(id, userId, tokenHash, codeHash, expiresAt)
     .run();
 
-  await env.DB.prepare(
-    `INSERT INTO pending_logins (id, login_token_id, user_id, status, expires_at)
-     VALUES (?, ?, ?, 'pending', ?)`
-  )
-    .bind(pendingHash, id, userId, expiresAt)
-    .run();
-
-  return { token, code, confirmCode, pendingId, expiresAt, loginTokenId: id };
+  return { pin, expiresAt, loginTokenId: id };
 }
 
 async function loadActiveUserForToken(env, userId) {
@@ -305,131 +312,9 @@ async function loadActiveUserForToken(env, userId) {
   return user;
 }
 
-/** Mark any pending handoff rows for this login token as approved. */
-export async function approvePendingForLoginToken(env, loginTokenId) {
-  if (!loginTokenId) return;
-  await env.DB.prepare(
-    `UPDATE pending_logins
-     SET status = 'approved'
-     WHERE login_token_id = ? AND status = 'pending'`
-  )
-    .bind(loginTokenId)
-    .run();
-}
-
 /**
- * Look up a magic-link token without consuming it (for the confirm page).
- * @returns {{ id: string, userId: string, expiresAt: string } | null}
- */
-export async function peekLoginToken(env, token) {
-  const tokenHash = await sha256(String(token || ''));
-  const row = await env.DB.prepare(
-    `SELECT id, user_id, expires_at, used_at, confirm_hash, confirm_attempts
-     FROM login_tokens WHERE token_hash = ?`
-  )
-    .bind(tokenHash)
-    .first();
-
-  if (!row) return null;
-  if (row.used_at) return null;
-  if (isExpired(row.expires_at)) return null;
-  const user = await loadActiveUserForToken(env, row.user_id);
-  if (!user) return null;
-  return {
-    id: row.id,
-    userId: row.user_id,
-    expiresAt: row.expires_at,
-    hasConfirm: Boolean(row.confirm_hash),
-    confirmAttempts: row.confirm_attempts || 0,
-  };
-}
-
-/**
- * Consume a magic-link token after the user confirms with the 2-digit number
- * shown in the requesting app. GET must never call this.
- * @returns {{ userId: string, loginTokenId: string } | null}
- */
-export async function consumeLoginTokenWithConfirm(env, token, confirmDigits) {
-  const digits = String(confirmDigits || '')
-    .replace(/\D/g, '')
-    .slice(0, 2);
-  if (digits.length !== 2) {
-    const err = new Error('Enter the 2-digit number shown in the TreeOneOne app.');
-    err.status = 400;
-    err.code = 'confirm_required';
-    throw err;
-  }
-
-  const tokenHash = await sha256(String(token || ''));
-  const row = await env.DB.prepare(
-    `SELECT id, user_id, expires_at, used_at, confirm_hash, confirm_attempts
-     FROM login_tokens WHERE token_hash = ?`
-  )
-    .bind(tokenHash)
-    .first();
-
-  if (!row || row.used_at || isExpired(row.expires_at)) return null;
-
-  const user = await loadActiveUserForToken(env, row.user_id);
-  if (!user) return null;
-
-  if (!row.confirm_hash) {
-    // Legacy tokens minted before confirm_hash existed — refuse (force new email).
-    const err = new Error('This sign-in link is outdated. Request a new one from the app.');
-    err.status = 400;
-    err.code = 'confirm_missing';
-    throw err;
-  }
-
-  if ((row.confirm_attempts || 0) >= MAX_CONFIRM_ATTEMPTS) {
-    await env.DB.prepare(
-      `UPDATE login_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`
-    )
-      .bind(row.id)
-      .run();
-    const err = new Error('Too many incorrect confirmation numbers. Request a new sign-in email.');
-    err.status = 429;
-    err.code = 'confirm_locked';
-    throw err;
-  }
-
-  const confirmHash = await sha256(digits);
-  if (confirmHash !== row.confirm_hash) {
-    const next = (row.confirm_attempts || 0) + 1;
-    if (next >= MAX_CONFIRM_ATTEMPTS) {
-      await env.DB.prepare(
-        `UPDATE login_tokens
-         SET confirm_attempts = ?, used_at = datetime('now')
-         WHERE id = ?`
-      )
-        .bind(next, row.id)
-        .run();
-      const err = new Error('Too many incorrect confirmation numbers. Request a new sign-in email.');
-      err.status = 429;
-      err.code = 'confirm_locked';
-      throw err;
-    }
-    await env.DB.prepare(`UPDATE login_tokens SET confirm_attempts = ? WHERE id = ?`)
-      .bind(next, row.id)
-      .run();
-    const err = new Error('That confirmation number doesn’t match. Check the app screen and try again.');
-    err.status = 400;
-    err.code = 'confirm_mismatch';
-    throw err;
-  }
-
-  await env.DB.prepare(`UPDATE login_tokens SET used_at = datetime('now') WHERE id = ?`)
-    .bind(row.id)
-    .run();
-
-  await applySuperAdminEmail(env, user.id, user.email);
-  await approvePendingForLoginToken(env, row.id);
-  return { userId: row.user_id, loginTokenId: row.id };
-}
-
-
-/**
- * Verify a 6-digit email code for an address. Same single-use token as the link.
+ * Verify a 4-digit email PIN for an address.
+ * Max 5 wrong attempts then the PIN is invalidated (must request a new one).
  * @returns {{ userId: string, loginTokenId: string } | null}
  */
 export async function consumeLoginCode(env, email, code) {
@@ -438,9 +323,9 @@ export async function consumeLoginCode(env, email, code) {
     .toLowerCase();
   const digits = String(code || '')
     .replace(/\D/g, '')
-    .slice(0, 6);
-  if (!normalized || digits.length !== 6) {
-    const err = new Error('Enter the 6-digit code from your email.');
+    .slice(0, 4);
+  if (!normalized || digits.length !== 4) {
+    const err = new Error('Enter the 4-digit PIN from your email.');
     err.status = 400;
     err.code = 'invalid_code_format';
     throw err;
@@ -467,24 +352,31 @@ export async function consumeLoginCode(env, email, code) {
     .first();
 
   if (!row || !row.code_hash) return null;
-  if (isExpired(row.expires_at)) return null;
-
-  if ((row.attempt_count || 0) >= MAX_CODE_ATTEMPTS) {
+  if (isExpired(row.expires_at)) {
     await env.DB.prepare(
       `UPDATE login_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`
     )
       .bind(row.id)
       .run();
-    const err = new Error('Too many incorrect codes. Request a new sign-in email.');
+    return null;
+  }
+
+  if ((row.attempt_count || 0) >= MAX_PIN_ATTEMPTS) {
+    await env.DB.prepare(
+      `UPDATE login_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`
+    )
+      .bind(row.id)
+      .run();
+    const err = new Error('Too many incorrect PINs. Request a new one.');
     err.status = 429;
     err.code = 'code_locked';
     throw err;
   }
 
   const codeHash = await sha256(digits);
-  if (codeHash !== row.code_hash) {
+  if (!timingSafeEqual(codeHash, row.code_hash)) {
     const next = (row.attempt_count || 0) + 1;
-    if (next >= MAX_CODE_ATTEMPTS) {
+    if (next >= MAX_PIN_ATTEMPTS) {
       await env.DB.prepare(
         `UPDATE login_tokens
          SET attempt_count = ?, used_at = datetime('now')
@@ -492,7 +384,7 @@ export async function consumeLoginCode(env, email, code) {
       )
         .bind(next, row.id)
         .run();
-      const err = new Error('Too many incorrect codes. Request a new sign-in email.');
+      const err = new Error('Too many incorrect PINs. Request a new one.');
       err.status = 429;
       err.code = 'code_locked';
       throw err;
@@ -508,65 +400,15 @@ export async function consumeLoginCode(env, email, code) {
     .run();
 
   await applySuperAdminEmail(env, user.id, user.email);
-  await approvePendingForLoginToken(env, row.id);
-  // Code was entered in the original app context — claim handoff so poll stops cleanly.
-  await env.DB.prepare(
-    `UPDATE pending_logins
-     SET status = 'claimed', claimed_at = datetime('now')
-     WHERE login_token_id = ? AND status IN ('pending', 'approved')`
-  )
-    .bind(row.id)
-    .run();
-
   return { userId: row.user_id, loginTokenId: row.id };
-}
-
-/**
- * Poll a pending login handoff. Only the client that holds pendingId can claim.
- * @returns {{ status: string, userId?: string }}
- */
-export async function pollPendingLogin(env, pendingId) {
-  const id = String(pendingId || '').trim();
-  if (!id || id.length < 16) {
-    return { status: 'invalid' };
-  }
-  const pendingHash = await sha256(id);
-  const row = await env.DB.prepare(
-    `SELECT id, user_id, status, expires_at, claimed_at
-     FROM pending_logins WHERE id = ?`
-  )
-    .bind(pendingHash)
-    .first();
-
-  if (!row) return { status: 'not_found' };
-  if (row.status === 'claimed') return { status: 'claimed' };
-  if (isExpired(row.expires_at)) return { status: 'expired' };
-  if (row.status === 'pending') return { status: 'pending' };
-
-  if (row.status !== 'approved') return { status: row.status || 'unknown' };
-
-  // Claim once: mark claimed then issue session for this context.
-  const claim = await env.DB.prepare(
-    `UPDATE pending_logins
-     SET status = 'claimed', claimed_at = datetime('now')
-     WHERE id = ? AND status = 'approved'`
-  )
-    .bind(row.id)
-    .run();
-
-  if (!claim.meta?.changes) {
-    return { status: 'claimed' };
-  }
-
-  const user = await loadActiveUserForToken(env, row.user_id);
-  if (!user) return { status: 'invalid' };
-
-  await applySuperAdminEmail(env, user.id, user.email);
-  return { status: 'approved', userId: row.user_id };
 }
 
 export function loginTokenTtlMinutes() {
   return LOGIN_TOKEN_MINUTES;
+}
+
+export function loginPinMaxAttempts() {
+  return MAX_PIN_ATTEMPTS;
 }
 
 export async function createSession(env, userId) {

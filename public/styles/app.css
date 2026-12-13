@@ -1277,7 +1277,7 @@ a {
   background: var(--gray-100);
 }
 
-/* Sign-in code (iOS PWA / Safari split storage) */
+/* Sign-in PIN */
 .too-login-code {
   margin-top: 22px;
   padding-top: 18px;
@@ -1290,34 +1290,38 @@ a {
   display: none !important;
 }
 
-.too-confirm-code {
-  margin: 0;
-  padding: 14px 12px;
+.too-hp {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.too-otp {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 280px;
+}
+
+.too-otp__digit {
+  width: 100%;
+  min-height: 56px;
   border: 3px solid var(--green-200);
-  border-radius: 18px;
-  background: var(--green-100);
+  border-radius: 16px;
+  background: var(--white);
   text-align: center;
-}
-
-.too-confirm-code[hidden] {
-  display: none !important;
-}
-
-.too-confirm-code__digits {
-  margin: 6px 0 0;
-  font-family: var(--font-display);
-  font-size: 2.4rem;
-  letter-spacing: 0.28em;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-#loginCode {
-  font-size: 1.45rem;
-  letter-spacing: 0.35em;
-  text-align: center;
+  font-size: 1.6rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  outline: none;
+}
+
+.too-otp__digit:focus {
+  border-color: var(--green-400);
 }
 
 /* Spot detail sheet — full-screen on phones */

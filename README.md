@@ -2,7 +2,7 @@
 
 **[treeoneone.org](https://treeoneone.org)** is a mobile-first web app for **Austin, Texas** — getting overhanging branches out of people’s faces.
 
-Anyone can browse. To participate you sign in with an **emailed magic link** (no passwords). The same email also includes a **6-digit code** you can type in the app (important on iPhone, where Safari and the home-screen app don’t share cookies). Opening the link in one browser can hand off a session to the app that requested the email via a short-lived pending-login poll. Logged-in people can set an optional **profile photo** (You page → take/choose; shown in the header and on spots). Logged-in people can:
+Anyone can browse. To participate you sign in with a **4-digit email PIN** (no passwords, no magic links — links open the wrong browser on iPhone). New sign-ups are limited to the Austin area via Cloudflare `request.cf` (Texas-wide today). Logged-in people can set an optional **profile photo** (You page → take/choose; shown in the header and on spots). Logged-in people can:
 
 - **Report a spot** that needs trimming — one or more photos (phone camera / file picker), address from GPS or a typed Austin street address, plus an optional “notify me” email
 - **See every spot** on a map and a filterable list (needs trimming vs trimmed); tap a spot for a **detail view** (map pin, photos, notes, status, who reported / trimmed) with a shareable `/spot/<id>` URL
@@ -77,7 +77,8 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 | `PUSH_DAILY_CAP` | `2000` | Max push sends per **America/Chicago** calendar day (tracked in `usage_totals`) |
 | `PUSH_EVENT_CAP` | `500` | Max recipients per notify fan-out |
 | `EMAIL_DAILY_CAP` | `90` | Under Resend’s free 100/day; resets at **midnight Central** (CST/CDT) |
-| `EMAIL_AUTH_RESERVE` | `25` | Last N daily emails reserved for magic-link sign-in |
+| `EMAIL_AUTH_RESERVE` | `25` | Last N daily emails reserved for auth PIN emails |
+| `GEO_BYPASS_EMAILS` | (optional secret/plain) | Comma-separated emails that skip the new-signup geo gate (in addition to `SUPER_ADMIN_EMAILS`) |
 | `R2_STORAGE_CAP_BYTES` | `8589934592` | 8 GiB (under 10 GB free) |
 | `R2_CLASS_A_MONTHLY_CAP` | `800000` | 80% of 1M free writes |
 | `R2_CLASS_B_MONTHLY_CAP` | `8000000` | 80% of 10M free reads |
@@ -86,9 +87,9 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 | `MAX_UPLOADS_PER_USER_PER_DAY` | `20` | |
 | `SPOTS_PAGE_SIZE` | `50` | |
 
-### Sign-in (magic link + code + handoff)
+### Sign-in (4-digit PIN)
 
-`POST /api/auth/request-link` sends **one** Resend email (counts toward `EMAIL_DAILY_CAP`) with both a one-time link and a **6-digit code** (only the code hash is stored). Link and code share the same `login_tokens` row (15 minutes, single use, max 5 wrong code attempts). The JSON includes a `pendingId` and a **2-digit `confirmCode`** shown in the requesting app. `GET /api/auth/verify` only renders a confirm page (it does **not** consume the token — email scanners can’t finish sign-in). `POST /api/auth/verify` requires that confirm number, then sets a session and approves the handoff so the original context can claim via `GET /api/auth/poll`. Entering the 6-digit code in the original app remains the other path.
+`POST /api/auth/request-link` sends **one** Resend email (counts toward `EMAIL_DAILY_CAP`) with a **4-digit PIN** (only the SHA-256 hash is stored in `login_tokens`; 10 minutes; max 5 wrong attempts then the PIN is invalidated). Response shape is always generic so callers can’t probe whether an account exists. Turnstile is required on every send; a honeypot field and disposable-domain block run first. **New sign-ups** must pass the geo gate (`SIGNUP_GEO_RULE` in `functions/lib/signup-geo.js`: `request.cf.country === 'US'` and `request.cf.regionCode === 'TX'`). Existing accounts and emails on `SUPER_ADMIN_EMAILS` / `GEO_BYPASS_EMAILS` skip geo. Geo blocks return a friendly Texas message and **do not** call Resend. `POST /api/auth/verify-code` consumes the PIN (timing-safe hash compare) and sets the session cookie. Legacy `GET /api/auth/verify` and `GET /api/auth/poll` no longer complete sign-in (friendly PIN hint / 410).
 
 ### Web Push
 
@@ -113,7 +114,9 @@ Cloudflare R2 has **no hard spending cap**, so the app enforces ceilings in D1. 
 | Photos | Long cache | Workers Cache + `Cache-Control: immutable`; no R2 `ListObjects` on normal paths |
 | Email / day | 90 (reserve 25 for auth) | Under Resend free 100/day; counters reset at **midnight America/Chicago**; trimmed notify emails stop first |
 | Push / day | 2000 | Same Central midnight reset as email |
-| Magic-link rate limits | 1/min · 5/hour per email · 10/hour per IP | D1 `auth_rate_limits` |
+| PIN send limits | 1/min · 3/hour · 6/day per email · 5/hour · 20/day per IP | D1 `auth_rate_limits` |
+| PIN verify limits | 5 wrong/PIN invalidate · 10 fail/email/h → 1h lock · 20 fail/IP/h | D1 `auth_rate_limits` + `login_tokens.attempt_count` |
+| New-signup geo | `US` + `TX` via free `request.cf` | Existing users anywhere; bypass: `SUPER_ADMIN_EMAILS` + `GEO_BYPASS_EMAILS` |
 
 `GET /api/usage` is **admin-only** (Admin → Usage, and the You page panel for super admins). Cap enforcement still runs for everyone. **Do not raise caps above free-tier ceilings** unless you accept paid R2.
 
@@ -198,10 +201,10 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| POST | `/api/auth/request-link` | no | Email magic link + 6-digit code; returns `pendingId` for handoff poll |
-| GET | `/api/auth/verify?token=` | no | Consume link token, set cookie, approve pending handoff |
-| POST | `/api/auth/verify-code` | no | Consume email code (hashed), set cookie |
-| GET | `/api/auth/poll?id=` | no | Pending-login status; once `approved`, issues session cookie to the original context |
+| POST | `/api/auth/request-link` | no | Email 4-digit PIN (Turnstile + rate limits + geo for new sign-ups) |
+| GET | `/api/auth/verify` | no | Legacy magic-link landing → friendly “enter PIN in the app” page |
+| POST | `/api/auth/verify-code` | no | Consume email PIN (hashed), set cookie |
+| GET | `/api/auth/poll` | no | Gone (410) — handoff removed with PIN-only sign-in |
 | POST | `/api/auth/logout` | session | Clear session |
 | GET | `/api/auth/me` | cookie | Current user |
 | DELETE | `/api/account` | session | Self-delete account + posts + avatar (confirm: `"delete"`) |

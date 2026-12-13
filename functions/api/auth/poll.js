@@ -1,8 +1,3 @@
-import {
-  createSession,
-  pollPendingLogin,
-  sessionCookieHeader,
-} from '../../lib/auth.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
 export async function onRequestOptions(context) {
@@ -10,33 +5,14 @@ export async function onRequestOptions(context) {
 }
 
 /**
- * GET /api/auth/poll?id=<pendingId>
- * The requesting app context polls until the magic link (or code) finishes sign-in.
- * When approved, issues a session cookie once for this context.
- * No D1 rate-limit writes — the 24-byte secret pendingId is the protection.
+ * Legacy cross-context handoff poll — removed with PIN-only sign-in.
  */
 export async function onRequestGet(context) {
   const { request, env } = context;
-  try {
-    const url = new URL(request.url);
-    const pendingId = url.searchParams.get('id') || '';
+  return jsonWithCors(request, env, { status: 'gone', message: 'Sign-in handoff is no longer used. Enter your email PIN in the app.' }, 410);
+}
 
-    const result = await pollPendingLogin(env, pendingId);
-
-    if (result.status === 'approved' && result.userId) {
-      const session = await createSession(env, result.userId);
-      return jsonWithCors(
-        request,
-        env,
-        { status: 'approved' },
-        200,
-        { 'Set-Cookie': sessionCookieHeader(session.token, request, env) }
-      );
-    }
-
-    return jsonWithCors(request, env, { status: result.status });
-  } catch (error) {
-    console.error('poll error', error);
-    return errorResponse(request, env, error.message || 'Poll failed', 500);
-  }
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  return errorResponse(request, env, 'Sign-in handoff is no longer used.', 410, { code: 'gone' });
 }

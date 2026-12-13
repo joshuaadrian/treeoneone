@@ -21,22 +21,27 @@ export class EmailBudgetError extends Error {
 
 /**
  * @param {object} env
- * @param {{ to: string|string[], subject: string, html: string, text?: string, purpose?: 'auth'|'notify' }} opts
+ * @param {{ to: string|string[], subject: string, html: string, text?: string, purpose?: 'auth'|'notify', skipBudget?: boolean }} opts
  */
-export async function sendEmail(env, { to, subject, html, text, purpose = 'notify' }) {
+export async function sendEmail(
+  env,
+  { to, subject, html, text, purpose = 'notify', skipBudget = false }
+) {
   if (!env.RESEND_API_KEY) {
     throw new EmailConfigError(
-      'Email isn’t configured yet — add the RESEND_API_KEY secret in the Cloudflare Pages dashboard (Settings → Variables and secrets). Sign-in links and cleaned-up notifications can’t send without it.'
+      'Email isn’t configured yet — add the RESEND_API_KEY secret in the Cloudflare Pages dashboard (Settings → Variables and secrets). Sign-in PINs and cleaned-up notifications can’t send without it.'
     );
   }
 
-  const claimed = await claimEmailSend(env, purpose);
-  if (!claimed) {
-    throw new EmailBudgetError(
-      purpose === 'auth'
-        ? 'We’ve hit today’s email limit. Please try signing in again tomorrow — sorry for the leafy traffic jam.'
-        : 'Notification emails are paused for today to stay under our free email plan. Sign-in links still get priority.'
-    );
+  if (!skipBudget) {
+    const claimed = await claimEmailSend(env, purpose);
+    if (!claimed) {
+      throw new EmailBudgetError(
+        purpose === 'auth'
+          ? 'We’ve hit today’s sign-in email limit. Please try again tomorrow.'
+          : 'Notification emails are paused for today to stay under our free email plan. Sign-in PINs still get priority.'
+      );
+    }
   }
 
   const from = env.EMAIL_FROM || 'TreeOneOne <notifications@treeoneone.org>';
@@ -64,8 +69,12 @@ export async function sendEmail(env, { to, subject, html, text, purpose = 'notif
   return body;
 }
 
-export function magicLinkEmail({ appUrl, link, code, requestedAt, city }) {
-  const codeDigits = String(code || '').replace(/\D/g, '').slice(0, 6);
+/** PIN-only sign-in email — no magic links / URLs (links open outside the installed app). */
+export function pinLoginEmail({ pin, requestedAt, city }) {
+  const digits = String(pin || '')
+    .replace(/\D/g, '')
+    .slice(0, 4)
+    .padStart(4, '0');
   const when = requestedAt ? formatCentral(requestedAt) : '';
   const where = city ? String(city) : '';
   const metaBits = [
@@ -73,47 +82,39 @@ export function magicLinkEmail({ appUrl, link, code, requestedAt, city }) {
     where ? `near ${where}` : null,
   ].filter(Boolean);
   const metaHtml = metaBits.length
-    ? `<p style="font-size:14px;color:#6c747a;">${escapeHtml(metaBits.join(' · '))}.</p>`
+    ? `<p style="font-size:14px;color:#6c747a;margin:0 0 18px;">${escapeHtml(metaBits.join(' · '))}.</p>`
     : '';
-  const metaText = metaBits.length ? `\n${metaBits.join(' · ')}.\n` : '';
-  const codeBlock = codeDigits
-    ? `
-        <p style="margin: 24px 0 8px; font-size:14px; color:#6c747a;">
-          Or enter this code in the TreeOneOne app (home screen or browser):
-        </p>
-        <p style="font-size:32px; letter-spacing:0.28em; font-weight:800; color:#0C1B2E; margin:0 0 20px;">
-          ${codeDigits}
-        </p>
-      `
-    : '';
-  const codeText = codeDigits
-    ? `\nOr enter this code in the TreeOneOne app: ${codeDigits}\n`
-    : '';
+  const metaText = metaBits.length ? `${metaBits.join(' · ')}.\n` : '';
 
   return {
-    subject: 'Your TreeOneOne sign-in link',
+    subject: `Your TreeOneOne PIN: ${digits}`,
     html: `
-      <div style="font-family: Barlow, Helvetica, Arial, sans-serif; color: #0C1B2E; line-height: 1.5;">
-        <h1 style="font-family: Georgia, serif; color: #1ea962;">TreeOneOne</h1>
-        <p>Hey there, sapling.</p>
-        <p>Tap the button below, then enter the <strong>2-digit number</strong> shown in the app where you asked for this email. The link alone won’t finish sign-in (so scanners can’t).</p>
+      <div style="font-family: Barlow, Helvetica Neue, Helvetica, Arial, sans-serif; color: #0C1B2E; line-height: 1.5; max-width: 480px; margin: 0 auto;">
+        <h1 style="font-family: Georgia, 'Times New Roman', serif; color: #b24d81; font-size: 28px; margin: 0 0 12px;">TreeOneOne</h1>
+        <p style="margin: 0 0 8px;">Hey there, sapling.</p>
+        <p style="margin: 0 0 20px;">Enter this PIN in the TreeOneOne app to sign in:</p>
         ${metaHtml}
-        <p style="margin: 28px 0;">
-          <a href="${link}" style="background:#83c30c;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700;">
-            Continue to confirm sign-in
-          </a>
+        <p style="font-size:42px; letter-spacing:0.35em; font-weight:800; color:#0C1B2E; margin:8px 0 24px; font-variant-numeric: tabular-nums;">
+          ${digits}
         </p>
-        ${codeBlock}
-        <p style="font-size:14px;color:#6c747a;">
-          On iPhone: if Safari opened this but you use the home-screen app, switch back after confirming — or just type the 6-digit code there.
+        <p style="font-size:14px;color:#6c747a;margin:0 0 10px;">
+          It expires in 10 minutes and works once. Open TreeOneOne (home screen or browser), stay on the sign-in screen, and type the PIN there.
         </p>
-        <p style="font-size:14px;color:#6c747a;">If you didn’t ask for this, you can ignore it. Branches happen.</p>
-        <p style="font-size:12px;color:#A0A0A0;">Or paste this URL:<br>${link}</p>
-        <p style="font-size:12px;color:#A0A0A0;">${appUrl}</p>
+        <p style="font-size:14px;color:#6c747a;margin:0 0 10px;">No link needed — tapping email links can open the wrong browser.</p>
+        <p style="font-size:14px;color:#6c747a;margin:0;">If you didn’t ask for this, ignore it. Branches happen.</p>
       </div>
     `,
-    text: `Sign in to TreeOneOne:\n\n${link}\n${metaText}\nAfter opening the link, enter the 2-digit number shown in the app (the link alone won’t finish sign-in).\n${codeText}\nThis link and code work once and expire in 15 minutes.\nIf you didn’t ask for this, ignore this email.`,
+    text: `Your TreeOneOne sign-in PIN: ${digits}\n\n${metaText}Enter it in the TreeOneOne app (home screen or browser). It expires in 10 minutes and works once.\nNo link needed.\nIf you didn’t ask for this, ignore this email.`,
   };
+}
+
+/** @deprecated Use pinLoginEmail — kept so old imports don’t explode mid-deploy. */
+export function magicLinkEmail(opts = {}) {
+  return pinLoginEmail({
+    pin: opts.code || opts.pin || '0000',
+    requestedAt: opts.requestedAt,
+    city: opts.city,
+  });
 }
 
 export function cleanedUpEmail({ address, afterPhotoUrl, trimmedAt }) {

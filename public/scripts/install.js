@@ -22,9 +22,7 @@ function isStandalone() {
 function isAuthLanding() {
   const params = new URLSearchParams(location.search);
   const auth = params.get('auth');
-  if (auth === 'signed-in' || auth === 'ok') return true;
-  const sheet = document.getElementById('authHandoffSheet');
-  return Boolean(sheet && !sheet.hidden);
+  return auth === 'signed-in' || auth === 'ok';
 }
 
 function detectPlatform() {

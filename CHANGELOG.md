@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.19] - 2026-12-13
+
+### Changed
+
+- **PIN-only sign-in**: emailed **4-digit PIN** (10 min, hashed in D1, max 5 wrong attempts). Magic links, confirm numbers, and cross-context handoff/`poll` removed. Account UI uses a 4-box PIN entry with resend cooldown.
+
+### Security
+
+- Anti-spam on every PIN send: Cloudflare Turnstile, honeypot, disposable-email block, send limits (email 3/h · 6/d, IP 5/h · 20/d, global Resend cap), verify lockouts (10 fail/email/h → 1h lock, 20 fail/IP/h), timing-safe PIN hash compare, optional `auth_abuse_log`
+- **New sign-ups geo-limited** to Texas via free Cloudflare `request.cf` (`country == US` && `regionCode == TX`). Existing users and `SUPER_ADMIN_EMAILS` / `GEO_BYPASS_EMAILS` bypass. Blocked requests get a friendly Austin/Texas message and never hit Resend. Rule lives in `SIGNUP_GEO_RULE` for a future Austin radius tighten.
+
 ## [2.0.18] - 2026-12-13
 
 ### Added

@@ -209,7 +209,7 @@
       <div class="too-sheet">
         <img class="too-sheet__tree" src="/images/tree-two.webp" alt="" width="360" height="515" loading="lazy" decoding="async" style="height:auto">
         <h1 class="too-title" id="accountTitle">Sign in</h1>
-        <p class="too-lede too-lede--tight" id="accountLede">We’ll email a magic link and a 6-digit code. On iPhone, use the code (or open the link then switch back) so the home-screen app can sign in.</p>
+        <p class="too-lede too-lede--tight" id="accountLede">We’ll email a 4-digit PIN. Enter it here — no links to tap.</p>
 
         <div id="accountSignedOut">
           <form id="loginForm" class="too-form" novalidate>
@@ -221,37 +221,33 @@
               <label for="loginName">Name <span class="optional">(optional)</span></label>
               <input type="text" id="loginName" name="name" placeholder="What should we call you?" autocomplete="nickname" maxlength="80">
             </div>
+            <!-- Honeypot for bots; visually hidden, not in tab order -->
+            <div class="too-hp" aria-hidden="true">
+              <label for="loginWebsite">Company website</label>
+              <input type="text" id="loginWebsite" name="website" tabindex="-1" autocomplete="off">
+            </div>
             <div id="turnstileHost" class="too-turnstile" aria-label="Security check"></div>
-            <button type="submit" class="too-btn too-btn--primary too-btn--block">Email me a link</button>
+            <button type="submit" class="too-btn too-btn--primary too-btn--block">Email me a PIN</button>
             <p id="loginStatus" class="too-hint" aria-live="polite"></p>
           </form>
 
           <div id="loginCodePanel" class="too-login-code" hidden>
-            <div id="loginConfirmBox" class="too-confirm-code" hidden>
-              <p class="too-hint">When you open the email link, enter this number on the confirm page:</p>
-              <p id="loginConfirmCode" class="too-confirm-code__digits" aria-live="polite">••</p>
-            </div>
-            <p class="too-lede too-lede--tight">Check your email for the link — or enter the 6-digit code here (handy if Safari opened the mail instead of the home-screen app).</p>
+            <p class="too-lede too-lede--tight">Check your email for a <strong>4-digit PIN</strong>, then enter it below.</p>
             <form id="loginCodeForm" class="too-form" novalidate>
               <div class="too-field">
-                <label for="loginCode">Or enter the 6-digit code from the email</label>
-                <input
-                  type="text"
-                  id="loginCode"
-                  name="code"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  pattern="[0-9]*"
-                  maxlength="6"
-                  minlength="6"
-                  placeholder="••••••"
-                  required
-                >
+                <label id="loginPinLabel" for="loginPin0">Enter your PIN</label>
+                <div class="too-otp" role="group" aria-labelledby="loginPinLabel">
+                  <input class="too-otp__digit" id="loginPin0" name="pin0" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 1" required>
+                  <input class="too-otp__digit" id="loginPin1" name="pin1" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 2" required>
+                  <input class="too-otp__digit" id="loginPin2" name="pin2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 3" required>
+                  <input class="too-otp__digit" id="loginPin3" name="pin3" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 4" required>
+                </div>
+                <input type="hidden" id="loginCode" name="code" value="">
               </div>
-              <button type="submit" class="too-btn too-btn--primary too-btn--block">Sign in with code</button>
+              <button type="submit" class="too-btn too-btn--primary too-btn--block" id="loginPinSubmit">Sign in</button>
+              <button type="button" class="too-btn too-btn--outline too-btn--block" id="loginPinResend" disabled>Resend PIN</button>
               <p id="loginCodeStatus" class="too-hint" aria-live="polite"></p>
             </form>
-            <p id="loginHandoffStatus" class="too-hint" aria-live="polite" hidden></p>
           </div>
         </div>
 
@@ -420,29 +416,6 @@
     </section>
   </main>
 
-  <!-- Magic-link Safari landing (after email link opens outside the home-screen app) -->
-  <div id="authHandoffSheet" class="too-modal" hidden>
-    <div class="too-modal__backdrop" data-close-auth-handoff></div>
-    <div
-      class="too-modal__panel"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="authHandoffTitle"
-      tabindex="-1"
-    >
-      <button type="button" class="too-modal__close" data-close-auth-handoff aria-label="Close">×</button>
-      <img class="too-a2hs__tree" src="/images/tree-two.webp" alt="" width="180" height="258" loading="lazy" decoding="async" style="height:auto">
-      <h2 id="authHandoffTitle" class="too-title too-title--sm">You're signed in</h2>
-      <p class="too-lede too-lede--tight">
-        If you're using the TreeOneOne app on your home screen, switch back to it now — it should finish signing you in automatically.
-      </p>
-      <p class="too-hint">You can also stay here in this browser; you're already signed in.</p>
-      <button type="button" class="too-btn too-btn--primary too-btn--block" data-close-auth-handoff data-nav="map">
-        Continue here
-      </button>
-    </div>
-  </div>
-
   <!-- Spot detail (mobile full-screen sheet / desktop dialog) -->
   <div id="spotSheet" class="too-modal too-spot-sheet" hidden>
     <div class="too-modal__backdrop" data-close-sheet></div>
@@ -525,7 +498,7 @@
         </p>
         <p class="too-hint">We’ll remove:</p>
         <ul class="too-privacy__list">
-          <li>Your account, sign-in sessions, and magic-link tokens</li>
+          <li>Your account, sign-in sessions, and sign-in PIN records</li>
           <li>Push subscriptions and notification preferences</li>
           <li>Every spot you submitted, plus its photos (including in storage)</li>
           <li>After-photos you uploaded when marking other spots trimmed</li>
