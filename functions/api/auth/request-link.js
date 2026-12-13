@@ -67,11 +67,22 @@ export async function onRequestPost(context) {
     }
 
     const { user, created } = await findOrCreateUser(env, email, name);
-    const { token, code, pendingId, expiresAt } = await createLoginToken(env, user.id);
+    const { token, code, confirmCode, pendingId, expiresAt } = await createLoginToken(
+      env,
+      user.id
+    );
 
     const appUrl = getAppUrl(env, request);
     const link = `${appUrl}/api/auth/verify?token=${encodeURIComponent(token)}`;
-    const content = magicLinkEmail({ appUrl, link, code });
+    const city = request.headers.get('CF-IPCity') || '';
+    const region = request.headers.get('CF-Region') || request.headers.get('CF-Region-Code') || '';
+    const content = magicLinkEmail({
+      appUrl,
+      link,
+      code,
+      requestedAt: new Date(),
+      city: [city, region].filter(Boolean).join(', ') || null,
+    });
 
     await sendEmail(env, { to: email, ...content, purpose: 'auth' });
 
@@ -87,6 +98,7 @@ export async function onRequestPost(context) {
       success: true,
       message: 'Check your email for a sign-in link or 6-digit code.',
       pendingId,
+      confirmCode,
       expiresAt,
     });
   } catch (error) {

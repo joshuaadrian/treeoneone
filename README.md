@@ -88,7 +88,7 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 
 ### Sign-in (magic link + code + handoff)
 
-`POST /api/auth/request-link` sends **one** Resend email (counts toward `EMAIL_DAILY_CAP`) with both a one-time link and a **6-digit code** (only the code hash is stored). Link and code share the same `login_tokens` row (15 minutes, single use, max 5 wrong code attempts). The JSON includes a `pendingId` kept in the requesting app’s `sessionStorage`; that context polls `GET /api/auth/poll` until the link is opened elsewhere (or the code is entered). Opening the link signs in that browser and marks the pending login approved so the original context can receive its own session cookie once.
+`POST /api/auth/request-link` sends **one** Resend email (counts toward `EMAIL_DAILY_CAP`) with both a one-time link and a **6-digit code** (only the code hash is stored). Link and code share the same `login_tokens` row (15 minutes, single use, max 5 wrong code attempts). The JSON includes a `pendingId` and a **2-digit `confirmCode`** shown in the requesting app. `GET /api/auth/verify` only renders a confirm page (it does **not** consume the token — email scanners can’t finish sign-in). `POST /api/auth/verify` requires that confirm number, then sets a session and approves the handoff so the original context can claim via `GET /api/auth/poll`. Entering the 6-digit code in the original app remains the other path.
 
 ### Web Push
 

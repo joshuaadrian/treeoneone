@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.14] - 2026-12-13
+
+### Security
+
+- Magic-link GET no longer consumes the token or issues a session. Opening the link shows a confirm page that requires the **2-digit number** displayed in the requesting app (blocks email-scanner / pending-ID handoff theft). Email includes request time (Central) and approximate city.
+
 ## [2.0.13] - 2026-12-13
 
 ### Fixed

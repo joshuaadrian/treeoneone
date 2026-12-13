@@ -1348,11 +1348,16 @@ function readPendingLogin() {
   }
 }
 
-function writePendingLogin(pendingId, expiresAt, email) {
+function writePendingLogin(pendingId, expiresAt, email, confirmCode) {
   try {
     sessionStorage.setItem(
       PENDING_LOGIN_KEY,
-      JSON.stringify({ id: pendingId, expiresAt, email: email || null })
+      JSON.stringify({
+        id: pendingId,
+        expiresAt,
+        email: email || null,
+        confirmCode: confirmCode || null,
+      })
     );
   } catch {
     /* private mode */
@@ -1367,7 +1372,20 @@ function clearPendingLogin() {
   }
 }
 
-function showLoginCodePanel(email) {
+function showLoginConfirmCode(confirmCode) {
+  const box = $('#loginConfirmBox');
+  const digits = $('#loginConfirmCode');
+  if (!box || !digits) return;
+  if (confirmCode) {
+    digits.textContent = String(confirmCode);
+    box.hidden = false;
+  } else {
+    digits.textContent = '••';
+    box.hidden = true;
+  }
+}
+
+function showLoginCodePanel(email, confirmCode) {
   const panel = $('#loginCodePanel');
   if (!panel) return;
   panel.hidden = false;
@@ -1375,11 +1393,13 @@ function showLoginCodePanel(email) {
     const emailInput = $('#loginEmail');
     if (emailInput && !emailInput.value.trim()) emailInput.value = email;
   }
+  const pending = readPendingLogin();
+  showLoginConfirmCode(confirmCode || pending?.confirmCode || null);
   const handoff = $('#loginHandoffStatus');
   if (handoff) {
     handoff.hidden = false;
     handoff.textContent =
-      'Waiting for you to open the email link… you can also enter the code below.';
+      'Waiting for you to open the email link and enter the number above… or type the 6-digit code below.';
   }
 }
 
@@ -1391,6 +1411,7 @@ function hideLoginCodePanel() {
     handoff.hidden = true;
     handoff.textContent = '';
   }
+  showLoginConfirmCode(null);
 }
 
 let pendingPollTimer = null;
@@ -1497,14 +1518,15 @@ function wireAuth() {
         method: 'POST',
         body: { email, name: name || null },
       });
-      status.textContent = 'Check your email for a sign-in link or 6-digit code.';
+      status.textContent =
+        'Check your email — open the link and enter the 2-digit number below, or type the 6-digit code.';
       toast('Magic link sent');
       if (data?.pendingId && data?.expiresAt) {
-        writePendingLogin(data.pendingId, data.expiresAt, email);
-        showLoginCodePanel(email);
+        writePendingLogin(data.pendingId, data.expiresAt, email, data.confirmCode);
+        showLoginCodePanel(email, data.confirmCode);
         startPendingLoginPoll();
       } else {
-        showLoginCodePanel(email);
+        showLoginCodePanel(email, data?.confirmCode);
       }
       $('#loginCode')?.focus();
     } catch (err) {

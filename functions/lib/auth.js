@@ -253,21 +253,33 @@ export function generateLoginCode() {
   return String(arr[0] % 1_000_000).padStart(6, '0');
 }
 
+/** Two-digit confirm number shown in the requesting app (10–99). */
+export function generateConfirmCode() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(10 + (arr[0] % 90));
+}
+
+const MAX_CONFIRM_ATTEMPTS = 5;
+
 export async function createLoginToken(env, userId) {
   const token = randomToken(32);
   const tokenHash = await sha256(token);
   const code = generateLoginCode();
   const codeHash = await sha256(code);
+  const confirmCode = generateConfirmCode();
+  const confirmHash = await sha256(confirmCode);
   const id = randomId();
   const expiresAt = toIso(new Date(Date.now() + LOGIN_TOKEN_MINUTES * 60_000));
   const pendingId = randomToken(24);
   const pendingHash = await sha256(pendingId);
 
   await env.DB.prepare(
-    `INSERT INTO login_tokens (id, user_id, token_hash, code_hash, attempt_count, expires_at)
-     VALUES (?, ?, ?, ?, 0, ?)`
+    `INSERT INTO login_tokens
+       (id, user_id, token_hash, code_hash, attempt_count, confirm_hash, confirm_attempts, expires_at)
+     VALUES (?, ?, ?, ?, 0, ?, 0, ?)`
   )
-    .bind(id, userId, tokenHash, codeHash, expiresAt)
+    .bind(id, userId, tokenHash, codeHash, confirmHash, expiresAt)
     .run();
 
   await env.DB.prepare(
@@ -277,7 +289,7 @@ export async function createLoginToken(env, userId) {
     .bind(pendingHash, id, userId, expiresAt)
     .run();
 
-  return { token, code, pendingId, expiresAt, loginTokenId: id };
+  return { token, code, confirmCode, pendingId, expiresAt, loginTokenId: id };
 }
 
 async function loadActiveUserForToken(env, userId) {
@@ -306,12 +318,14 @@ export async function approvePendingForLoginToken(env, loginTokenId) {
 }
 
 /**
- * Consume a magic-link token. Returns { userId, loginTokenId } or null.
+ * Look up a magic-link token without consuming it (for the confirm page).
+ * @returns {{ id: string, userId: string, expiresAt: string } | null}
  */
-export async function consumeLoginToken(env, token) {
-  const tokenHash = await sha256(token);
+export async function peekLoginToken(env, token) {
+  const tokenHash = await sha256(String(token || ''));
   const row = await env.DB.prepare(
-    `SELECT id, user_id, expires_at, used_at FROM login_tokens WHERE token_hash = ?`
+    `SELECT id, user_id, expires_at, used_at, confirm_hash, confirm_attempts
+     FROM login_tokens WHERE token_hash = ?`
   )
     .bind(tokenHash)
     .first();
@@ -319,9 +333,90 @@ export async function consumeLoginToken(env, token) {
   if (!row) return null;
   if (row.used_at) return null;
   if (isExpired(row.expires_at)) return null;
+  const user = await loadActiveUserForToken(env, row.user_id);
+  if (!user) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    expiresAt: row.expires_at,
+    hasConfirm: Boolean(row.confirm_hash),
+    confirmAttempts: row.confirm_attempts || 0,
+  };
+}
+
+/**
+ * Consume a magic-link token after the user confirms with the 2-digit number
+ * shown in the requesting app. GET must never call this.
+ * @returns {{ userId: string, loginTokenId: string } | null}
+ */
+export async function consumeLoginTokenWithConfirm(env, token, confirmDigits) {
+  const digits = String(confirmDigits || '')
+    .replace(/\D/g, '')
+    .slice(0, 2);
+  if (digits.length !== 2) {
+    const err = new Error('Enter the 2-digit number shown in the TreeOneOne app.');
+    err.status = 400;
+    err.code = 'confirm_required';
+    throw err;
+  }
+
+  const tokenHash = await sha256(String(token || ''));
+  const row = await env.DB.prepare(
+    `SELECT id, user_id, expires_at, used_at, confirm_hash, confirm_attempts
+     FROM login_tokens WHERE token_hash = ?`
+  )
+    .bind(tokenHash)
+    .first();
+
+  if (!row || row.used_at || isExpired(row.expires_at)) return null;
 
   const user = await loadActiveUserForToken(env, row.user_id);
   if (!user) return null;
+
+  if (!row.confirm_hash) {
+    // Legacy tokens minted before confirm_hash existed — refuse (force new email).
+    const err = new Error('This sign-in link is outdated. Request a new one from the app.');
+    err.status = 400;
+    err.code = 'confirm_missing';
+    throw err;
+  }
+
+  if ((row.confirm_attempts || 0) >= MAX_CONFIRM_ATTEMPTS) {
+    await env.DB.prepare(
+      `UPDATE login_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`
+    )
+      .bind(row.id)
+      .run();
+    const err = new Error('Too many incorrect confirmation numbers. Request a new sign-in email.');
+    err.status = 429;
+    err.code = 'confirm_locked';
+    throw err;
+  }
+
+  const confirmHash = await sha256(digits);
+  if (confirmHash !== row.confirm_hash) {
+    const next = (row.confirm_attempts || 0) + 1;
+    if (next >= MAX_CONFIRM_ATTEMPTS) {
+      await env.DB.prepare(
+        `UPDATE login_tokens
+         SET confirm_attempts = ?, used_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(next, row.id)
+        .run();
+      const err = new Error('Too many incorrect confirmation numbers. Request a new sign-in email.');
+      err.status = 429;
+      err.code = 'confirm_locked';
+      throw err;
+    }
+    await env.DB.prepare(`UPDATE login_tokens SET confirm_attempts = ? WHERE id = ?`)
+      .bind(next, row.id)
+      .run();
+    const err = new Error('That confirmation number doesn’t match. Check the app screen and try again.');
+    err.status = 400;
+    err.code = 'confirm_mismatch';
+    throw err;
+  }
 
   await env.DB.prepare(`UPDATE login_tokens SET used_at = datetime('now') WHERE id = ?`)
     .bind(row.id)
@@ -331,6 +426,7 @@ export async function consumeLoginToken(env, token) {
   await approvePendingForLoginToken(env, row.id);
   return { userId: row.user_id, loginTokenId: row.id };
 }
+
 
 /**
  * Verify a 6-digit email code for an address. Same single-use token as the link.

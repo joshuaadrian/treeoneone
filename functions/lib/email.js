@@ -64,8 +64,18 @@ export async function sendEmail(env, { to, subject, html, text, purpose = 'notif
   return body;
 }
 
-export function magicLinkEmail({ appUrl, link, code }) {
+export function magicLinkEmail({ appUrl, link, code, requestedAt, city }) {
   const codeDigits = String(code || '').replace(/\D/g, '').slice(0, 6);
+  const when = requestedAt ? formatCentral(requestedAt) : '';
+  const where = city ? String(city) : '';
+  const metaBits = [
+    when ? `Requested ${when}` : null,
+    where ? `near ${where}` : null,
+  ].filter(Boolean);
+  const metaHtml = metaBits.length
+    ? `<p style="font-size:14px;color:#6c747a;">${escapeHtml(metaBits.join(' · '))}.</p>`
+    : '';
+  const metaText = metaBits.length ? `\n${metaBits.join(' · ')}.\n` : '';
   const codeBlock = codeDigits
     ? `
         <p style="margin: 24px 0 8px; font-size:14px; color:#6c747a;">
@@ -86,22 +96,23 @@ export function magicLinkEmail({ appUrl, link, code }) {
       <div style="font-family: Barlow, Helvetica, Arial, sans-serif; color: #0C1B2E; line-height: 1.5;">
         <h1 style="font-family: Georgia, serif; color: #1ea962;">TreeOneOne</h1>
         <p>Hey there, sapling.</p>
-        <p>Tap the button below to sign in. This link (and code) work once and expire in 15 minutes.</p>
+        <p>Tap the button below, then enter the <strong>2-digit number</strong> shown in the app where you asked for this email. The link alone won’t finish sign-in (so scanners can’t).</p>
+        ${metaHtml}
         <p style="margin: 28px 0;">
           <a href="${link}" style="background:#83c30c;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700;">
-            Sign in to TreeOneOne
+            Continue to confirm sign-in
           </a>
         </p>
         ${codeBlock}
         <p style="font-size:14px;color:#6c747a;">
-          On iPhone: if you opened this in Safari but use the home-screen app, switch back to the app after tapping the link — or just type the code there.
+          On iPhone: if Safari opened this but you use the home-screen app, switch back after confirming — or just type the 6-digit code there.
         </p>
         <p style="font-size:14px;color:#6c747a;">If you didn’t ask for this, you can ignore it. Branches happen.</p>
         <p style="font-size:12px;color:#A0A0A0;">Or paste this URL:<br>${link}</p>
         <p style="font-size:12px;color:#A0A0A0;">${appUrl}</p>
       </div>
     `,
-    text: `Sign in to TreeOneOne:\n\n${link}\n${codeText}\nThis link and code work once and expire in 15 minutes.\nOn iPhone: after opening the link in Safari, switch back to the home-screen app — or enter the code there.\nIf you didn’t ask for this, ignore this email.`,
+    text: `Sign in to TreeOneOne:\n\n${link}\n${metaText}\nAfter opening the link, enter the 2-digit number shown in the app (the link alone won’t finish sign-in).\n${codeText}\nThis link and code work once and expire in 15 minutes.\nIf you didn’t ask for this, ignore this email.`,
   };
 }
 

@@ -1204,6 +1204,28 @@ a {
   display: none !important;
 }
 
+.too-confirm-code {
+  margin: 0;
+  padding: 14px 12px;
+  border: 3px solid var(--green-200);
+  border-radius: 18px;
+  background: var(--green-100);
+  text-align: center;
+}
+
+.too-confirm-code[hidden] {
+  display: none !important;
+}
+
+.too-confirm-code__digits {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  letter-spacing: 0.28em;
+  font-weight: 800;
+  color: var(--ink);
+}
+
 #loginCode {
   font-size: 1.45rem;
   letter-spacing: 0.35em;
