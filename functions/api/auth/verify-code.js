@@ -5,6 +5,7 @@ import {
   sessionCookieHeader,
 } from '../../lib/auth.js';
 import { checkRateLimit, clientIp } from '../../lib/email-budget.js';
+import { assertSameOrigin } from '../../lib/same-origin.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
 export async function onRequestOptions(context) {
@@ -15,6 +16,7 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
+    assertSameOrigin(request, env);
     const body = await request.json().catch(() => ({}));
     const email = (body.email || '').trim().toLowerCase();
     const code = body.code;

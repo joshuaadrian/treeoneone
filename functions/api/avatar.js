@@ -8,6 +8,7 @@ import {
 } from '../lib/avatar.js';
 import { requireUser } from '../lib/auth.js';
 import { checkRateLimit } from '../lib/email-budget.js';
+import { detectImageType, stripJpegExif } from '../lib/image-bytes.js';
 import { assertSameOrigin } from '../lib/same-origin.js';
 import { getUsageSnapshot } from '../lib/usage.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../lib/response.js';
@@ -48,13 +49,19 @@ export async function onRequestPost(context) {
     if (!(file instanceof File)) {
       return errorResponse(request, env, 'file is required', 400);
     }
-    if (!AVATAR_ALLOWED.has(file.type)) {
-      return errorResponse(request, env, 'Only WebP, JPEG, or PNG images are allowed', 400);
-    }
     if (file.size <= 0) {
       return errorResponse(request, env, 'Empty file', 400);
     }
-    if (file.size > AVATAR_MAX_BYTES) {
+
+    let bytes = new Uint8Array(await file.arrayBuffer());
+    const detected = detectImageType(bytes);
+    if (!detected || !AVATAR_ALLOWED.has(detected.contentType)) {
+      return errorResponse(request, env, 'Only WebP, JPEG, or PNG images are allowed', 400);
+    }
+    if (detected.contentType === 'image/jpeg') {
+      bytes = stripJpegExif(bytes);
+    }
+    if (bytes.byteLength > AVATAR_MAX_BYTES) {
       return errorResponse(
         request,
         env,
@@ -65,7 +72,7 @@ export async function onRequestPost(context) {
     }
 
     const usage = await getUsageSnapshot(env);
-    if (usage.uploadsBlocked || usage.storageBytes + file.size > usage.storageCapBytes) {
+    if (usage.uploadsBlocked || usage.storageBytes + bytes.byteLength > usage.storageCapBytes) {
       return errorResponse(
         request,
         env,
@@ -100,19 +107,9 @@ export async function onRequestPost(context) {
       }
     }
 
-    const bytes = await file.arrayBuffer();
-    if (bytes.byteLength > AVATAR_MAX_BYTES) {
-      return errorResponse(
-        request,
-        env,
-        `Avatar is too large (max ${Math.round(AVATAR_MAX_BYTES / 1024)} KB).`,
-        413
-      );
-    }
-
     const saved = await putUserAvatar(env, user.id, {
       bytes,
-      contentType: file.type === 'image/jpg' ? 'image/jpeg' : file.type,
+      contentType: detected.contentType,
       previousKey: row?.avatar_key || null,
       previousSize,
     });

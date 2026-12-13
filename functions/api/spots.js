@@ -2,17 +2,72 @@ import { getSessionUser, isAdminRole, requireUser } from '../lib/auth.js';
 import { isFarFromAustin, withAustinDefault } from '../lib/austin.js';
 import { randomId } from '../lib/crypto.js';
 import { notifyNewSpot } from '../lib/push.js';
+import { assertSameOrigin } from '../lib/same-origin.js';
 import {
   attachPhotos,
   SPOT_SELECT,
   validateAddress,
   validateCoords,
 } from '../lib/spots.js';
+import { sweepOrphansAndAuth } from '../lib/sweep.js';
 import { getCaps } from '../lib/usage.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../lib/response.js';
 
 export async function onRequestOptions(context) {
   return optionsResponse(context.request, context.env);
+}
+
+const SPOTS_CACHE_TTL_S = 45;
+
+function spotsCacheKey(request) {
+  const url = new URL(request.url);
+  // Normalize: only cache public list/map shapes (no cookies in key — responses are public)
+  return new Request(url.toString(), { method: 'GET' });
+}
+
+async function invalidateSpotsCache(request) {
+  try {
+    const cache = caches.default;
+    const url = new URL(request.url);
+    const origins = [url.origin];
+    // Bust common variants
+    const paths = [
+      '/api/spots?fields=map',
+      '/api/spots?fields=map&status=needs_trimming',
+      '/api/spots?fields=map&status=trimmed',
+      '/api/spots?status=needs_trimming&limit=50&offset=0',
+      '/api/spots?status=trimmed&limit=50&offset=0',
+      '/api/spots?limit=50&offset=0',
+    ];
+    await Promise.all(
+      origins.flatMap((origin) =>
+        paths.map((p) => cache.delete(new Request(new URL(p, origin).toString(), { method: 'GET' })))
+      )
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+async function geocodeAddressForSpot(env, address) {
+  try {
+    const { forwardGeocode } = await import('./geocode.js');
+    if (typeof forwardGeocode === 'function') {
+      const result = await forwardGeocode(env, address);
+      if (result?.lat != null && result?.lng != null) {
+        return { lat: result.lat, lng: result.lng, address: result.address || address };
+      }
+    }
+  } catch (err) {
+    console.warn('spot geocode waitUntil', err);
+  }
+  // Street not found in Nominatim — still place on Austin default so it appears on the map.
+  const { AUSTIN } = await import('../lib/austin.js');
+  return {
+    lat: AUSTIN.lat,
+    lng: AUSTIN.lng,
+    address: withAustinDefault(address),
+  };
 }
 
 export async function onRequestGet(context) {
@@ -24,7 +79,17 @@ export async function onRequestGet(context) {
     const fields = url.searchParams.get('fields');
     const caps = getCaps(env);
 
-    // Lean map payload: coords only, no photos join (keeps D1/reads cheap).
+    // Edge-cache public list/map (no auth-varying fields for non-admin emails —
+    // emails are stripped unless admin; skip cache when Cookie present + admin would need emails)
+    const hasCookie = Boolean(request.headers.get('Cookie'));
+    const canCache = !q && !hasCookie;
+
+    if (canCache) {
+      const cached = await caches.default.match(spotsCacheKey(request));
+      if (cached) return cached;
+    }
+
+    // Lean map payload: coords + status only (address for pin title / tap)
     if (fields === 'map') {
       const where = ['s.lat IS NOT NULL', 's.lng IS NOT NULL'];
       const binds = [];
@@ -41,7 +106,18 @@ export async function onRequestGet(context) {
       )
         .bind(...binds)
         .all();
-      return jsonWithCors(request, env, { spots: results || [] });
+      const response = jsonWithCors(request, env, { spots: results || [] }, 200, {
+        'Cache-Control': 'public, max-age=45',
+        'CDN-Cache-Control': 'public, max-age=45',
+      });
+      if (canCache) {
+        try {
+          context.waitUntil?.(caches.default.put(spotsCacheKey(request), response.clone()));
+        } catch {
+          /* ignore */
+        }
+      }
+      return response;
     }
 
     const limit = Math.min(
@@ -65,32 +141,62 @@ export async function onRequestGet(context) {
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
-    const countRow = await env.DB.prepare(
-      `SELECT COUNT(*) AS c FROM spots s ${whereSql}`
-    )
-      .bind(...binds)
-      .first();
+    // Fetch one extra row instead of COUNT(*) — cheaper as the table grows.
+    // Prefer status+created_at index when filtering by status without search.
+    let orderSql =
+      'ORDER BY CASE s.status WHEN \'needs_trimming\' THEN 0 ELSE 1 END, s.created_at DESC';
+    if (status === 'needs_trimming' || status === 'trimmed') {
+      orderSql = 'ORDER BY s.created_at DESC';
+    }
 
     const sql = `${SPOT_SELECT}
       ${whereSql}
-      ORDER BY
-        CASE s.status WHEN 'needs_trimming' THEN 0 ELSE 1 END,
-        s.created_at DESC
+      ${orderSql}
       LIMIT ? OFFSET ?`;
 
     const { results } = await env.DB.prepare(sql)
-      .bind(...binds, limit, offset)
+      .bind(...binds, limit + 1, offset)
       .all();
 
+    const rows = results || [];
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+
     const viewer = await getSessionUser(env, request);
-    const spots = await attachPhotos(env, results || [], {
+    const spots = await attachPhotos(env, pageRows, {
       includeEmails: isAdminRole(viewer?.role),
     });
-    const total = countRow?.c || 0;
-    return jsonWithCors(request, env, {
-      spots,
-      page: { limit, offset, total, hasMore: offset + spots.length < total },
-    });
+
+    const response = jsonWithCors(
+      request,
+      env,
+      {
+        spots,
+        page: {
+          limit,
+          offset,
+          // Approximate total for UI; exact COUNT dropped for free-tier reads
+          total: offset + spots.length + (hasMore ? 1 : 0),
+          hasMore,
+        },
+      },
+      200,
+      canCache
+        ? {
+            'Cache-Control': 'public, max-age=45',
+            'CDN-Cache-Control': 'public, max-age=45',
+          }
+        : { 'Cache-Control': 'private, no-store' }
+    );
+
+    if (canCache && !isAdminRole(viewer?.role)) {
+      try {
+        context.waitUntil?.(caches.default.put(spotsCacheKey(request), response.clone()));
+      } catch {
+        /* ignore */
+      }
+    }
+    return response;
   } catch (error) {
     console.error('list spots error', error);
     return errorResponse(request, env, error.message || 'Failed to load spots', 500);
@@ -101,13 +207,16 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
+    assertSameOrigin(request, env);
     const user = await requireUser(env, request);
     const body = await request.json();
     const caps = getCaps(env);
 
     const address = withAustinDefault((body.address || '').trim());
     const description = body.description ? String(body.description).trim().slice(0, 1000) : null;
-    const notifyEmail = body.notifyEmail ? String(body.notifyEmail).trim().toLowerCase() : null;
+    // Notify uses account email when checkbox is set — no free-text notify address.
+    const notifyOptIn = Boolean(body.notifyOnTrim || body.notifyEmail === true);
+    const notifyEmail = notifyOptIn ? user.email : null;
     const lat = body.lat == null || body.lat === '' ? null : Number(body.lat);
     const lng = body.lng == null || body.lng === '' ? null : Number(body.lng);
     const photoIds = Array.isArray(body.photoIds)
@@ -119,10 +228,6 @@ export async function onRequestPost(context) {
 
     const coordErr = validateCoords(lat, lng);
     if (coordErr) return errorResponse(request, env, coordErr, 400);
-
-    if (notifyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notifyEmail)) {
-      return errorResponse(request, env, 'Invalid notify email', 400);
-    }
 
     if (!photoIds.length) {
       return errorResponse(request, env, 'At least one photo is required', 400);
@@ -137,38 +242,45 @@ export async function onRequestPost(context) {
       );
     }
 
-    const id = randomId();
-    await env.DB.prepare(
-      `INSERT INTO spots (id, address, lat, lng, description, notify_email, status, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, 'needs_trimming', ?)`
+    // Validate all photos BEFORE inserting the spot (prevents ghost spots).
+    const placeholders = photoIds.map(() => '?').join(',');
+    const { results: photos } = await env.DB.prepare(
+      `SELECT id, spot_id, kind, created_by FROM photos WHERE id IN (${placeholders})`
     )
-      .bind(id, address, lat, lng, description, notifyEmail, user.id)
-      .run();
+      .bind(...photoIds)
+      .all();
 
+    const byId = new Map((photos || []).map((p) => [p.id, p]));
     for (const photoId of photoIds) {
-      const photo = await env.DB.prepare(
-        `SELECT id, spot_id, kind, created_by FROM photos WHERE id = ?`
-      )
-        .bind(photoId)
-        .first();
-
+      const photo = byId.get(photoId);
       if (!photo) {
         return errorResponse(request, env, 'Unknown photo upload', 400);
       }
       if (photo.created_by !== user.id) {
         return errorResponse(request, env, 'Photo does not belong to you', 403);
       }
-      if (photo.spot_id && photo.spot_id !== id) {
+      if (photo.spot_id) {
         return errorResponse(request, env, 'Photo already attached', 400);
       }
       if (photo.kind !== 'before') {
         return errorResponse(request, env, 'Submit photos must be "before" kind', 400);
       }
-
-      await env.DB.prepare(`UPDATE photos SET spot_id = ? WHERE id = ?`)
-        .bind(id, photoId)
-        .run();
     }
+
+    const id = randomId();
+    const statements = [
+      env.DB.prepare(
+        `INSERT INTO spots (id, address, lat, lng, description, notify_email, status, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, 'needs_trimming', ?)`
+      ).bind(id, address, lat, lng, description, notifyEmail, user.id),
+      ...photoIds.map((photoId) =>
+        env.DB.prepare(`UPDATE photos SET spot_id = ? WHERE id = ? AND spot_id IS NULL`).bind(
+          id,
+          photoId
+        )
+      ),
+    ];
+    await env.DB.batch(statements);
 
     const row = await env.DB.prepare(`${SPOT_SELECT} WHERE s.id = ?`).bind(id).first();
     const [spot] = await attachPhotos(env, [row]);
@@ -178,9 +290,22 @@ export async function onRequestPost(context) {
         : undefined;
 
     context.waitUntil(
-      notifyNewSpot(env, { spot, actorUserId: user.id }).catch((err) =>
-        console.error('notifyNewSpot', err)
-      )
+      (async () => {
+        await invalidateSpotsCache(request);
+        await sweepOrphansAndAuth(env).catch((e) => console.error('sweep', e));
+        if (lat == null || lng == null) {
+          const geo = await geocodeAddressForSpot(env, address);
+          if (geo) {
+            await env.DB.prepare(`UPDATE spots SET lat = ?, lng = ?, address = ? WHERE id = ?`)
+              .bind(geo.lat, geo.lng, geo.address || address, id)
+              .run();
+            await invalidateSpotsCache(request);
+          }
+        }
+        await notifyNewSpot(env, { spot, actorUserId: user.id }).catch((err) =>
+          console.error('notifyNewSpot', err)
+        );
+      })()
     );
 
     return jsonWithCors(request, env, { spot, warning: far }, 201);
@@ -190,3 +315,6 @@ export async function onRequestPost(context) {
     return errorResponse(request, env, error.message || 'Failed to create spot', status);
   }
 }
+
+// TTL constant kept for documentation / future use
+void SPOTS_CACHE_TTL_S;

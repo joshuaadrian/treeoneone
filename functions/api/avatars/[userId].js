@@ -47,7 +47,9 @@ export async function onRequestGet(context) {
       return errorResponse(request, env, 'Avatar missing', 404);
     }
 
-    context.waitUntil(recordClassB(env, 1).catch(() => {}));
+    if (Math.random() < 0.05) {
+      context.waitUntil(recordClassB(env, 20).catch(() => {}));
+    }
 
     const headers = new Headers();
     headers.set(

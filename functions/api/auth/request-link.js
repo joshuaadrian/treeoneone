@@ -6,7 +6,9 @@ import {
 } from '../../lib/email-budget.js';
 import { EmailBudgetError, EmailConfigError, magicLinkEmail, sendEmail } from '../../lib/email.js';
 import { notifyNewUser } from '../../lib/push.js';
+import { assertSameOrigin } from '../../lib/same-origin.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
+import { verifyTurnstile } from '../../lib/turnstile.js';
 
 export async function onRequestOptions(context) {
   return optionsResponse(context.request, context.env);
@@ -16,6 +18,8 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
+    assertSameOrigin(request, env);
+
     if (!env.RESEND_API_KEY) {
       return errorResponse(
         request,
@@ -29,12 +33,15 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const email = (body.email || '').trim().toLowerCase();
     const name = body.name ? String(body.name).trim().slice(0, 80) : null;
+    const turnstileToken = body.turnstileToken || body['cf-turnstile-response'] || '';
 
     if (!isValidEmail(email)) {
       return errorResponse(request, env, 'A valid email is required', 400);
     }
 
     const ip = clientIp(request);
+    await verifyTurnstile(env, turnstileToken, ip);
+
     const emailMinOk = await checkRateLimit(env, `email:${email}:min`, 1, 60);
     if (!emailMinOk) {
       return errorResponse(
@@ -63,6 +70,17 @@ export async function onRequestPost(context) {
         'Too many sign-in requests from this network. Please try again later.',
         429,
         { code: 'rate_ip_hour' }
+      );
+    }
+    // Global auth send cap (protects Resend 100/day from rotating IPs)
+    const globalHourOk = await checkRateLimit(env, `auth:global:hour`, 15, 3600);
+    if (!globalHourOk) {
+      return errorResponse(
+        request,
+        env,
+        'Sign-in is temporarily limited. Please try again in a bit.',
+        429,
+        { code: 'rate_auth_global' }
       );
     }
 

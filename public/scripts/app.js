@@ -1,4 +1,3 @@
-import { createAdminController } from './admin.js';
 import { AUSTIN, distanceKm, isFarFromAustin, withAustinDefault } from './austin.js';
 import { initialsFromUser, openAvatarCropper } from './avatar.js';
 import {
@@ -14,6 +13,76 @@ import { handleNotificationDeepLink, initNotifications } from './notifications.j
 import { formatCentral, formatRelativeCentral, parseUtc } from './time.js';
 
 const formatDate = formatCentral;
+
+const prefersReducedMotion = () =>
+  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Start map payload fetch ASAP (parallel with module graph). */
+const earlyMapSpotsPromise = fetch('/api/spots?fields=map&status=needs_trimming', {
+  credentials: 'same-origin',
+})
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
+
+let earlyMapSpotsConsumed = false;
+
+function haversineMeters(aLat, aLng, bLat, bLng) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLng = toRad(bLng - aLng);
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+function readSavedMapView() {
+  try {
+    const raw = localStorage.getItem('too:mapView');
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    if (Number.isFinite(v?.lat) && Number.isFinite(v?.lng) && Number.isFinite(v?.zoom)) return v;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function saveMapView(map) {
+  try {
+    const c = map.getCenter();
+    localStorage.setItem(
+      'too:mapView',
+      JSON.stringify({ lat: c.lat, lng: c.lng, zoom: map.getZoom() })
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+function reportClientError(err, extra = {}) {
+  try {
+    const payload = {
+      message: String(err?.message || err || 'error').slice(0, 500),
+      stack: err?.stack ? String(err.stack).slice(0, 2000) : null,
+      url: location.href,
+      ...extra,
+    };
+    const body = JSON.stringify(payload);
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/log', new Blob([body], { type: 'application/json' }));
+    } else {
+      fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+window.addEventListener('error', (e) => reportClientError(e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => reportClientError(e.reason));
+
 
 const state = {
   user: null,
@@ -43,6 +112,24 @@ const state = {
 };
 
 let admin;
+
+async function ensureAdmin() {
+  if (admin) return admin;
+  const { createAdminController } = await import('./admin.js');
+  admin = createAdminController({
+    api,
+    toast,
+    formatDate,
+    formatRelative: formatRelativeCentral,
+    escapeHtml,
+    state,
+    refreshUsage,
+    $,
+  });
+  admin.wireAdmin();
+  return admin;
+}
+
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -79,8 +166,17 @@ function toast(message, ms = 2800) {
 }
 
 function setView(name, { updateUrl = true } = {}) {
-  if (name === 'admin' && admin && !admin.isAdminUser(state.user)) {
-    name = 'account';
+  if (name === 'admin') {
+    const isAdmin =
+      state.user?.role === 'admin' || state.user?.role === 'super_admin';
+    if (!isAdmin) {
+      name = 'account';
+    } else if (!admin) {
+      // Module loads async; show admin view shell and wire when ready
+      ensureAdmin()
+        .then((ctl) => ctl?.onEnterAdmin?.())
+        .catch(() => {});
+    }
   }
   $$('.too-view').forEach((view) => {
     const active = view.dataset.view === name;
@@ -195,7 +291,13 @@ function syncAuthUi() {
   if (deskAdmin) {
     deskAdmin.hidden = !(state.user && (state.user.role === 'admin' || state.user.role === 'super_admin'));
   }
-  admin?.syncAdminVisibility();
+  if (state.user?.role === 'admin' || state.user?.role === 'super_admin') {
+    ensureAdmin()
+      .then((ctl) => ctl.syncAdminVisibility())
+      .catch(() => {});
+  } else {
+    admin?.syncAdminVisibility();
+  }
   // Refresh notification panel when auth changes
   window.dispatchEvent(new CustomEvent('too:auth'));
 }
@@ -287,8 +389,24 @@ async function refreshMapSpots() {
   const params = new URLSearchParams({ fields: 'map' });
   const filter = state.mapFilter || state.filter;
   if (filter !== 'all') params.set('status', filter);
-  const { spots } = await api(`/api/spots?${params}`);
-  state.mapSpots = spots;
+
+  let spots;
+  if (
+    !earlyMapSpotsConsumed &&
+    filter === 'needs_trimming' &&
+    earlyMapSpotsPromise
+  ) {
+    earlyMapSpotsConsumed = true;
+    const early = await earlyMapSpotsPromise;
+    if (early?.spots) {
+      spots = early.spots;
+    }
+  }
+  if (!spots) {
+    const data = await api(`/api/spots?${params}`);
+    spots = data.spots;
+  }
+  state.mapSpots = spots || [];
   renderMapMarkers();
   renderMapSidebar();
 }
@@ -305,6 +423,11 @@ function renderList() {
   $('#spotCount').textContent = String(total);
   list.innerHTML = '';
   empty.hidden = spots.length > 0;
+  if (empty && spots.length === 0) {
+    empty.textContent = navigator.onLine === false
+      ? 'Offline — no saved spots to show yet.'
+      : 'No spots match this filter.';
+  }
 
   for (const spot of spots) {
     const li = document.createElement('li');
@@ -370,10 +493,18 @@ function addMapLegend(map) {
 }
 
 function initMap() {
+  const reduced = prefersReducedMotion();
+  const saved = readSavedMapView();
+  // Start near final zoom to avoid loading a second tile pyramid (LCP).
+  const start = saved || { lat: AUSTIN.lat, lng: AUSTIN.lng, zoom: 14 };
+
   state.map = L.map('map', {
     zoomControl: false,
     attributionControl: true,
-  }).setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+    zoomAnimation: !reduced,
+    fadeAnimation: !reduced,
+    markerZoomAnimation: !reduced,
+  }).setView([start.lat, start.lng], start.zoom, { animate: false });
 
   L.control.zoom({ position: 'bottomright' }).addTo(state.map);
   addMapLegend(state.map);
@@ -384,6 +515,8 @@ function initMap() {
   }).addTo(state.map);
 
   state.markers = L.layerGroup().addTo(state.map);
+
+  state.map.on('moveend', () => saveMapView(state.map));
 
   // Leaflet measures the container before flex layout finishes — invalidate once painted.
   requestAnimationFrame(() => {
@@ -397,13 +530,21 @@ function renderMapMarkers() {
   state.markerById = new Map();
   const bounds = [];
 
+  const reduced = prefersReducedMotion();
+  const saved = readSavedMapView();
+
   for (const spot of state.mapSpots) {
     if (spot.lat == null || spot.lng == null) continue;
-    const marker = L.marker([spot.lat, spot.lng], { icon: pinIcon(spot.status) });
+    const statusLabel = spot.status === 'trimmed' ? 'Trimmed' : 'Needs trimming';
+    const title = `${spot.address || 'Spot'} — ${statusLabel}`;
+    const marker = L.marker([spot.lat, spot.lng], {
+      icon: pinIcon(spot.status),
+      title,
+      alt: title,
+      keyboard: true,
+    });
     marker.bindPopup(
-      `<strong>${escapeHtml(spot.address || 'Spot')}</strong><br>${
-        spot.status === 'trimmed' ? 'Trimmed' : 'Needs trimming'
-      }`
+      `<strong>${escapeHtml(spot.address || 'Spot')}</strong><br>${statusLabel}`
     );
     marker.on('click', () => {
       highlightMapSidebarItem(spot.id);
@@ -414,12 +555,13 @@ function renderMapMarkers() {
     bounds.push([spot.lat, spot.lng]);
   }
 
+  // If user already has a saved view, don't jump zoom (avoids second tile set).
+  if (saved) return;
+
   if (bounds.length > 1) {
-    state.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+    state.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15, animate: !reduced });
   } else if (bounds.length === 1) {
-    state.map.setView(bounds[0], 15);
-  } else {
-    state.map.setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+    state.map.setView(bounds[0], 15, { animate: !reduced });
   }
 }
 
@@ -1436,11 +1578,22 @@ async function onPendingLoginApproved() {
   setView('map');
 }
 
-function schedulePendingLoginPoll(delayMs = 3000) {
+let pendingPollAttempt = 0;
+const PENDING_POLL_STARTED_KEY = 'too:pendingPollStarted';
+
+function nextPollDelayMs() {
+  // 3s → 10s → 30s backoff; stop after 5 minutes wall clock
+  if (pendingPollAttempt <= 1) return 3000;
+  if (pendingPollAttempt === 2) return 10000;
+  return 30000;
+}
+
+function schedulePendingLoginPoll(delayMs) {
   stopPendingLoginPoll();
+  const delay = delayMs == null ? nextPollDelayMs() : delayMs;
   pendingPollTimer = setTimeout(() => {
     pollPendingLoginOnce().catch(() => {});
-  }, delayMs);
+  }, delay);
 }
 
 async function pollPendingLoginOnce() {
@@ -1450,12 +1603,27 @@ async function pollPendingLoginOnce() {
     return;
   }
   if (document.visibilityState === 'hidden') {
-    schedulePendingLoginPoll(3000);
+    schedulePendingLoginPoll(10000);
+    return;
+  }
+  let started = Number(sessionStorage.getItem(PENDING_POLL_STARTED_KEY) || 0);
+  if (!started) {
+    started = Date.now();
+    sessionStorage.setItem(PENDING_POLL_STARTED_KEY, String(started));
+  }
+  if (Date.now() - started > 5 * 60 * 1000) {
+    stopPendingLoginPoll();
+    const handoff = $('#loginHandoffStatus');
+    if (handoff) {
+      handoff.hidden = false;
+      handoff.textContent = 'Still waiting — open the email link, or enter the 6-digit code. Polling paused to save resources.';
+    }
     return;
   }
   if ((parseUtc(pending.expiresAt)?.getTime() || 0) <= Date.now()) {
     clearPendingLogin();
     stopPendingLoginPoll();
+    sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
     const handoff = $('#loginHandoffStatus');
     if (handoff) {
       handoff.hidden = false;
@@ -1464,15 +1632,18 @@ async function pollPendingLoginOnce() {
     return;
   }
 
+  pendingPollAttempt += 1;
   try {
     const data = await api(`/api/auth/poll?id=${encodeURIComponent(pending.id)}`);
     if (data.status === 'approved') {
+      sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
       await onPendingLoginApproved();
       return;
     }
     if (data.status === 'claimed') {
       clearPendingLogin();
       stopPendingLoginPoll();
+      sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
       if (!state.user) {
         try {
           await refreshUser();
@@ -1485,6 +1656,7 @@ async function pollPendingLoginOnce() {
     if (data.status === 'expired' || data.status === 'not_found' || data.status === 'invalid') {
       clearPendingLogin();
       stopPendingLoginPoll();
+      sessionStorage.removeItem(PENDING_POLL_STARTED_KEY);
       const handoff = $('#loginHandoffStatus');
       if (handoff) {
         handoff.hidden = false;
@@ -1495,17 +1667,61 @@ async function pollPendingLoginOnce() {
   } catch (err) {
     console.warn('pending login poll', err);
   }
-  schedulePendingLoginPoll(3000);
+  schedulePendingLoginPoll();
 }
 
 function startPendingLoginPoll() {
   const pending = readPendingLogin();
   if (!pending?.id) return;
+  pendingPollAttempt = 0;
+  sessionStorage.setItem(PENDING_POLL_STARTED_KEY, String(Date.now()));
   showLoginCodePanel(pending.email);
   schedulePendingLoginPoll(1200);
 }
 
+let turnstileWidgetId = null;
+
+function mountTurnstile() {
+  const host = $('#turnstileHost');
+  if (!host || turnstileWidgetId != null) return;
+  const sitekey =
+    window.__TURNSTILE_SITE_KEY ||
+    document.querySelector('meta[name="turnstile-sitekey"]')?.content ||
+    '0x4AAAAAAGtGwachHxxw8qly';
+  const tryRender = () => {
+    if (!window.turnstile) {
+      setTimeout(tryRender, 200);
+      return;
+    }
+    turnstileWidgetId = window.turnstile.render(host, {
+      sitekey,
+      theme: 'light',
+      appearance: 'interaction-only',
+    });
+  };
+  tryRender();
+}
+
+function getTurnstileToken() {
+  if (turnstileWidgetId == null || !window.turnstile) return '';
+  try {
+    return window.turnstile.getResponse(turnstileWidgetId) || '';
+  } catch {
+    return '';
+  }
+}
+
+function resetTurnstile() {
+  if (turnstileWidgetId == null || !window.turnstile) return;
+  try {
+    window.turnstile.reset(turnstileWidgetId);
+  } catch {
+    /* ignore */
+  }
+}
+
 function wireAuth() {
+  mountTurnstile();
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const status = $('#loginStatus');
@@ -1516,7 +1732,7 @@ function wireAuth() {
     try {
       const data = await api('/api/auth/request-link', {
         method: 'POST',
-        body: { email, name: name || null },
+        body: { email, name: name || null, turnstileToken: getTurnstileToken() },
       });
       status.textContent =
         'Check your email — open the link and enter the 2-digit number below, or type the 6-digit code.';
@@ -1531,6 +1747,7 @@ function wireAuth() {
       $('#loginCode')?.focus();
     } catch (err) {
       status.textContent = err.message || 'Could not send link';
+      resetTurnstile();
     }
   });
 
@@ -1701,7 +1918,7 @@ function wireAddressGeocode() {
     }
     timer = setTimeout(() => {
       geocodeTypedAddress();
-    }, 500);
+    }, 400);
   });
   input.addEventListener('change', () => {
     clearTimeout(timer);
@@ -1773,6 +1990,23 @@ function wireSubmit() {
         return;
       }
 
+      // Soft duplicate check (~30 m) against cached map pins
+      const near = (state.mapSpots || []).find((s) => {
+        if (s.status !== 'needs_trimming' || s.lat == null || s.lng == null) return false;
+        return haversineMeters(latVal, lngVal, Number(s.lat), Number(s.lng)) <= 30;
+      });
+      if (near) {
+        const dist = Math.round(haversineMeters(latVal, lngVal, Number(near.lat), Number(near.lng)));
+        const go = window.confirm(
+          `Already reported about ${dist} m away (“${near.address || 'a spot'}”). View it instead?`
+        );
+        if (go) {
+          status.textContent = '';
+          await openSpot(near.id);
+          return;
+        }
+      }
+
       status.textContent = 'Uploading photos…';
       const photoIds = [];
       for (const item of state.pendingPhotos) {
@@ -1784,7 +2018,7 @@ function wireSubmit() {
         body: {
           address: withAustinDefault($('#address').value.trim()),
           description: $('#description').value.trim() || null,
-          notifyEmail: $('#notifyEmail').value.trim() || null,
+          notifyOnTrim: Boolean($('#notifyOnTrim')?.checked),
           lat: latVal,
           lng: lngVal,
           photoIds,
@@ -1859,8 +2093,6 @@ function handleAuthQuery() {
 function registerSw() {
   if (!('serviceWorker' in navigator)) return;
 
-  // When a new SW takes control (skipWaiting + clients.claim), reload once so
-  // returning users pick up a consistent versioned ES module graph.
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (refreshing) return;
@@ -1868,26 +2100,38 @@ function registerSw() {
     location.reload();
   });
 
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => {
+  function showUpdateBar(worker) {
+    const bar = $('#swUpdateBar');
+    const btn = $('#swUpdateBtn');
+    if (!bar || !btn) return;
+    bar.hidden = false;
+    btn.onclick = () => {
+      worker?.postMessage?.({ type: 'too:skipWaiting' });
+      // If already waiting was claimed somehow, just reload
+      if (!worker) location.reload();
+    };
+  }
+
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      if (reg.waiting) showUpdateBar(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateBar(reg.waiting || installing);
+          }
+        });
+      });
+    } catch (err) {
       console.warn('SW registration failed', err);
-    });
+    }
   });
 }
 
 async function boot() {
-  admin = createAdminController({
-    api,
-    toast,
-    formatDate,
-    formatRelative: formatRelativeCentral,
-    escapeHtml,
-    state,
-    refreshUsage,
-    $,
-  });
-  admin.wireAdmin();
-
   wireNav();
   wireListFilters();
   wireAuth();
@@ -1913,11 +2157,16 @@ async function boot() {
     syncAuthUi();
   }
 
+  if (state.user?.role === 'admin' || state.user?.role === 'super_admin') {
+    await ensureAdmin();
+  }
+
   try {
     await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
   } catch (err) {
     console.error(err);
-    toast('Could not load spots');
+    reportClientError(err);
+    toast(navigator.onLine === false ? 'Offline — showing what we can' : 'Could not load spots');
   }
 
   await notifications.refresh();
@@ -1935,7 +2184,7 @@ async function boot() {
     }
   }
 
-  if (initial === 'admin' && admin.isAdminUser(state.user) && !deepSpotId) {
+  if (initial === 'admin' && admin?.isAdminUser?.(state.user) && !deepSpotId) {
     setView('admin');
   }
 }

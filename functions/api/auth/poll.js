@@ -3,7 +3,6 @@ import {
   pollPendingLogin,
   sessionCookieHeader,
 } from '../../lib/auth.js';
-import { checkRateLimit, clientIp } from '../../lib/email-budget.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
 export async function onRequestOptions(context) {
@@ -14,20 +13,13 @@ export async function onRequestOptions(context) {
  * GET /api/auth/poll?id=<pendingId>
  * The requesting app context polls until the magic link (or code) finishes sign-in.
  * When approved, issues a session cookie once for this context.
+ * No D1 rate-limit writes — the 24-byte secret pendingId is the protection.
  */
 export async function onRequestGet(context) {
   const { request, env } = context;
   try {
     const url = new URL(request.url);
     const pendingId = url.searchParams.get('id') || '';
-
-    const ip = clientIp(request);
-    const ipOk = await checkRateLimit(env, `poll:ip:${ip}`, 240, 60);
-    if (!ipOk) {
-      return errorResponse(request, env, 'Too many polls from this network.', 429, {
-        code: 'rate_ip',
-      });
-    }
 
     const result = await pollPendingLogin(env, pendingId);
 

@@ -10,24 +10,48 @@
   <meta name="apple-mobile-web-app-title" content="TreeOneOne">
   <meta name="application-name" content="TreeOneOne">
   <meta name="description" content="TreeOneOne — Austin, TX app to report overhanging branches and mark them trimmed.">
+  <meta name="turnstile-sitekey" content="0x4AAAAAAGtGwachHxxw8qly">
+  <link rel="canonical" href="https://treeoneone.org/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="TreeOneOne">
+  <meta property="og:title" content="TreeOneOne">
+  <meta property="og:description" content="Austin, TX app to report overhanging branches and mark them trimmed.">
+  <meta property="og:url" content="https://treeoneone.org/">
+  <meta property="og:image" content="https://treeoneone.org/images/tree-one.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="TreeOneOne">
+  <meta name="twitter:description" content="Austin, TX app to report overhanging branches and mark them trimmed.">
+  <meta name="twitter:image" content="https://treeoneone.org/images/tree-one.webp">
+  <link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>
+  <link rel="preconnect" href="https://b.tile.openstreetmap.org" crossorigin>
+  <link rel="preconnect" href="https://c.tile.openstreetmap.org" crossorigin>
+  <link rel="preconnect" href="https://use.typekit.net" crossorigin>
+  <link rel="preconnect" href="https://p.typekit.net" crossorigin>
   <title>TreeOneOne</title>
   <link rel="manifest" href="/manifest.webmanifest?v=__ASSET_V__">
   <link rel="icon" href="/favicon.ico?v=__ASSET_V__" sizes="any">
-  <link rel="icon" href="/icons/favicon.svg?v=__ASSET_V__" type="image/svg+xml">
-  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=__ASSET_V__">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=__ASSET_V__">
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=__ASSET_V__">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=__ASSET_V__">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=__ASSET_V__">
   <link rel="stylesheet" href="https://use.typekit.net/ouq7jki.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css?v=__ASSET_V__">
   <link rel="stylesheet" href="/styles/app.css?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/app.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/austin.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/avatar.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/geolocation.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/install.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/notifications.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/time.js?v=__ASSET_V__">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="too-header">
     <button type="button" class="too-brand" data-nav="map" aria-label="TreeOneOne home">
-      <img src="/images/logo.svg" alt="TreeOneOne" class="too-brand__logo">
+      <img src="/images/logo.svg" alt="TreeOneOne" class="too-brand__logo" width="124" height="28">
     </button>
     <nav class="too-desk-nav" aria-label="Primary desktop">
       <button type="button" class="too-desk-nav__link is-active" data-nav="map">Map</button>
@@ -63,7 +87,7 @@
     <!-- LIST -->
     <section id="view-list" class="too-view" data-view="list" hidden aria-label="List of spots">
       <div class="too-panel too-panel--hero">
-        <img class="too-panel__tree" src="/images/tree-one.png" alt="">
+        <img class="too-panel__tree" src="/images/tree-one.webp" alt="" width="360" height="486" loading="lazy" decoding="async">
         <p class="too-lede">Riding around Austin and get whacked by a branch? Flag it. A friendly lopper may just help us all out.</p>
       </div>
 
@@ -117,8 +141,10 @@
           </div>
 
           <div class="too-field">
-            <label for="notifyEmail">Notify me when trimmed <span class="optional">(optional)</span></label>
-            <input type="email" id="notifyEmail" name="notifyEmail" placeholder="you@example.com" autocomplete="email">
+            <label class="too-check">
+              <input type="checkbox" id="notifyOnTrim" name="notifyOnTrim">
+              <span>Email me at my account address when this spot is trimmed</span>
+            </label>
           </div>
 
           <div class="too-field">
@@ -142,7 +168,7 @@
     <!-- ACCOUNT -->
     <section id="view-account" class="too-view" data-view="account" hidden aria-label="Account">
       <div class="too-sheet">
-        <img class="too-sheet__tree" src="/images/tree-two.png" alt="">
+        <img class="too-sheet__tree" src="/images/tree-two.webp" alt="" width="360" height="515" loading="lazy" decoding="async">
         <h1 class="too-title" id="accountTitle">Sign in</h1>
         <p class="too-lede too-lede--tight" id="accountLede">We’ll email a magic link and a 6-digit code. On iPhone, use the code (or open the link then switch back) so the home-screen app can sign in.</p>
 
@@ -156,6 +182,7 @@
               <label for="loginName">Name <span class="optional">(optional)</span></label>
               <input type="text" id="loginName" name="name" placeholder="What should we call you?" autocomplete="nickname" maxlength="80">
             </div>
+            <div id="turnstileHost" class="too-turnstile" aria-label="Security check"></div>
             <button type="submit" class="too-btn too-btn--primary too-btn--block">Email me a link</button>
             <p id="loginStatus" class="too-hint" aria-live="polite"></p>
           </form>
@@ -275,6 +302,7 @@
           <ul class="too-privacy__list">
             <li>Your email — to send sign-in links and let you know when your spot is trimmed</li>
             <li>The photos and addresses you report</li>
+            <li>Your display name (or handle) and user id shown on spots you report — visible to other users</li>
             <li>Your location — only when you tap Use my location, and your home pin if you turn on nearby alerts</li>
             <li>Notification settings, if you turn them on</li>
           </ul>
@@ -363,7 +391,7 @@
       tabindex="-1"
     >
       <button type="button" class="too-modal__close" data-close-auth-handoff aria-label="Close">×</button>
-      <img class="too-a2hs__tree" src="/images/tree-two.png" alt="">
+      <img class="too-a2hs__tree" src="/images/tree-two.webp" alt="" width="180" height="258" loading="lazy" decoding="async">
       <h2 id="authHandoffTitle" class="too-title too-title--sm">You're signed in</h2>
       <p class="too-lede too-lede--tight">
         If you're using the TreeOneOne app on your home screen, switch back to it now — it should finish signing you in automatically.
@@ -409,7 +437,7 @@
     role="region"
     aria-label="Add TreeOneOne to your home screen"
   >
-    <img class="too-a2hs-banner__art" src="/images/tree-one.png" alt="" width="56" height="72">
+    <img class="too-a2hs-banner__art" src="/images/tree-one.webp" alt="" width="56" height="72" loading="lazy" decoding="async">
     <div class="too-a2hs-banner__copy">
       <p class="too-a2hs-banner__title">Keep TreeOneOne handy</p>
       <p class="too-a2hs-banner__text">Add it to your home screen for one-tap branch spotting.</p>
@@ -500,7 +528,7 @@
       tabindex="-1"
     >
       <button type="button" class="too-modal__close" data-close-location-primer aria-label="Close location explanation">×</button>
-      <img class="too-a2hs__tree" src="/images/tree-one.png" alt="">
+      <img class="too-a2hs__tree" src="/images/tree-one.webp" alt="" width="180" height="243" loading="lazy" decoding="async">
       <h2 id="locationPrimerTitle" class="too-title too-title--sm">Allow location?</h2>
       <p id="locationPrimerBody" class="too-lede too-lede--tight"></p>
       <p id="locationPrimerTip" class="too-hint"></p>
@@ -549,8 +577,12 @@
   </nav>
 
   <div id="toast" class="too-toast" hidden role="status" aria-live="polite"></div>
+  <div id="swUpdateBar" class="too-sw-update" hidden role="status">
+    <span>Update ready</span>
+    <button type="button" class="too-btn too-btn--primary too-btn--sm" id="swUpdateBtn">Tap to reload</button>
+  </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/vendor/leaflet/leaflet.js?v=__ASSET_V__"></script>
   <script type="module" src="/scripts/app.js?v=__ASSET_V__"></script>
 </body>
 </html>

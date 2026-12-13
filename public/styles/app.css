@@ -185,7 +185,8 @@ a {
 .too-chip:hover,
 .too-chip:focus-visible {
   filter: brightness(1.04);
-  outline: none;
+  outline: 2px solid var(--too-ink, #1a2e05);
+  outline-offset: 2px;
 }
 
 .too-desk-nav {
@@ -317,7 +318,7 @@ a {
 
 @media (max-width: 430px) {
   .too-map__legend.leaflet-control {
-    font-size: 11px;
+    font-size: 12px;
     padding: 6px 10px;
     gap: 10px;
   }
@@ -501,7 +502,7 @@ a {
 
 .too-spot__status {
   align-self: start;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -968,7 +969,7 @@ a {
   justify-items: center;
   gap: 2px;
   padding: 6px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1363,7 +1364,7 @@ a {
 .too-spot-detail__address-hint {
   flex: 0 0 auto;
   align-self: center;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1377,7 +1378,7 @@ a {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .too-spot-detail__status-dot {
@@ -1409,7 +1410,7 @@ a {
 
 .too-spot-detail__dl dt {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1995,4 +1996,62 @@ a {
   #view-admin.is-active {
     padding-inline: 40px;
   }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.too-turnstile {
+  margin: 0.75rem 0 0.25rem;
+  min-height: 1px;
+}
+
+.too-check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.too-check input {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.too-sw-update {
+  position: fixed;
+  left: 50%;
+  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 999px;
+  background: #1a2e05;
+  color: #e3faba;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  font-size: 0.9rem;
+}
+
+.too-btn--sm {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.too-spot__address-only {
+  font-size: 0.75rem;
+  opacity: 0.75;
 }

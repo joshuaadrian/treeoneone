@@ -4,6 +4,7 @@ import {
   removeSubscription,
   upsertSubscription,
 } from '../../lib/push.js';
+import { assertSameOrigin } from '../../lib/same-origin.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
 export async function onRequestOptions(context) {
@@ -13,6 +14,7 @@ export async function onRequestOptions(context) {
 export async function onRequestPost(context) {
   const { request, env } = context;
   try {
+    assertSameOrigin(request, env);
     const user = await requireUser(env, request);
     const body = await request.json();
     await upsertSubscription(env, user.id, body.subscription);
@@ -35,6 +37,7 @@ export async function onRequestPost(context) {
 export async function onRequestDelete(context) {
   const { request, env } = context;
   try {
+    assertSameOrigin(request, env);
     const user = await requireUser(env, request);
     const body = await request.json().catch(() => ({}));
     await removeSubscription(env, user.id, body.endpoint || null);

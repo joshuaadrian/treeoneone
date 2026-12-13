@@ -1,7 +1,7 @@
 import { recordStorageDelta, recordClassA } from './usage.js';
 import { toUtcIso } from './time.js';
 
-export const AVATAR_MAX_BYTES = 200 * 1024;
+export const AVATAR_MAX_BYTES = 60 * 1024;
 export const AVATAR_ALLOWED = new Set(['image/webp', 'image/jpeg', 'image/jpg', 'image/png']);
 export const AVATAR_DAILY_CAP = 10;
 

@@ -6,7 +6,6 @@ const SHELL = [
   '/index.html',
   `/styles/app.css?v=${ASSET_V}`,
   `/scripts/app.js?v=${ASSET_V}`,
-  `/scripts/admin.js?v=${ASSET_V}`,
   `/scripts/austin.js?v=${ASSET_V}`,
   `/scripts/avatar.js?v=${ASSET_V}`,
   `/scripts/geolocation.js?v=${ASSET_V}`,
@@ -15,23 +14,15 @@ const SHELL = [
   `/scripts/time.js?v=${ASSET_V}`,
   `/manifest.webmanifest?v=${ASSET_V}`,
   '/images/logo.svg',
-  '/images/tree-one.png',
-  '/images/tree-two.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-192.png',
-  '/icons/icon-maskable-512.png',
-  '/apple-touch-icon.png',
-  '/icons/apple-touch-icon.png',
+  '/images/tree-one.webp',
+  '/images/tree-two.webp',
+  `/vendor/leaflet/leaflet.css?v=${ASSET_V}`,
+  `/vendor/leaflet/leaflet.js?v=${ASSET_V}`,
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting())
-  );
+  // Do not skipWaiting here — wait for the user to tap "Update ready".
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
 });
 
 self.addEventListener('activate', (event) => {
@@ -41,6 +32,12 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'too:skipWaiting') {
+    self.skipWaiting();
+  }
 });
 
 function isNavigationOrHtml(request, url) {
@@ -148,9 +145,28 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Always network for API
+  // API: network-first; cache last /api/spots list for offline
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(fetch(request).catch(() => caches.match(request)));
+    event.respondWith(
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (
+            response.ok &&
+            url.pathname === '/api/spots' &&
+            request.method === 'GET'
+          ) {
+            const cache = await caches.open(CACHE);
+            cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          throw new Error('offline');
+        }
+      })()
+    );
     return;
   }
 

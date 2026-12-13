@@ -46,7 +46,10 @@ export async function onRequestGet(context) {
       return errorResponse(request, env, 'Photo file missing', 404);
     }
 
-    await recordClassB(env, 1);
+    // Sample Class B accounting (~1 in 20) — R2 free cap is 10M; saves D1 writes.
+    if (Math.random() < 0.05) {
+      context.waitUntil?.(recordClassB(env, 20).catch(() => {}));
+    }
 
     const headers = new Headers();
     headers.set('Content-Type', photo.content_type || 'image/jpeg');

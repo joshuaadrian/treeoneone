@@ -1,5 +1,6 @@
 import { isAdminRole, requireUser } from '../../lib/auth.js';
 import { getNotificationPrefs } from '../../lib/push.js';
+import { assertSameOrigin } from '../../lib/same-origin.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
 const RADIUS_CHOICES_M = [805, 1609, 3219]; // ~0.5 / 1 / 2 mi
@@ -26,6 +27,7 @@ export async function onRequestGet(context) {
 export async function onRequestPut(context) {
   const { request, env } = context;
   try {
+    assertSameOrigin(request, env);
     const user = await requireUser(env, request);
     const body = await request.json();
 

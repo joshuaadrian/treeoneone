@@ -1,3 +1,4 @@
+import { requireUser } from '../lib/auth.js';
 import {
   AUSTIN,
   isAustinBiasedQuery,
@@ -38,7 +39,30 @@ function composeAddress(data) {
   return composed || data.display_name || data.formattedAddress || null;
 }
 
-async function reverseGeocode(env, lat, lng) {
+function cacheKeyFor(url) {
+  return new Request(url.toString(), { method: 'GET' });
+}
+
+async function cachedJson(request, env, build) {
+  const cache = caches.default;
+  const key = cacheKeyFor(new URL(request.url));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+
+  const data = await build();
+  const response = jsonWithCors(request, env, data, 200, {
+    'Cache-Control': 'private, max-age=86400',
+    'CDN-Cache-Control': 'public, max-age=86400',
+  });
+  try {
+    await cache.put(key, response.clone());
+  } catch {
+    /* ignore */
+  }
+  return response;
+}
+
+export async function reverseGeocode(env, lat, lng) {
   const template =
     env.GEOCODE_URL ||
     'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat={lat}&lon={lng}&zoom=18&addressdetails=1&countrycodes=us&accept-language=en-US';
@@ -59,7 +83,7 @@ async function reverseGeocode(env, lat, lng) {
  * Forward geocode a typed address. Appends Austin, TX when city/state missing;
  * biases/bounds to Austin metro unless another place is explicit.
  */
-async function forwardGeocode(env, q) {
+export async function forwardGeocode(env, q) {
   const original = String(q || '').trim();
   if (original.length < 3) {
     const err = new Error('Address is too short');
@@ -118,25 +142,45 @@ async function forwardGeocode(env, q) {
 export async function onRequestGet(context) {
   const { request, env } = context;
   try {
+    await requireUser(env, request);
+
     const url = new URL(request.url);
+    // Normalize cache key: round lat/lng to 4 decimals
     const q = url.searchParams.get('q');
     if (q != null && String(q).trim()) {
-      const result = await forwardGeocode(env, q);
-      return jsonWithCors(request, env, result);
+      const normalized = withAustinDefault(String(q).trim()).toLowerCase();
+      const cacheUrl = new URL(request.url);
+      cacheUrl.search = '';
+      cacheUrl.searchParams.set('q', normalized);
+      return cachedJson(
+        new Request(cacheUrl.toString(), request),
+        env,
+        () => forwardGeocode(env, q)
+      );
     }
 
-    const lat = Number(url.searchParams.get('lat'));
-    const lng = Number(url.searchParams.get('lng'));
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    const latRaw = Number(url.searchParams.get('lat'));
+    const lngRaw = Number(url.searchParams.get('lng'));
+    if (!Number.isFinite(latRaw) || !Number.isFinite(lngRaw)) {
       return errorResponse(request, env, 'lat and lng, or q, are required', 400);
     }
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    if (latRaw < -90 || latRaw > 90 || lngRaw < -180 || lngRaw > 180) {
       return errorResponse(request, env, 'Coordinates out of range', 400);
     }
-    const result = await reverseGeocode(env, lat, lng);
-    return jsonWithCors(request, env, result);
+    const lat = Math.round(latRaw * 10000) / 10000;
+    const lng = Math.round(lngRaw * 10000) / 10000;
+    const cacheUrl = new URL(request.url);
+    cacheUrl.search = '';
+    cacheUrl.searchParams.set('lat', String(lat));
+    cacheUrl.searchParams.set('lng', String(lng));
+    return cachedJson(
+      new Request(cacheUrl.toString(), request),
+      env,
+      () => reverseGeocode(env, latRaw, lngRaw)
+    );
   } catch (error) {
-    console.error('geocode error', error);
-    return errorResponse(request, env, error.message || 'Geocode failed', error.status || 500);
+    const status = error.status || 500;
+    if (status >= 500) console.error('geocode error', error);
+    return errorResponse(request, env, error.message || 'Geocode failed', status);
   }
 }

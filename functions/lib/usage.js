@@ -36,6 +36,7 @@ export function getCaps(env) {
     maxUploadBytes: envInt(env, 'MAX_UPLOAD_BYTES', 600 * 1024), // ~600 KB
     maxPhotosPerSpot: envInt(env, 'MAX_PHOTOS_PER_SPOT', 4),
     maxUploadsPerUserPerDay: envInt(env, 'MAX_UPLOADS_PER_USER_PER_DAY', 20),
+    globalPhotoDailyCap: envInt(env, 'GLOBAL_PHOTO_DAILY_CAP', 300),
     listPageSize: envInt(env, 'SPOTS_PAGE_SIZE', 50),
   };
 }
@@ -140,6 +141,23 @@ export async function assertCanUpload(env, userId, byteSize) {
     );
     err.status = 429;
     err.code = 'daily_upload_cap';
+    throw err;
+  }
+
+  const globalDay = await env.DB.prepare(
+    `SELECT COUNT(*) AS c FROM photos
+     WHERE datetime(REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '')) >= datetime(?)
+       AND datetime(REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '')) < datetime(?)`
+  )
+    .bind(dayBounds.startD1, dayBounds.endD1)
+    .first();
+
+  if ((globalDay?.c || 0) >= caps.globalPhotoDailyCap) {
+    const err = new Error(
+      'Global daily photo cap reached — protecting free-tier storage. Try again tomorrow.'
+    );
+    err.status = 429;
+    err.code = 'global_upload_cap';
     throw err;
   }
 
