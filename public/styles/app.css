@@ -1210,11 +1210,16 @@ a {
 
 .too-avatar-crop__stage {
   touch-action: none;
-  border-radius: 18px;
+  border-radius: 50%;
   overflow: hidden;
   border: 3px solid var(--green-200);
   cursor: grab;
   justify-self: center;
+  width: min(280px, 72vw);
+  height: min(280px, 72vw);
+  max-width: 100%;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .too-avatar-crop__stage:active {
@@ -1223,10 +1228,32 @@ a {
 
 .too-avatar-crop__canvas {
   display: block;
-  width: 280px;
-  height: 280px;
-  max-width: 100%;
+  width: 100%;
+  height: 100%;
   background: #0c1b2e;
+  touch-action: none;
+  pointer-events: none;
+}
+
+.too-avatar-crop__zoom {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 4px 0;
+}
+
+.too-avatar-crop__zoom-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gray-400);
+}
+
+.too-avatar-crop__zoom input[type='range'] {
+  width: 100%;
+  accent-color: var(--green-400);
 }
 
 .too-avatar-crop__actions {
