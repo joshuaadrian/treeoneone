@@ -1466,7 +1466,7 @@ a {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  border: 2px solid var(--green-200);
+  border: 0;
   overflow: hidden;
   display: grid;
   place-items: center;
