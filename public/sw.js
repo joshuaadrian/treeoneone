@@ -5,6 +5,7 @@ const SHELL = [
   '/',
   '/index.html',
   `/styles/app.css?v=${ASSET_V}`,
+  `/styles/direction-a.css?v=${ASSET_V}`,
   `/scripts/app.js?v=${ASSET_V}`,
   `/scripts/austin.js?v=${ASSET_V}`,
   `/scripts/avatar.js?v=${ASSET_V}`,

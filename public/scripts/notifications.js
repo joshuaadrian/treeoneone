@@ -40,11 +40,12 @@ export function initNotifications(deps) {
   }
 
   function render() {
+    const pill = $('#youNotifyPill');
     if (!state.user) {
       panel.hidden = true;
+      if (pill) pill.textContent = 'Off';
       return;
     }
-    panel.hidden = false;
 
     const status = $('#notifyStatus');
     const toggles = $('#notifyToggles');
@@ -69,6 +70,7 @@ export function initNotifications(deps) {
     }
 
     const pushOn = Boolean(prefs.pushEnabled) && Notification.permission === 'granted';
+    if (pill) pill.textContent = pushOn ? 'On' : 'Off';
     if (status) {
       status.textContent = pushOn
         ? 'Push is on for this device.'

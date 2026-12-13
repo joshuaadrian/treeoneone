@@ -1,0 +1,876 @@
+/**
+ * Direction A — Polished Classic
+ * Overrides layered on app.css. Prefer these tokens for new UI.
+ */
+
+/* ——— Typography ——— */
+.too-title,
+.too-map-sidebar__title,
+.too-leaderboard__title,
+.too-usage__title,
+.too-brand__logo-fallback {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.too-title {
+  font-size: clamp(2.5rem, 8.5vw, 3.35rem);
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+
+.too-title--sm {
+  font-size: clamp(1.85rem, 5.5vw, 2.2rem);
+}
+
+.too-title--accent {
+  color: var(--pink-400);
+}
+
+.too-lede {
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+/* No lime text/outlines on white — dark ink on lime fills only */
+a {
+  color: var(--pink-700);
+}
+
+.too-chip {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 16px;
+  background: var(--ink);
+  color: var(--white);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.too-chip.is-signed-in,
+.too-chip--avatar {
+  background: var(--green-100);
+  color: var(--green-ink);
+  border: 0;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.too-chip:hover,
+.too-chip:focus-visible {
+  filter: brightness(1.05);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.too-btn {
+  min-height: var(--tap);
+  border-width: 2px;
+  border-color: var(--line);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.too-btn--outline {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.too-btn--outline:hover {
+  border-color: var(--ink);
+}
+
+.too-filter {
+  min-height: var(--tap);
+  border: 2px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  border-radius: var(--radius-pill);
+  padding: 8px 16px;
+}
+
+.too-filter.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--white);
+}
+
+.too-linkish {
+  color: var(--pink-400);
+  font-weight: 600;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ——— Header ——— */
+.too-header {
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--green-100) 0%, rgba(247, 255, 240, 0.92) 100%);
+}
+
+.too-desk-nav__link {
+  min-height: var(--tap);
+  color: var(--ink);
+  font-weight: 600;
+  text-transform: none;
+}
+
+.too-desk-nav__link.is-active {
+  color: var(--ink);
+  background: var(--green-100);
+}
+
+.too-desk-nav__link--cta {
+  background: var(--pink-400);
+  color: var(--white);
+  border-radius: var(--radius-pill);
+  padding-inline: 16px;
+}
+
+.too-desk-nav__link--cta.is-active {
+  background: var(--pink-700);
+  color: var(--white);
+}
+
+/* ——— Tab bar A ——— */
+.too-tabbar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  padding: 8px 8px calc(8px + var(--safe-b));
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.too-tabbar.has-admin {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.too-tab {
+  position: relative;
+  min-height: var(--tap);
+  padding: 6px 2px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  border-radius: 16px;
+  gap: 4px;
+}
+
+.too-tab.is-active {
+  color: var(--ink);
+  background: transparent;
+}
+
+.too-tab.is-active .too-tab__icon {
+  background: var(--green-100);
+  color: var(--green-ink);
+}
+
+.too-tab__icon {
+  width: 44px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  display: grid;
+  place-items: center;
+}
+
+.too-tab--cta {
+  color: var(--ink);
+}
+
+.too-tab--cta .too-tab__icon {
+  width: 56px;
+  height: 56px;
+  margin-top: -22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pink-400), var(--pink-700));
+  color: var(--white);
+  box-shadow: 0 8px 18px rgba(178, 77, 129, 0.35);
+}
+
+.too-tab--cta.is-active .too-tab__icon,
+.too-tab--cta .too-tab__icon {
+  background: linear-gradient(180deg, var(--pink-400), var(--pink-700));
+  color: var(--white);
+}
+
+.too-tab--cta span:last-child {
+  font-weight: 700;
+}
+
+/* ——— Map A1 ——— */
+.too-map-preview {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + var(--tabbar-h));
+  z-index: 500;
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--line);
+  text-align: left;
+  min-height: 88px;
+  cursor: pointer;
+}
+
+.too-map-preview[hidden] {
+  display: none !important;
+}
+
+.too-map-preview__thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  background: var(--pink-100);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--pink-400);
+}
+
+.too-map-preview__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.too-map-preview__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pink-400);
+  background: var(--pink-100);
+  border-radius: var(--radius-pill);
+  padding: 4px 8px;
+  margin: 0 0 6px;
+}
+
+.too-map-preview__status.is-trimmed {
+  color: var(--green-ink);
+  background: var(--green-100);
+}
+
+.too-map-preview__addr {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.too-map-preview__meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.too-map-preview__chev {
+  color: var(--ink);
+  font-size: 22px;
+  padding: 8px;
+}
+
+.too-map .too-map__legend.leaflet-control {
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.too-map .too-map__legend .legend {
+  cursor: pointer;
+  min-height: 36px;
+  padding: 4px 2px;
+}
+
+.too-map .leaflet-control-zoom {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.too-map-controls {
+  position: absolute;
+  right: 12px;
+  top: 56px;
+  z-index: 500;
+  display: grid;
+  gap: 8px;
+}
+
+.too-map-controls__group {
+  display: grid;
+  background: var(--white);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.too-map-controls__btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--white);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.too-map-controls__btn:last-child {
+  border-bottom: 0;
+}
+
+.too-map-controls__locate {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--white);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+
+/* ——— List A2 ——— */
+.too-panel--hero {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  padding: 12px 16px 8px;
+}
+
+.too-panel--hero .too-panel__tree {
+  width: 72px;
+  height: auto;
+  margin: 0;
+  animation: none;
+}
+
+.too-panel--hero .too-hero-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.too-panel--hero .too-title {
+  font-size: clamp(1.85rem, 6vw, 2.35rem);
+  margin: 0;
+}
+
+.too-panel--hero .too-lede {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.too-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 16px 10px;
+}
+
+.too-list-head .too-count {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.too-sort-toggle {
+  color: var(--pink-400);
+  font-weight: 700;
+  font-size: 14px;
+  min-height: var(--tap);
+  padding: 0 4px;
+}
+
+.too-spot-list {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 24px;
+  list-style: none;
+  margin: 0;
+}
+
+.too-spot {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+
+.too-spot__thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  background: var(--pink-100);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--pink-400);
+}
+
+.too-spot__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.too-spot__status {
+  display: inline-flex;
+  width: fit-content;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pink-400);
+  background: var(--pink-100);
+  border-radius: var(--radius-pill);
+  padding: 3px 8px;
+}
+
+.too-spot__status.is-trimmed {
+  color: var(--green-ink);
+  background: var(--green-100);
+}
+
+.too-spot__address {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.too-spot__desc {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+.too-spot__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-top: 4px;
+  text-transform: none;
+}
+
+.too-spot__chev {
+  color: var(--ink);
+  font-size: 20px;
+  padding: 8px;
+}
+
+/* ——— Report A3 ——— */
+#view-submit .too-title {
+  color: var(--ink);
+}
+
+.too-submit-map {
+  min-height: 180px;
+  border-radius: var(--radius-field);
+  border: 2px solid var(--line);
+}
+
+.too-photo-add {
+  min-height: 140px;
+  border: 2px dashed var(--green-200);
+  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.too-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 8px 0;
+}
+
+.too-switch {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  flex: 0 0 auto;
+}
+
+.too-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.too-switch__track {
+  position: absolute;
+  inset: 0;
+  background: var(--line);
+  border-radius: var(--radius-pill);
+  transition: background 0.15s ease;
+}
+
+.too-switch__track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease;
+}
+
+.too-switch input:checked + .too-switch__track {
+  background: var(--green-400);
+}
+
+.too-switch input:checked + .too-switch__track::after {
+  transform: translateX(20px);
+}
+
+.too-switch input:focus-visible + .too-switch__track {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ——— Top A4 ——— */
+.too-leaderboard-intro .too-title {
+  color: var(--ink);
+}
+
+.too-board-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--green-100);
+  border-radius: var(--radius-pill);
+  margin: 0 16px 12px;
+}
+
+.too-board-toggle__btn {
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.too-board-toggle__btn.is-active {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+
+.too-rank-banner {
+  margin: 0 16px 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--pink-100);
+  color: var(--pink-700);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.too-rank-banner__n {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1;
+  color: var(--pink-400);
+}
+
+.too-rank-banner__copy {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.too-leaderboard__row {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 10px;
+}
+
+.too-leaderboard__rank {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--pink-400);
+}
+
+.too-leaderboard__name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.too-leaderboard__sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.too-leaderboard__count {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.too-leaderboard__rankline {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ——— You A5 ——— */
+.too-you-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 16px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  margin-bottom: 12px;
+}
+
+.too-you-hero__tree {
+  width: 46px;
+  height: auto;
+}
+
+.too-you-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.too-you-stat {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 8px;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+
+.too-you-stat__n {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.too-you-stat__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.too-settings {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.too-settings__row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+.too-settings__row:last-child {
+  border-bottom: 0;
+}
+
+.too-settings__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--green-100);
+  color: var(--green-ink);
+  display: grid;
+  place-items: center;
+}
+
+.too-settings__title {
+  font-weight: 700;
+}
+
+.too-settings__meta {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.too-settings__pill {
+  color: var(--pink-400);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.too-radius-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.too-radius-chip {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--line);
+  background: var(--white);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.too-radius-chip.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--white);
+}
+
+.too-sheet__tree--you {
+  width: 46px;
+  height: auto;
+  margin: 0;
+}
+
+.too-admin-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: start;
+}
+
+.too-admin-head__tree {
+  width: 40px;
+  height: auto;
+}
+
+.too-admin-back {
+  color: var(--pink-400);
+  font-weight: 700;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.too-admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background: var(--green-100);
+  border-radius: var(--radius-pill);
+  margin: 12px 0;
+}
+
+.too-admin-tabs .too-filter {
+  border: 0;
+  background: transparent;
+  min-height: 40px;
+}
+
+.too-admin-tabs .too-filter.is-active {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+
+/* Fields */
+.too-search input,
+.too-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+.too-field textarea {
+  border-width: 2px;
+  border-color: var(--line);
+  border-radius: var(--radius-field);
+}
+
+.too-search input:focus,
+.too-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):focus,
+.too-field textarea:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(12, 27, 46, 0.08);
+}
+
+@media (min-width: 900px) {
+  .too-tabbar {
+    display: none;
+  }
+
+  .too-map-preview {
+    bottom: 24px;
+    max-width: 420px;
+  }
+}

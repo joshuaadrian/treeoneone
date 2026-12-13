@@ -67,11 +67,19 @@ function rowHtml(entry, kind, periodChampions) {
         initialsFromUser({ name: entry.name || entry.displayName })
       )}</span>`;
 
+  const badgeN = Number(entry.badgeCount);
+  const rankLine =
+    entry.rankTitle != null && Number.isFinite(badgeN)
+      ? `<span class="too-leaderboard__rankline">${escapeHtml(entry.rankTitle)} · ${badgeN} badge${
+          badgeN === 1 ? '' : 's'
+        }</span>`
+      : '';
+
   return `<li class="too-leaderboard__row${isChamp ? ' is-champ' : ''}">
     <span class="too-leaderboard__rank" aria-label="Rank ${entry.rank}">${entry.rank}</span>
     <span class="too-leaderboard__who">
       ${avatar}
-      <span class="too-leaderboard__name">${name}${badge}${allTimeExtra}</span>
+      <span class="too-leaderboard__name">${name}${badge}${allTimeExtra}${rankLine}</span>
     </span>
     <span class="too-leaderboard__count">${escapeHtml(countLabel)}</span>
   </li>`;
@@ -101,6 +109,44 @@ export function createLeaderboardController({
     });
   }
 
+  function syncLeaderboardYouBanner() {
+    const banner = $('#leaderboardYouBanner');
+    if (!banner) return;
+    const user = state.user;
+    const board = state.leaderboardBoard || 'trimmers';
+    const entries =
+      board === 'reporters' ? state.leaderboard?.reporters : state.leaderboard?.trimmers;
+    const me = user?.id ? entries?.find((e) => e.id === user.id) : null;
+    if (!me) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    const rankEl = $('#leaderboardYouRank');
+    const copyEl = $('#leaderboardYouCopy');
+    if (rankEl) rankEl.textContent = `#${me.rank}`;
+    if (copyEl) {
+      const action = board === 'reporters' ? 'reported' : 'trimmed';
+      const extra =
+        me.rankTitle != null && me.badgeCount != null
+          ? ` · ${me.rankTitle} · ${me.badgeCount} badge${me.badgeCount === 1 ? '' : 's'}`
+          : '';
+      copyEl.textContent = `You — ${me.count} ${action} this period${extra}`;
+    }
+  }
+
+  function syncLeaderboardBoardUi() {
+    const board = state.leaderboardBoard || 'trimmers';
+    $$('[data-leaderboard-board]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.leaderboardBoard === board);
+    });
+    const trimBoard = $('#leaderboardBoardTrimmers');
+    const repBoard = $('#leaderboardBoardReporters');
+    if (trimBoard) trimBoard.hidden = board !== 'trimmers';
+    if (repBoard) repBoard.hidden = board !== 'reporters';
+    syncLeaderboardYouBanner();
+  }
+
   function render(data) {
     const trimmersEl = $('#leaderboardTrimmers');
     const reportersEl = $('#leaderboardReporters');
@@ -126,6 +172,7 @@ export function createLeaderboardController({
         ? `Top 10 · ${PERIOD_LABELS[period] || period} (Central Time)`
         : '';
     }
+    syncLeaderboardBoardUi();
   }
 
   async function refresh({ period } = {}) {
@@ -174,6 +221,16 @@ export function createLeaderboardController({
   }
 
   function wire() {
+    if (!state.leaderboardBoard) state.leaderboardBoard = 'trimmers';
+    syncLeaderboardBoardUi();
+
+    $$('[data-leaderboard-board]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.leaderboardBoard = btn.dataset.leaderboardBoard || 'trimmers';
+        syncLeaderboardBoardUi();
+      });
+    });
+
     $$('[data-leaderboard-period]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = normalizePeriod(btn.dataset.leaderboardPeriod);
@@ -191,5 +248,6 @@ export function createLeaderboardController({
     render,
     wire,
     syncPeriodChips,
+    syncLeaderboardBoardUi,
   };
 }

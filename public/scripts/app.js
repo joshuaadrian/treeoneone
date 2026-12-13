@@ -170,6 +170,11 @@ const state = {
   /** Owner-only priority-radius circle on the main map (not a pin). */
   ownerHomeCircle: null,
   mapFilter: 'needs_trimming',
+  mapSpotCityCounts: { needs_trimming: 0, trimmed: 0 },
+  mapPreviewSpotId: null,
+  listSort: 'newest',
+  leaderboardBoard: 'trimmers',
+  mapLegendControl: null,
   pendingPhotos: [],
   trimPhoto: null,
   activeSpotId: null,
@@ -189,6 +194,7 @@ const state = {
 
 let admin;
 let leaderboard;
+let notificationsCtl;
 
 async function ensureAdmin() {
   if (admin) return admin;
@@ -374,14 +380,83 @@ function syncAccountBadges() {
   }
 }
 
+async function refreshAccountStats() {
+  if (!state.user) return;
+  try {
+    const stats = await api('/api/account/stats');
+    const reported = $('#statReported');
+    const trimmed = $('#statTrimmed');
+    const badges = $('#statBadges');
+    const rankLine = $('#accountRankLine');
+    if (reported) reported.textContent = String(stats.reportCount ?? 0);
+    if (trimmed) trimmed.textContent = String(stats.trimCount ?? 0);
+    if (badges) badges.textContent = String(stats.badges?.length ?? 0);
+    if (rankLine) rankLine.textContent = stats.rank?.title ? stats.rank.title : '';
+  } catch {
+    /* non-fatal */
+  }
+}
+
+function syncYouSettingsMeta() {
+  const homeMeta = $('#youHomeMeta');
+  if (homeMeta) {
+    const home = userHomePoint(state.user);
+    homeMeta.textContent = home
+      ? home.label || `${Number(home.lat).toFixed(4)}, ${Number(home.lng).toFixed(4)}`
+      : 'Set a private map home';
+  }
+}
+
+function closeYouSubpanels() {
+  const home = $('#homePanel');
+  const notify = $('#notifyPanel');
+  const privacy = $('#privacyPanel');
+  const settings = $('#youSettings');
+  if (home) home.hidden = true;
+  if (notify) notify.hidden = true;
+  if (privacy) privacy.hidden = true;
+  if (settings) settings.hidden = false;
+}
+
+function openYouSubpanel(name) {
+  if (!state.user) return;
+  const settings = $('#youSettings');
+  const home = $('#homePanel');
+  const notify = $('#notifyPanel');
+  const privacy = $('#privacyPanel');
+  if (settings) settings.hidden = true;
+  if (home) home.hidden = name !== 'home';
+  if (notify) notify.hidden = name !== 'notify';
+  if (privacy) privacy.hidden = name !== 'privacy';
+  if (name === 'home') {
+    ensureHomeMap();
+    requestAnimationFrame(() => state.homeMap?.invalidateSize());
+  }
+  if (name === 'notify') notificationsCtl?.refresh?.();
+}
+
+function wireYouPanels() {
+  $$('[data-you-panel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const panel = btn.dataset.youPanel;
+      if (panel) openYouSubpanel(panel);
+    });
+  });
+  $$('[data-you-panel-close]').forEach((btn) => {
+    btn.addEventListener('click', () => closeYouSubpanels());
+  });
+}
+
 function syncAuthUi() {
 
   const signedOut = $('#accountSignedOut');
   const signedIn = $('#accountSignedIn');
+  const sheetTree = document.querySelector('#view-account > .too-sheet > .too-sheet__tree');
   if (state.user) {
     renderAuthChip();
     signedOut.hidden = true;
     signedIn.hidden = false;
+    if (sheetTree) sheetTree.hidden = true;
     $('#accountEmail').textContent = state.user.email;
     $('#accountTitle').textContent = 'You’re in';
     $('#accountLede').textContent =
@@ -389,13 +464,23 @@ function syncAuthUi() {
     hideLoginCodePanel();
     syncAvatarPanel();
     syncAccountBadges();
+    syncYouSettingsMeta();
+    refreshAccountStats();
   } else {
     renderAuthChip();
     signedOut.hidden = false;
     signedIn.hidden = true;
+    if (sheetTree) sheetTree.hidden = false;
+    closeYouSubpanels();
     $('#accountTitle').textContent = 'Sign in';
     $('#accountLede').textContent =
       'We’ll email a 4-digit PIN. Enter it here — no links to tap.';
+    const rankLine = $('#accountRankLine');
+    if (rankLine) rankLine.textContent = '';
+    ['#statReported', '#statTrimmed', '#statBadges'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.textContent = '0';
+    });
   }
   syncSubmitGate();
   const deletePanel = $('#deleteAccountPanel');
@@ -451,6 +536,37 @@ async function refreshUsage() {
   }
 }
 
+async function resolveListNearPoint() {
+  const gps = await refreshUserCoordsIfGranted();
+  if (gps) return gps;
+  const home = userHomePoint(state.user);
+  if (home) return { lat: home.lat, lng: home.lng };
+  return null;
+}
+
+function syncListSortUi() {
+  const btn = $('#listSortBtn');
+  if (!btn) return;
+  const nearest = state.listSort === 'nearest';
+  btn.setAttribute('aria-pressed', nearest ? 'true' : 'false');
+  btn.textContent = nearest ? 'Nearest first' : 'Newest first';
+}
+
+function formatListDistanceMi(distanceM) {
+  const m = Number(distanceM);
+  if (!Number.isFinite(m)) return '';
+  return `${(m / 1609.344).toFixed(1)} mi`;
+}
+
+function updateSpotCountLabel(total) {
+  const label = $('#spotCountLabel');
+  if (!label) return;
+  const n = Number(total) || 0;
+  const word = n === 1 ? 'spot' : 'spots';
+  const suffix = state.listSort === 'nearest' ? ' near you' : '';
+  label.textContent = `${n} ${word}${suffix}`;
+}
+
 async function refreshSpots({ append = false } = {}) {
   if (!append) {
     state.page.offset = 0;
@@ -463,15 +579,73 @@ async function refreshSpots({ append = false } = {}) {
   params.set('limit', String(state.page.limit));
   params.set('offset', String(state.page.offset));
 
+  if (state.listSort === 'nearest') {
+    const near = await resolveListNearPoint();
+    if (!near) {
+      toast('Turn on location or set a starting point to sort by distance.');
+      state.listSort = 'newest';
+      syncListSortUi();
+    } else {
+      params.set('sort', 'nearest');
+      params.set('nearLat', String(near.lat));
+      params.set('nearLng', String(near.lng));
+    }
+  }
+
   const data = await api(`/api/spots?${params}`);
   state.page = data.page || state.page;
   state.spots = append ? state.spots.concat(data.spots) : data.spots;
   renderList();
+  syncListSortUi();
   // When Map/List is not the active view, keep the icon badge in sync with unseen spots.
   const view = document.querySelector('.too-view.is-active')?.dataset?.view;
   if (view !== 'map' && view !== 'list') {
     syncBadgeFromSpots(state.spots, { userId: state.user?.id }).catch(() => {});
   }
+}
+
+async function refreshMapSpotCityCounts() {
+  try {
+    const data = await api('/api/spots?fields=map');
+    const spots = data.spots || [];
+    let needs = 0;
+    let trimmed = 0;
+    for (const s of spots) {
+      if (s.status === 'trimmed') trimmed += 1;
+      else needs += 1;
+    }
+    state.mapSpotCityCounts = { needs_trimming: needs, trimmed };
+    updateMapLegendCounts();
+  } catch {
+    /* non-fatal */
+  }
+}
+
+async function refreshMapLayersAfterMutation() {
+  await Promise.all([refreshMapSpots(), refreshMapSpotCityCounts()]);
+}
+
+function syncMapFilterChips() {
+  const filter = state.mapFilter || 'needs_trimming';
+  $$('[data-map-filter]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.mapFilter === filter);
+  });
+  const legend = state.mapLegendEl;
+  if (legend) {
+    legend.querySelectorAll('[data-map-legend-filter]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.mapLegendFilter === filter);
+    });
+  }
+}
+
+function updateMapLegendCounts() {
+  const legend = state.mapLegendEl;
+  if (!legend) return;
+  const { needs_trimming: needs, trimmed } = state.mapSpotCityCounts || {};
+  const needsEl = legend.querySelector('[data-legend-count="needs_trimming"]');
+  const trimmedEl = legend.querySelector('[data-legend-count="trimmed"]');
+  if (needsEl) needsEl.textContent = String(needs ?? 0);
+  if (trimmedEl) trimmedEl.textContent = String(trimmed ?? 0);
 }
 
 async function refreshMapSpots() {
@@ -496,6 +670,8 @@ async function refreshMapSpots() {
     spots = data.spots;
   }
   state.mapSpots = spots || [];
+  hideMapPreview();
+  syncMapFilterChips();
   renderMapMarkers();
   renderMapSidebar();
   const view = document.querySelector('.too-view.is-active')?.dataset?.view;
@@ -508,12 +684,14 @@ function filteredSpots() {
   return state.spots;
 }
 
+const LIST_THUMB_PLACEHOLDER = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M20 5h-3.2l-1.2-1.6A2 2 0 0 0 14 2H10a2 2 0 0 0-1.6.8L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>`;
+
 function renderList() {
   const list = $('#spotList');
   const empty = $('#listEmpty');
   const spots = filteredSpots();
   const total = state.page.total ?? spots.length;
-  $('#spotCount').textContent = String(total);
+  updateSpotCountLabel(total);
   list.innerHTML = '';
   empty.hidden = spots.length > 0;
   if (empty && spots.length === 0) {
@@ -527,15 +705,22 @@ function renderList() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'too-spot';
+    const statusTrimmed = spot.status === 'trimmed';
+    const dist =
+      spot.distanceM != null ? formatListDistanceMi(spot.distanceM) : null;
+    const metaParts = [formatDate(spot.createdAt)];
+    if (dist) metaParts.push(dist);
     btn.innerHTML = `
-      <div>
-        <div class="too-spot__meta">${formatDate(spot.createdAt)}</div>
+      <span class="too-spot__thumb" aria-hidden="true">${LIST_THUMB_PLACEHOLDER}</span>
+      <span>
+        <span class="too-spot__status ${statusTrimmed ? 'is-trimmed' : ''}">
+          ${statusTrimmed ? 'Trimmed' : 'Needs trim'}
+        </span>
         <div class="too-spot__address">${escapeHtml(spot.address)}</div>
         ${spot.description ? `<div class="too-spot__desc">${escapeHtml(spot.description)}</div>` : ''}
-      </div>
-      <span class="too-spot__status ${spot.status === 'trimmed' ? 'is-trimmed' : ''}">
-        ${spot.status === 'trimmed' ? 'Trimmed' : 'Needs trim'}
+        <div class="too-spot__meta">${escapeHtml(metaParts.join(' · '))}</div>
       </span>
+      <span class="too-spot__chev" aria-hidden="true">›</span>
     `;
     btn.addEventListener('click', () => openSpot(spot.id));
     li.appendChild(btn);
@@ -764,6 +949,18 @@ function syncPriorityRadiusUi() {
   select.disabled = !hasHome;
   const hint = $('#homeRadiusHint');
   if (hint) hint.hidden = hasHome;
+
+  const chips = $('#prefNearbyRadiusChips');
+  if (chips) {
+    chips.innerHTML = choices
+      .map(
+        (m) =>
+          `<button type="button" class="too-radius-chip${m === current ? ' is-active' : ''}" data-radius-m="${m}"${
+            hasHome ? '' : ' disabled'
+          }>${escapeHtml(milesLabel(m))}</button>`
+      )
+      .join('');
+  }
 }
 
 function defaultSubmitCenter() {
@@ -808,9 +1005,6 @@ function ensureHomeMap() {
 }
 
 function syncHomeUi() {
-  const panel = $('#homePanel');
-  if (!panel) return;
-  panel.hidden = !state.user;
   if (!state.user) return;
   const home = userHomePoint(state.user);
   const status = $('#homeStatus');
@@ -819,9 +1013,10 @@ function syncHomeUi() {
   if (clearBtn) clearBtn.hidden = !home;
   const addr = $('#homeAddress');
   if (addr && home?.label && !addr.value) addr.value = home.label;
-  if (state.user) ensureHomeMap();
+  ensureHomeMap();
   syncPriorityRadiusUi();
   syncOwnerHomeCircle();
+  syncYouSettingsMeta();
 }
 
 async function saveHomePoint({ lat, lng, label = null } = {}) {
@@ -984,8 +1179,8 @@ function wireHomePoint() {
     el.addEventListener('click', () => dismissHomePrompt());
   });
 
-  $('#prefNearbyRadius')?.addEventListener('change', async (e) => {
-    const radiusM = normalizePriorityRadiusM(e.target.value);
+  async function savePriorityRadiusM(radiusM) {
+    const normalized = normalizePriorityRadiusM(radiusM);
     if (!userHomePoint(state.user)) {
       syncPriorityRadiusUi();
       return;
@@ -993,13 +1188,13 @@ function wireHomePoint() {
     try {
       const data = await api('/api/push/prefs', {
         method: 'PUT',
-        body: { nearbyRadiusM: radiusM },
+        body: { nearbyRadiusM: normalized },
       });
       if (state.user) {
         state.user.priorityRadiusM =
           data?.prefs?.nearbyRadiusM != null
             ? normalizePriorityRadiusM(data.prefs.nearbyRadiusM)
-            : radiusM;
+            : normalized;
       }
       syncPriorityRadiusUi();
       syncOwnerHomeCircle();
@@ -1007,6 +1202,19 @@ function wireHomePoint() {
       toast(err.message || 'Could not save priority radius');
       syncPriorityRadiusUi();
     }
+  }
+
+  $('#prefNearbyRadius')?.addEventListener('change', async (e) => {
+    await savePriorityRadiusM(e.target.value);
+  });
+
+  $('#prefNearbyRadiusChips')?.addEventListener('click', async (e) => {
+    const chip = e.target.closest('[data-radius-m]');
+    if (!chip || chip.disabled) return;
+    const radiusM = normalizePriorityRadiusM(chip.dataset.radiusM);
+    const select = $('#prefNearbyRadius');
+    if (select) select.value = String(radiusM);
+    await savePriorityRadiusM(radiusM);
   });
 
   window.addEventListener('too:priority-radius', () => {
@@ -1015,23 +1223,138 @@ function wireHomePoint() {
   });
 }
 
+function setMapLegendFilter(filter) {
+  state.mapFilter = filter;
+  syncMapFilterChips();
+  hideMapPreview();
+  refreshMapSpots();
+}
+
 function addMapLegend(map) {
   const Legend = L.Control.extend({
-    // Top-left stays clear of zoom, attribution, A2HS banner, and tab bar
     options: { position: 'topleft' },
     onAdd() {
       const el = L.DomUtil.create('div', 'too-map__legend');
-      el.setAttribute('aria-hidden', 'true');
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', 'Map spot filters');
       el.innerHTML =
-        '<span class="legend legend--needs">Needs trimming</span>' +
-        '<span class="legend legend--trimmed">Trimmed</span>';
-      // Never capture map drags / taps
+        '<button type="button" class="legend legend--needs" data-map-legend-filter="needs_trimming">' +
+        'Needs trim · <span data-legend-count="needs_trimming">0</span></button>' +
+        '<button type="button" class="legend legend--trimmed" data-map-legend-filter="trimmed">' +
+        'Trimmed · <span data-legend-count="trimmed">0</span></button>';
       L.DomEvent.disableClickPropagation(el);
       L.DomEvent.disableScrollPropagation(el);
+      L.DomEvent.on(el, 'click', (e) => {
+        const btn = e.target.closest('[data-map-legend-filter]');
+        if (!btn) return;
+        setMapLegendFilter(btn.dataset.mapLegendFilter);
+      });
+      state.mapLegendEl = el;
+      updateMapLegendCounts();
+      syncMapFilterChips();
       return el;
     },
   });
-  return new Legend().addTo(map);
+  const control = new Legend().addTo(map);
+  state.mapLegendControl = control;
+  return control;
+}
+
+function mountMapOverlays() {
+  if (!state.map) return;
+  const container = state.map.getContainer();
+  for (const id of ['mapControls', 'mapPreviewCard']) {
+    const el = document.getElementById(id);
+    if (el && el.parentElement !== container) {
+      container.appendChild(el);
+    }
+  }
+}
+
+function hideMapPreview() {
+  state.mapPreviewSpotId = null;
+  const card = $('#mapPreviewCard');
+  if (card) card.hidden = true;
+}
+
+function firstSpotPhotoUrl(spot) {
+  const photos = spot?.photos;
+  if (!Array.isArray(photos) || !photos.length) return null;
+  const before = photos.find((p) => p.kind === 'before') || photos[0];
+  return before?.url || null;
+}
+
+async function showMapPreview(spotId, mapSpot = null) {
+  const card = $('#mapPreviewCard');
+  if (!card || !state.map) return;
+  state.mapPreviewSpotId = spotId;
+  card.hidden = false;
+
+  let spot = mapSpot;
+  const needsFetch = !spot || !spot.description;
+  if (needsFetch) {
+    try {
+      const data = await api(`/api/spots/${encodeURIComponent(spotId)}`);
+      spot = data?.spot || spot;
+    } catch {
+      /* use map payload */
+    }
+  }
+  if (!spot) return;
+
+  const statusEl = $('#mapPreviewStatus');
+  const addrEl = $('#mapPreviewAddress');
+  const metaEl = $('#mapPreviewMeta');
+  const thumbEl = $('#mapPreviewThumb');
+  const trimmed = spot.status === 'trimmed';
+  if (statusEl) statusEl.textContent = trimmed ? 'Trimmed' : 'Needs trim';
+  if (addrEl) addrEl.textContent = spot.address || 'Spot';
+  if (metaEl) {
+    const parts = [formatDate(spot.createdAt)];
+    if (spot.description) parts.push(spot.description);
+    metaEl.textContent = parts.filter(Boolean).join(' · ');
+  }
+  if (thumbEl) {
+    const url = firstSpotPhotoUrl(spot);
+    if (url) {
+      thumbEl.innerHTML = `<img src="${escapeHtml(url)}" alt="">`;
+    } else {
+      thumbEl.innerHTML =
+        '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M20 5h-3.2l-1.2-1.6A2 2 0 0 0 14 2H10a2 2 0 0 0-1.6.8L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>';
+    }
+  }
+}
+
+function wireMapChrome() {
+  $('#mapZoomInBtn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    state.map?.zoomIn(0.5);
+  });
+  $('#mapZoomOutBtn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    state.map?.zoomOut(0.5);
+  });
+  $('#mapLocateBtn')?.addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (!state.map) return;
+    const consent = await ensureLocationConsent({ context: 'nearby' });
+    if (consent === 'denied') {
+      toast(GEO_DENIED_HINT);
+      return;
+    }
+    if (consent === 'skip') return;
+    try {
+      const pos = await getCurrentPositionWithRetry();
+      const { latitude: lat, longitude: lng } = pos.coords;
+      state.userCoords = { lat, lng };
+      state.map.setView([lat, lng], Math.max(state.map.getZoom(), 15), { animate: true });
+    } catch (err) {
+      toast(err?.code === 1 ? GEO_DENIED_HINT : 'Could not find your location');
+    }
+  });
+  $('#mapPreviewCard')?.addEventListener('click', () => {
+    if (state.mapPreviewSpotId) openSpot(state.mapPreviewSpotId);
+  });
 }
 
 function initMap() {
@@ -1055,13 +1378,15 @@ function initMap() {
     markerZoomAnimation: !reduced,
   }).setView([start.lat, start.lng], start.zoom, { animate: false });
 
-  L.control.zoom({ position: 'bottomright' }).addTo(state.map);
+  mountMapOverlays();
   addMapLegend(state.map);
+  wireMapChrome();
 
   addConfiguredBasemap(state.map);
 
   state.markers = createSpotClusterGroup().addTo(state.map);
 
+  state.map.on('click', () => hideMapPreview());
   state.map.on('moveend', () => saveMapView(state.map));
 
   // Leaflet measures the container before flex layout finishes — invalidate once painted.
@@ -1092,12 +1417,10 @@ function renderMapMarkers() {
       spotStatus: spot.status === 'trimmed' ? 'trimmed' : 'needs_trimming',
       spotId: spot.id,
     });
-    marker.bindPopup(
-      `<strong>${escapeHtml(spot.address || 'Spot')}</strong><br>${statusLabel}`
-    );
-    marker.on('click', () => {
+    marker.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
       highlightMapSidebarItem(spot.id);
-      openSpot(spot.id);
+      showMapPreview(spot.id, spot);
     });
     layers.push(marker);
     state.markerById.set(spot.id, marker);
@@ -1166,12 +1489,8 @@ function focusSpotOnMap(spotId, { open = false } = {}) {
   const marker = state.markerById.get(spotId);
   const spot = (state.mapSpots || []).find((s) => s.id === spotId);
   const afterVisible = () => {
-    try {
-      marker?.openPopup?.();
-    } catch {
-      /* ignore */
-    }
     if (open) openSpot(spotId);
+    else showMapPreview(spotId, spot);
   };
   if (marker && state.map && typeof state.markers?.zoomToShowLayer === 'function') {
     state.markers.zoomToShowLayer(marker, afterVisible);
@@ -1561,7 +1880,7 @@ function wireSpotAdminActions(spot) {
         body: { address: withAustinDefault(next.trim()) },
       });
       toast('Spot updated');
-      await Promise.all([refreshSpots(), refreshMapSpots()]);
+      await Promise.all([refreshSpots(), refreshMapLayersAfterMutation()]);
       openSpot(spot.id, { pushUrl: false });
     } catch (err) {
       toast(err.message || 'Update failed');
@@ -1575,7 +1894,7 @@ function wireSpotAdminActions(spot) {
         body: { status: 'trimmed' },
       });
       toast('Marked trimmed');
-      await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
+      await Promise.all([refreshSpots(), refreshMapLayersAfterMutation(), refreshUsage()]);
       openSpot(spot.id, { pushUrl: false });
     } catch (err) {
       toast(err.message || 'Failed');
@@ -1589,7 +1908,7 @@ function wireSpotAdminActions(spot) {
         body: { status: 'needs_trimming' },
       });
       toast('Reopened');
-      await Promise.all([refreshSpots(), refreshMapSpots()]);
+      await Promise.all([refreshSpots(), refreshMapLayersAfterMutation()]);
       openSpot(spot.id, { pushUrl: false });
     } catch (err) {
       toast(err.message || 'Failed');
@@ -1602,7 +1921,7 @@ function wireSpotAdminActions(spot) {
       await api(`/api/admin/spots/${spot.id}`, { method: 'DELETE' });
       toast('Spot deleted');
       closeSheet();
-      await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
+      await Promise.all([refreshSpots(), refreshMapLayersAfterMutation(), refreshUsage()]);
     } catch (err) {
       toast(err.message || 'Delete failed');
     }
@@ -1684,7 +2003,12 @@ async function markTrimmed(spotId) {
     });
     toast('Marked trimmed — nice work');
     closeSheet();
-    await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
+    await Promise.all([
+      refreshSpots(),
+      refreshMapLayersAfterMutation(),
+      refreshUsage(),
+      refreshAccountStats(),
+    ]);
   } catch (err) {
     if (status) status.textContent = err.message || 'Could not mark trimmed';
   } finally {
@@ -1930,11 +2254,17 @@ function wireListFilters() {
 
   $$('[data-map-filter]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      $$('[data-map-filter]').forEach((b) => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
       state.mapFilter = btn.dataset.mapFilter;
+      syncMapFilterChips();
+      hideMapPreview();
       await refreshMapSpots();
     });
+  });
+
+  $('#listSortBtn')?.addEventListener('click', async () => {
+    state.listSort = state.listSort === 'nearest' ? 'newest' : 'nearest';
+    syncListSortUi();
+    await refreshSpots();
   });
 
   let t;
@@ -2725,7 +3055,12 @@ function wireSubmit() {
       $('#geoStatus').textContent = 'Austin, TX — use your location or type a street address.';
       status.textContent = '';
       toast('Spot submitted — thank you!');
-      await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
+      await Promise.all([
+        refreshSpots(),
+        refreshMapLayersAfterMutation(),
+        refreshUsage(),
+        refreshAccountStats(),
+      ]);
       setView('list');
     } catch (err) {
       status.textContent = err.message || 'Submit failed';
@@ -2799,6 +3134,7 @@ async function boot() {
 
   wireNav();
   wireListFilters();
+  wireYouPanels();
   wireAuth();
   wireHomePoint();
   wireSubmit();
@@ -2811,7 +3147,7 @@ async function boot() {
     }
   });
   initInstallCta({ toast });
-  const notifications = initNotifications({ api, toast, $, state });
+  notificationsCtl = initNotifications({ api, toast, $, state });
   await ensureMapConfig();
   initMap();
   registerSw();
@@ -2853,6 +3189,7 @@ async function boot() {
     await Promise.all([
       refreshSpots(),
       refreshMapSpots(),
+      refreshMapSpotCityCounts(),
       refreshUsage(),
       leaderboard.refreshChampions().then(() => syncAccountBadges()),
     ]);
@@ -2866,7 +3203,7 @@ async function boot() {
     await leaderboard.refresh({ period: state.leaderboardPeriod || 'all' });
   }
 
-  await notifications.refresh();
+  await notificationsCtl.refresh();
   await refreshUserCoordsIfGranted();
 
   handleNotificationDeepLink({ openSpot, setView, toast, parseSpotIdFromLocation });
