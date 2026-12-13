@@ -2211,10 +2211,17 @@ a {
   padding-bottom: 0.25rem;
 }
 
-#view-leaderboard .too-toolbar {
-  padding-inline: 1rem;
+#view-leaderboard .too-leaderboard-intro,
+#view-leaderboard .too-toolbar,
+#view-leaderboard .too-count,
+#view-leaderboard .too-leaderboard {
+  max-width: 720px;
+  margin-inline: auto;
 }
 
+#view-leaderboard .too-toolbar,
 #view-leaderboard .too-count {
   padding-inline: 1rem;
+  width: 100%;
+  box-sizing: border-box;
 }
