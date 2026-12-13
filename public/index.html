@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css?v=__ASSET_V__">
   <link rel="stylesheet" href="/vendor/leaflet.markercluster/MarkerCluster.css?v=__ASSET_V__">
   <link rel="stylesheet" href="/styles/app.css?v=__ASSET_V__">
+  <link rel="stylesheet" href="/styles/direction-a.css?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/app.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/austin.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/avatar.js?v=__ASSET_V__">
@@ -61,8 +62,8 @@
     <nav class="too-desk-nav" aria-label="Primary desktop">
       <button type="button" class="too-desk-nav__link is-active" data-nav="map">Map</button>
       <button type="button" class="too-desk-nav__link" data-nav="list">List</button>
-      <button type="button" class="too-desk-nav__link" data-nav="leaderboard">Leaderboard</button>
-      <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">Submit</button>
+      <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">Report</button>
+      <button type="button" class="too-desk-nav__link" data-nav="leaderboard">Top</button>
       <button type="button" class="too-desk-nav__link" data-nav="account">You</button>
       <button type="button" class="too-desk-nav__link" data-nav="admin" id="adminDeskNav" hidden>Admin</button>
     </nav>
@@ -87,20 +88,44 @@
         <ul id="mapSpotList" class="too-spot-list too-spot-list--sidebar"></ul>
         <p id="mapListEmpty" class="too-empty" hidden>No spots on the map for this filter.</p>
       </aside>
-      <div id="map" class="too-map" role="presentation"></div>
+      <div id="map" class="too-map" role="presentation">
+        <div class="too-map-controls" id="mapControls">
+          <button type="button" class="too-map-controls__locate" id="mapLocateBtn" aria-label="Use my location" title="Use my location">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg>
+          </button>
+          <div class="too-map-controls__group" role="group" aria-label="Zoom">
+            <button type="button" class="too-map-controls__btn" id="mapZoomInBtn" aria-label="Zoom in">+</button>
+            <button type="button" class="too-map-controls__btn" id="mapZoomOutBtn" aria-label="Zoom out">−</button>
+          </div>
+        </div>
+        <button type="button" class="too-map-preview" id="mapPreviewCard" hidden aria-live="polite">
+          <span class="too-map-preview__thumb" id="mapPreviewThumb" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28"><path fill="currentColor" d="M20 5h-3.2l-1.2-1.6A2 2 0 0 0 14 2H10a2 2 0 0 0-1.6.8L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+          </span>
+          <span class="too-map-preview__body">
+            <span class="too-map-preview__status" id="mapPreviewStatus">Needs trim</span>
+            <span class="too-map-preview__addr" id="mapPreviewAddress">Spot</span>
+            <span class="too-map-preview__meta" id="mapPreviewMeta"></span>
+          </span>
+          <span class="too-map-preview__chev" aria-hidden="true">›</span>
+        </button>
+      </div>
     </section>
 
     <!-- LIST -->
     <section id="view-list" class="too-view" data-view="list" hidden aria-label="List of spots">
       <div class="too-panel too-panel--hero">
-        <img class="too-panel__tree" src="/images/tree-one.webp" alt="" width="360" height="486" loading="lazy" decoding="async" style="height:auto">
-        <p class="too-lede">Riding around Austin and get whacked by a branch? Flag it. A friendly lopper may just help us all out.</p>
+        <img class="too-panel__tree" src="/images/tree-one.webp" alt="" width="72" height="97" loading="lazy" decoding="async">
+        <div class="too-hero-copy">
+          <h1 class="too-title">Got whacked by a branch?</h1>
+          <p class="too-lede">Flag it. A friendly lopper may just help us all out.</p>
+        </div>
       </div>
 
       <div class="too-toolbar">
         <label class="too-search">
           <span class="sr-only">Search</span>
-          <input type="search" id="listSearch" placeholder="Search address…" autocomplete="off">
+          <input type="search" id="listSearch" placeholder="Search an address or street" autocomplete="off">
         </label>
         <div class="too-filters" role="group" aria-label="Filter spots">
           <button type="button" class="too-filter is-active" data-filter="needs_trimming">Needs trim</button>
@@ -109,7 +134,10 @@
         </div>
       </div>
 
-      <p class="too-count"><span id="spotCount">0</span> spots</p>
+      <div class="too-list-head">
+        <p class="too-count" id="spotCountLabel"><span id="spotCount">0</span> spots</p>
+        <button type="button" class="too-sort-toggle" id="listSortBtn" aria-pressed="false">Newest first</button>
+      </div>
       <ul id="spotList" class="too-spot-list"></ul>
       <p id="listEmpty" class="too-empty" hidden>No spots here yet. Be the first to flag a face-whacker.</p>
       <div class="too-sheet" style="padding-top:0">
@@ -117,11 +145,15 @@
       </div>
     </section>
 
-    <!-- LEADERBOARD -->
-    <section id="view-leaderboard" class="too-view" data-view="leaderboard" hidden aria-label="Leaderboard">
+    <!-- LEADERBOARD / TOP -->
+    <section id="view-leaderboard" class="too-view" data-view="leaderboard" hidden aria-label="Top loppers">
       <div class="too-sheet too-leaderboard-intro">
-        <h1 class="too-title">Leaderboard</h1>
-        <p class="too-lede too-lede--tight">Austin’s top branch reporters and lopper legends. Counts use calendar periods in Central Time.</p>
+        <h1 class="too-title" id="leaderboardHeading">Top loppers</h1>
+      </div>
+
+      <div class="too-board-toggle" role="group" aria-label="Leaderboard board">
+        <button type="button" class="too-board-toggle__btn is-active" data-leaderboard-board="trimmers">Trimmers</button>
+        <button type="button" class="too-board-toggle__btn" data-leaderboard-board="reporters">Reporters</button>
       </div>
 
       <div class="too-toolbar">
@@ -132,73 +164,77 @@
           <button type="button" class="too-filter" data-leaderboard-period="week">Week</button>
         </div>
       </div>
+
+      <div class="too-rank-banner" id="leaderboardYouBanner" hidden>
+        <div class="too-rank-banner__n" id="leaderboardYouRank">#—</div>
+        <p class="too-rank-banner__copy" id="leaderboardYouCopy"></p>
+      </div>
+
       <p id="leaderboardStatus" class="too-count" aria-live="polite"></p>
 
       <div class="too-leaderboard">
-        <section class="too-leaderboard__board" aria-labelledby="leaderboardTrimmersTitle">
+        <section class="too-leaderboard__board" id="leaderboardBoardTrimmers" aria-labelledby="leaderboardTrimmersTitle">
           <header class="too-leaderboard__head">
             <h2 id="leaderboardTrimmersTitle" class="too-leaderboard__title">Top trimmers</h2>
-            <p class="too-hint">Spots marked trimmed</p>
           </header>
           <div id="leaderboardTrimmers"></div>
         </section>
 
-        <section class="too-leaderboard__board" aria-labelledby="leaderboardReportersTitle">
+        <section class="too-leaderboard__board" id="leaderboardBoardReporters" aria-labelledby="leaderboardReportersTitle" hidden>
           <header class="too-leaderboard__head">
             <h2 id="leaderboardReportersTitle" class="too-leaderboard__title">Top reporters</h2>
-            <p class="too-hint">Spots posted</p>
           </header>
           <div id="leaderboardReporters"></div>
         </section>
       </div>
+      <p class="too-hint" style="text-align:center;padding:8px 16px 24px">Counts use calendar periods in Central Time.</p>
     </section>
 
-    <!-- SUBMIT -->
-    <section id="view-submit" class="too-view" data-view="submit" hidden aria-label="Submit a spot">
+    <!-- REPORT (submit) -->
+    <section id="view-submit" class="too-view" data-view="submit" hidden aria-label="Report a spot">
       <div class="too-sheet">
         <h1 class="too-title">Get that branch outta my face</h1>
-        <p class="too-lede too-lede--tight">Snap a photo, drop a pin in Austin, and we’ll put it on the map.</p>
 
         <div id="submitGate" class="too-gate" hidden>
-          <p>Sign in with an email link to submit a spot. No passwords, just vibes.</p>
+          <p>Sign in with an email PIN to report a spot.</p>
           <button type="button" class="too-btn too-btn--primary" data-nav="account">Sign in</button>
         </div>
 
         <form id="submitForm" class="too-form" novalidate>
           <div class="too-field">
-            <div class="too-field__row">
-              <label for="address">Address</label>
-              <button type="button" class="too-linkish" id="useLocationBtn">Use my location</button>
-            </div>
-            <input type="text" id="address" name="address" required placeholder="Street address in Austin" autocomplete="street-address">
+            <label class="too-label" for="address">Where is it?</label>
+            <input type="text" id="address" name="address" required placeholder="1100 S Lamar Blvd, Austin" autocomplete="street-address">
             <input type="hidden" id="lat" name="lat">
             <input type="hidden" id="lng" name="lng">
+            <button type="button" class="too-linkish" id="useLocationBtn">Use my location</button>
             <p id="geoStatus" class="too-hint" aria-live="polite">Austin, TX — use your location or type a street address.</p>
             <div id="submitMap" class="too-submit-map" role="img" aria-label="Location preview map"></div>
-          </div>
-
-          <div class="too-field">
-            <label for="description">What’s the deal? <span class="optional">(optional)</span></label>
-            <textarea id="description" name="description" rows="3" placeholder="Bike lane, sidewalk, eye level…"></textarea>
-          </div>
-
-          <div class="too-field">
-            <label class="too-check">
-              <input type="checkbox" id="notifyOnTrim" name="notifyOnTrim">
-              <span>Email me at my account address when this spot is trimmed</span>
-            </label>
+            <p class="too-hint">Drag pin to adjust</p>
           </div>
 
           <div class="too-field">
             <span class="too-label">Photos</span>
-            <p class="too-hint">At least one photo. Phone camera works great.</p>
+            <p class="too-hint">1 photo required, up to 4. Phone camera works great.</p>
             <div class="too-photo-picker">
               <label class="too-photo-add">
                 <input type="file" id="photoInput" accept="image/*" capture="environment" multiple>
-                <span>+ Add photos</span>
+                <span>Add photos (1 required, up to 4)</span>
               </label>
               <div id="photoPreviews" class="too-photo-previews"></div>
             </div>
+          </div>
+
+          <div class="too-field">
+            <label class="too-label" for="description">What’s the deal? <span class="optional">(optional)</span></label>
+            <textarea id="description" name="description" rows="3" placeholder="e.g. low limb at head height over the bike lane"></textarea>
+          </div>
+
+          <div class="too-switch-row">
+            <span id="notifyOnTrimLabel">Email me when it’s trimmed</span>
+            <label class="too-switch">
+              <input type="checkbox" id="notifyOnTrim" name="notifyOnTrim" aria-labelledby="notifyOnTrimLabel">
+              <span class="too-switch__track" aria-hidden="true"></span>
+            </label>
           </div>
 
           <button type="submit" class="too-btn too-btn--primary too-btn--block" id="submitBtn">Submit spot</button>
@@ -258,38 +294,86 @@
         </div>
 
         <div id="accountSignedIn" hidden>
-          <p class="too-account-email" id="accountEmail"></p>
-
-          <div class="too-avatar-panel" id="avatarPanel">
-            <div class="too-avatar-panel__preview" aria-hidden="true">
-              <img id="avatarPreviewImg" class="too-avatar-panel__img" alt="" hidden>
-              <span id="avatarPreviewInitials" class="too-avatar-panel__initials">??</span>
+          <div class="too-you-hero">
+            <div class="too-avatar-panel" id="avatarPanel">
+              <div class="too-avatar-panel__preview" aria-hidden="true">
+                <img id="avatarPreviewImg" class="too-avatar-panel__img" alt="" hidden>
+                <span id="avatarPreviewInitials" class="too-avatar-panel__initials">??</span>
+              </div>
+              <div class="too-avatar-panel__copy">
+                <p class="too-avatar-panel__title" id="accountEmail"></p>
+                <p class="too-hint" id="accountRankLine"></p>
+                <p id="accountBadges" class="too-account-badges" hidden></p>
+                <div class="too-avatar-panel__actions">
+                  <label class="too-linkish too-avatar-file">
+                    <input type="file" id="avatarTakeInput" accept="image/*" capture="user" hidden>
+                    <span>Edit photo</span>
+                  </label>
+                  <label class="too-linkish too-avatar-file" hidden>
+                    <input type="file" id="avatarChooseInput" accept="image/*">
+                    <span>Choose</span>
+                  </label>
+                  <button type="button" class="too-linkish" id="avatarRemoveBtn" hidden>Remove</button>
+                </div>
+              </div>
+              <p id="avatarStatus" class="too-hint" aria-live="polite"></p>
             </div>
-            <div class="too-avatar-panel__copy">
-              <p class="too-avatar-panel__title">Profile photo</p>
-              <p class="too-hint">Optional. Shown in the header and on spots you report or trim.</p>
-              <p id="accountBadges" class="too-account-badges" hidden></p>
-            </div>
-            <div class="too-avatar-panel__actions">
-              <label class="too-btn too-btn--outline too-btn--block too-avatar-file">
-                <input type="file" id="avatarTakeInput" accept="image/*" capture="user">
-                <span>Take photo</span>
-              </label>
-              <label class="too-btn too-btn--outline too-btn--block too-avatar-file">
-                <input type="file" id="avatarChooseInput" accept="image/*">
-                <span>Choose photo</span>
-              </label>
-              <button type="button" class="too-btn too-btn--outline too-btn--block" id="avatarRemoveBtn" hidden>
-                Remove photo
-              </button>
-            </div>
-            <p id="avatarStatus" class="too-hint" aria-live="polite"></p>
+            <img class="too-you-hero__tree" src="/images/tree-two.webp" alt="" width="46" height="66" loading="lazy" decoding="async">
           </div>
 
-          <div class="too-home" id="homePanel">
+          <div class="too-you-stats" id="youStats" aria-live="polite">
+            <div class="too-you-stat"><div class="too-you-stat__n" id="statReported">0</div><div class="too-you-stat__label">Reported</div></div>
+            <div class="too-you-stat"><div class="too-you-stat__n" id="statTrimmed">0</div><div class="too-you-stat__label">Trimmed</div></div>
+            <div class="too-you-stat"><div class="too-you-stat__n" id="statBadges">0</div><div class="too-you-stat__label">Badges</div></div>
+          </div>
+
+          <div class="too-settings" id="youSettings">
+            <button type="button" class="too-settings__row" data-you-panel="home">
+              <span class="too-settings__icon" aria-hidden="true">⌂</span>
+              <span>
+                <span class="too-settings__title">Starting point</span>
+                <span class="too-settings__meta" id="youHomeMeta">Set a private map home</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="too-settings__row" data-you-panel="notify">
+              <span class="too-settings__icon" aria-hidden="true">🔔</span>
+              <span>
+                <span class="too-settings__title">Notifications</span>
+                <span class="too-settings__meta" id="youNotifyMeta">Alerts for trims and nearby spots</span>
+              </span>
+              <span class="too-settings__pill" id="youNotifyPill">Off</span>
+            </button>
+            <button type="button" class="too-settings__row" id="a2hsAccountBtn">
+              <span class="too-settings__icon" aria-hidden="true">📲</span>
+              <span>
+                <span class="too-settings__title">Add to home screen</span>
+                <span class="too-settings__meta" id="a2hsAccountHint">Install the app</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="too-settings__row" data-you-panel="privacy">
+              <span class="too-settings__icon" aria-hidden="true">🛡</span>
+              <span>
+                <span class="too-settings__title">Privacy &amp; data</span>
+                <span class="too-settings__meta">No ads, no trackers</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="too-settings__row" id="adminEntry" data-nav="admin" hidden>
+              <span class="too-settings__icon" aria-hidden="true">⚙</span>
+              <span>
+                <span class="too-settings__title">Admin console</span>
+                <span class="too-settings__meta">Users, spots, usage</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          <div class="too-home" id="homePanel" hidden>
             <h2 class="too-usage__title">Starting point</h2>
             <p class="too-hint">
-              Private to you. The map and Submit open here. Nearby alerts use the same point.
+              Private to you. The map and Report open here. Nearby alerts use the same point.
             </p>
             <p class="too-home__status" id="homeStatus" aria-live="polite">No starting point yet.</p>
             <div class="too-field">
@@ -305,8 +389,9 @@
               <button type="button" class="too-btn too-btn--outline" id="homeClearBtn" hidden>Clear</button>
             </div>
             <div class="too-field too-home__radius" id="homeRadiusField">
-              <label for="prefNearbyRadius">Priority radius</label>
-              <select id="prefNearbyRadius" aria-label="Priority radius around your starting point"></select>
+              <span class="too-label" id="prefNearbyRadiusLabel">Priority radius</span>
+              <select id="prefNearbyRadius" hidden aria-hidden="true"></select>
+              <div class="too-radius-chips" id="prefNearbyRadiusChips" role="group" aria-labelledby="prefNearbyRadiusLabel"></div>
               <p class="too-hint">
                 The area around your home you care about most. Frames the map and nearby-spot notifications.
               </p>
@@ -315,18 +400,13 @@
               </p>
             </div>
             <p class="too-hint" id="homeFormStatus" aria-live="polite"></p>
+            <button type="button" class="too-btn too-btn--outline too-btn--block" data-you-panel-close>Done</button>
           </div>
 
-          <button type="button" class="too-btn too-btn--outline too-btn--block" id="logoutBtn">Sign out</button>
-          <p class="too-hint">Logged-in folks can submit spots and mark them trimmed.</p>
+          <button type="button" class="too-btn too-btn--outline too-btn--block" id="logoutBtn" style="margin-top:16px">Sign out</button>
         </div>
 
-        <div class="too-a2hs-account">
-          <button type="button" class="too-btn too-btn--outline too-btn--block" id="a2hsAccountBtn">
-            Add to Home Screen
-          </button>
-          <p class="too-hint" id="a2hsAccountHint" hidden></p>
-        </div>
+        <div class="too-a2hs-account" hidden></div>
 
         <div class="too-notify" id="notifyPanel" hidden>
           <h2 class="too-usage__title">Notifications</h2>
@@ -359,9 +439,10 @@
               Nearby alerts need a Starting point above. Without one, only “Any new spot in Austin” (or Admin) will fire.
             </p>
           </div>
+          <button type="button" class="too-btn too-btn--outline too-btn--block" data-you-panel-close>Done</button>
         </div>
 
-        <div class="too-privacy" id="privacyPanel">
+        <div class="too-privacy" id="privacyPanel" hidden>
           <h2 class="too-usage__title">Your privacy</h2>
           <p class="too-privacy__lead">
             TreeOneOne will never sell your data or use it for advertising. Not now, not ever.
@@ -377,17 +458,12 @@
           <p class="too-hint">
             No ads, no trackers, no third-party analytics. Your data isn’t sold or used for ads. We use Cloudflare to host the app and Resend to send email; when you use the map, geocode, or push notifications, those features talk to the map tile / geocoding providers and your browser’s push service as needed — nothing else.
           </p>
-        </div>
-
-        <button type="button" class="too-admin-console" id="adminEntry" data-nav="admin" hidden>
-          <span class="too-admin-console__label">Admin console</span>
-          <span class="too-admin-console__chev" aria-hidden="true">›</span>
-        </button>
-
-        <div class="too-danger-zone" id="deleteAccountPanel" hidden>
-          <button type="button" class="too-btn too-btn--danger too-btn--block" id="deleteAccountBtn">
-            Delete my account and posts
-          </button>
+          <div class="too-danger-zone" id="deleteAccountPanel" hidden>
+            <button type="button" class="too-btn too-btn--danger too-btn--block" id="deleteAccountBtn">
+              Delete my account and posts
+            </button>
+          </div>
+          <button type="button" class="too-btn too-btn--outline too-btn--block" data-you-panel-close>Done</button>
         </div>
       </div>
     </section>
@@ -396,10 +472,15 @@
     <section id="view-admin" class="too-view" data-view="admin" hidden aria-label="Admin">
       <div class="too-sheet">
         <button type="button" class="too-admin-back" data-nav="account">← You</button>
-        <h1 class="too-title">Admin</h1>
-        <p class="too-lede too-lede--tight">Manage users, spots, and free-tier headroom.</p>
+        <div class="too-admin-head">
+          <div>
+            <h1 class="too-title">Admin console</h1>
+            <p class="too-lede too-lede--tight">Manage people, spots and usage</p>
+          </div>
+          <img class="too-admin-head__tree" src="/images/tree-one.webp" alt="" width="40" height="54" loading="lazy" decoding="async">
+        </div>
 
-        <div class="too-filters" role="tablist" aria-label="Admin sections">
+        <div class="too-admin-tabs too-filters" role="tablist" aria-label="Admin sections">
           <button type="button" class="too-filter is-active" data-admin-tab="users">Users</button>
           <button type="button" class="too-filter" data-admin-tab="spots">Spots</button>
           <button type="button" class="too-filter" data-admin-tab="usage">Usage</button>
@@ -621,27 +702,27 @@
   <nav class="too-tabbar" aria-label="Primary">
     <button type="button" class="too-tab is-active" data-nav="map">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2c-3.3 0-6 2.5-6 6.1C6 12.4 12 22 12 22s6-9.6 6-13.9C18 4.5 15.3 2 12 2zm0 8.5A2.5 2.5 0 1 1 12 5a2.5 2.5 0 0 1 0 5.5z"/></svg>
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5zm6 .3v12.4l6 2.5V8.3L9 5.8z"/></svg>
       </span>
       <span>Map</span>
     </button>
     <button type="button" class="too-tab" data-nav="list">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M8 6h13v2H8V6zm0 5h13v2H8v-2zm0 5h13v2H8v-2zM3 6h3v2H3V6zm0 5h3v2H3v-2zm0 5h3v2H3v-2z"/></svg>
       </span>
       <span>List</span>
     </button>
-    <button type="button" class="too-tab" data-nav="leaderboard" title="Leaderboard">
+    <button type="button" class="too-tab too-tab--cta" data-nav="submit" aria-label="Report">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M5 4h14v3H5V4zm1 5h4v9H6V9zm8 0h4v9h-4V9zm-4 2h4v7h-4v-7zM4 20h16v2H4v-2z"/></svg>
+        <svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <span>Report</span>
+    </button>
+    <button type="button" class="too-tab" data-nav="leaderboard" title="Top">
+      <span class="too-tab__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4h10v2H7V4zm1 4h8l-1 10H9L8 8zm3 12h2v2h-2v-2zM4 6h2v3a3 3 0 0 0 3 3v2A5 5 0 0 1 4 9V6zm14 0h2v3a5 5 0 0 1-5 5v-2a3 3 0 0 0 3-3V6z"/></svg>
       </span>
       <span>Top</span>
-    </button>
-    <button type="button" class="too-tab too-tab--cta" data-nav="submit">
-      <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
-      </span>
-      <span>Submit</span>
     </button>
     <button type="button" class="too-tab" data-nav="account">
       <span class="too-tab__icon" aria-hidden="true">

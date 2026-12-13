@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.31] - 2026-12-13
+
+### Changed
+
+- Direction A “Polished Classic” redesign: Stint Ultra Condensed + self-hosted Barlow, raised Report tab, Admin via You, restyled Map/List/Report/Top/You/Admin. Map legend counts + pin preview card; List nearest sort; You stats + settings rows; ranks/badges from lifetime trims.
+
 ## [2.0.30] - 2026-12-13
 
 ### Added
