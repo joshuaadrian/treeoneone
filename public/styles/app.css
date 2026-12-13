@@ -299,8 +299,8 @@ a {
   padding: 7px 12px;
   border: 2px solid var(--green-400);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: var(--shadow);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 10px rgba(45, 50, 53, 0.16);
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 700;
@@ -346,14 +346,16 @@ a {
   }
 }
 
-/* Leaflet marker tweaks */
+/* Leaflet marker tweaks — strong edge so pins read on light CARTO Positron tiles */
 .too-pin {
   width: 28px;
   height: 28px;
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
   border: 3px solid var(--white);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  box-shadow:
+    0 0 0 1px rgba(45, 50, 53, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
 .too-pin--needs {
@@ -1423,6 +1425,14 @@ a {
 
 .too-spot-detail__map .leaflet-control {
   pointer-events: auto;
+}
+
+.too-spot-detail__map .leaflet-control-attribution,
+#submitMap .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  max-width: min(100%, 280px);
+  line-height: 1.25;
 }
 
 .too-spot-detail__address {

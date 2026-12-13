@@ -15,6 +15,29 @@ export const AUSTIN = {
 };
 
 /**
+ * Free CARTO raster basemaps (no API key / billing).
+ * `{r}` → `@2x` on retina. Subdomains a–d.
+ * @see https://github.com/CartoDB/basemap-styles
+ */
+export const CARTO_ATTRIBUTION = '© OpenStreetMap contributors © CARTO';
+
+export const CARTO_POSITRON_URL =
+  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+
+/** Comparison / alternate style (not the default). */
+export const CARTO_VOYAGER_URL =
+  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+
+/** Leaflet TileLayer options shared by every map. */
+export function cartoBasemapOptions() {
+  return {
+    attribution: CARTO_ATTRIBUTION,
+    subdomains: 'abcd',
+    maxZoom: 20,
+  };
+}
+
+/**
  * If the typed address has no city/state/zip, append Austin, TX.
  * Respects inputs that already name Austin or another place.
  */

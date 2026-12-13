@@ -1,4 +1,11 @@
-import { AUSTIN, distanceKm, isFarFromAustin, withAustinDefault } from './austin.js';
+import {
+  AUSTIN,
+  CARTO_POSITRON_URL,
+  cartoBasemapOptions,
+  distanceKm,
+  isFarFromAustin,
+  withAustinDefault,
+} from './austin.js';
 import { initialsFromUser, openAvatarCropper, shrinkAvatarFile } from './avatar.js';
 import { compressPhoto } from './image.js';
 import {
@@ -550,10 +557,8 @@ function initMap() {
   L.control.zoom({ position: 'bottomright' }).addTo(state.map);
   addMapLegend(state.map);
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap',
-  }).addTo(state.map);
+  // CARTO Positron — light, free, no API key; {r} = @2x on retina
+  L.tileLayer(CARTO_POSITRON_URL, cartoBasemapOptions()).addTo(state.map);
 
   state.markers = L.layerGroup().addTo(state.map);
 
@@ -824,13 +829,11 @@ function initDetailMap(spot) {
   }
   const map = L.map(el, {
     zoomControl: false,
-    attributionControl: false,
+    attributionControl: true,
     dragging: !window.matchMedia('(pointer: coarse)').matches,
     scrollWheelZoom: false,
   }).setView([spot.lat, spot.lng], 16);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-  }).addTo(map);
+  L.tileLayer(CARTO_POSITRON_URL, cartoBasemapOptions()).addTo(map);
   const marker = L.marker([spot.lat, spot.lng], { icon: pinIcon(spot.status) }).addTo(map);
   state.detailMap = map;
   state.detailMarker = marker;
@@ -1216,11 +1219,9 @@ function ensureSubmitMap() {
   if (state.submitMap) return state.submitMap;
   state.submitMap = L.map(el, {
     zoomControl: false,
-    attributionControl: false,
+    attributionControl: true,
   }).setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-  }).addTo(state.submitMap);
+  L.tileLayer(CARTO_POSITRON_URL, cartoBasemapOptions()).addTo(state.submitMap);
   requestAnimationFrame(() => state.submitMap?.invalidateSize());
   return state.submitMap;
 }
