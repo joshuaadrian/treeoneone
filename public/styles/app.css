@@ -2205,3 +2205,16 @@ a {
     padding-inline: 1.5rem;
   }
 }
+
+.too-leaderboard-intro {
+  padding-top: 1.25rem;
+  padding-bottom: 0.25rem;
+}
+
+#view-leaderboard .too-toolbar {
+  padding-inline: 1rem;
+}
+
+#view-leaderboard .too-count {
+  padding-inline: 1rem;
+}
