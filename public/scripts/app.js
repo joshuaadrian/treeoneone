@@ -2158,8 +2158,6 @@ function loadTurnstileScript() {
   turnstileScriptPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    s.async = true;
-    s.defer = true;
     s.onload = () => resolve();
     s.onerror = () => {
       turnstileScriptPromise = null;
@@ -2218,10 +2216,6 @@ async function mountTurnstile() {
   try {
     await loadTurnstileScript();
     if (!signInViewVisible() || turnstileWidgetId != null || !window.turnstile) return;
-    if (typeof window.turnstile.ready === 'function') {
-      await new Promise((resolve) => window.turnstile.ready(resolve));
-    }
-    if (!signInViewVisible() || turnstileWidgetId != null) return;
     const host = $('#turnstileHost');
     host.replaceChildren();
     try {
