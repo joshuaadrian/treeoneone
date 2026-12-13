@@ -40,6 +40,7 @@
 html,
 body {
   height: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -419,9 +420,10 @@ a {
 }
 
 .too-search input,
-.too-field input,
+.too-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
 .too-field textarea {
   width: 100%;
+  max-width: 100%;
   border: 3px solid var(--green-200);
   border-radius: 16px;
   padding: 12px 14px;
@@ -430,7 +432,7 @@ a {
 }
 
 .too-search input:focus,
-.too-field input:focus,
+.too-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):focus,
 .too-field textarea:focus {
   border-color: var(--green-400);
 }
@@ -563,11 +565,15 @@ a {
 .too-form {
   display: grid;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .too-field {
   display: grid;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .too-field__row {
@@ -627,9 +633,12 @@ a {
 }
 
 .too-photo-add {
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  max-width: 100%;
   min-height: 52px;
   border: 3px dashed var(--green-400);
   border-radius: 18px;
@@ -640,6 +649,10 @@ a {
 
 .too-photo-add input {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
   opacity: 0;
   pointer-events: none;
 }
@@ -1658,6 +1671,8 @@ a {
   display: flex;
   gap: 10px;
   align-items: flex-start;
+  max-width: 100%;
+  min-width: 0;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1666,6 +1681,7 @@ a {
   margin-top: 3px;
   width: 18px;
   height: 18px;
+  flex-shrink: 0;
   accent-color: var(--green-400);
 }
 
@@ -2076,20 +2092,45 @@ a {
 .too-turnstile {
   margin: 0.75rem 0 0.25rem;
   min-height: 1px;
+  max-width: 100%;
+  overflow: hidden;
 }
 
-.too-check {
+.too-turnstile iframe {
+  max-width: 100%;
+}
+
+.too-check,
+.too-field label.too-check {
   display: flex;
   gap: 0.6rem;
   align-items: flex-start;
+  max-width: 100%;
+  min-width: 0;
   font-size: 0.95rem;
+  font-weight: 600;
   line-height: 1.35;
+  text-transform: none;
+  letter-spacing: 0;
   cursor: pointer;
 }
 
 .too-check input {
+  width: auto;
+  height: auto;
   margin-top: 0.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   flex-shrink: 0;
+  accent-color: var(--green-400);
+}
+
+.too-check > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
 }
 
 .too-sw-update {

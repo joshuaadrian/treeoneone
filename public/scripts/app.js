@@ -1756,6 +1756,7 @@ async function mountTurnstile() {
   turnstileWidgetId = window.turnstile.render(host, {
     sitekey,
     theme: 'light',
+    size: 'flexible',
     appearance: 'interaction-only',
   });
 }
