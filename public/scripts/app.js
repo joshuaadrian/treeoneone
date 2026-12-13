@@ -400,10 +400,6 @@ function syncAuthUi() {
   syncSubmitGate();
   const deletePanel = $('#deleteAccountPanel');
   if (deletePanel) deletePanel.hidden = !state.user;
-  const usagePanel = $('#usagePanel');
-  if (usagePanel) {
-    usagePanel.hidden = !(state.user && state.user.role === 'super_admin');
-  }
   const deskAdmin = $('#adminDeskNav');
   if (deskAdmin) {
     deskAdmin.hidden = !(state.user && (state.user.role === 'admin' || state.user.role === 'super_admin'));
@@ -442,8 +438,6 @@ function canViewUsage() {
 async function refreshUsage() {
   if (!canViewUsage()) {
     state.usage = null;
-    const panel = $('#usagePanel');
-    if (panel) panel.hidden = true;
     return;
   }
   try {
@@ -452,37 +446,8 @@ async function refreshUsage() {
       state.limits.maxPhotosPerSpot = state.usage.limits.maxPhotosPerSpot;
       state.limits.maxUploadBytes = state.usage.limits.maxUploadBytes;
     }
-    renderUsage();
   } catch {
     /* non-fatal */
-  }
-}
-
-function renderUsage() {
-  const u = state.usage;
-  if (!u?.storage) return;
-  const panel = $('#usagePanel');
-  if (panel) panel.hidden = state.user?.role !== 'super_admin';
-  const bar = $('#usageBar');
-  const pct = Math.min(100, u.storage.percent || 0);
-  if (bar) bar.style.width = `${pct}%`;
-  const storage = $('#usageStorage');
-  if (storage) {
-    storage.textContent = `Storage: ${u.storage.usedLabel} / ${u.storage.capLabel} (${pct}%)`;
-  }
-  const ops = $('#usageOps');
-  if (ops) {
-    if (u.ops) {
-      ops.textContent = `${u.ops.yearMonth} ops — writes ${u.ops.classA.used}/${u.ops.classA.cap}, reads ${u.ops.classB.used}/${u.ops.classB.cap}`;
-    } else {
-      ops.textContent = u.uploadsOpen
-        ? 'Uploads open.'
-        : 'Uploads paused to protect the free tier.';
-    }
-  }
-  const emailEl = $('#usageEmail');
-  if (emailEl && u.email) {
-    emailEl.textContent = `Email today (CT ${u.email.day}): ${u.email.used}/${u.email.cap} (last ${u.email.authReserve} reserved for sign-in)`;
   }
 }
 

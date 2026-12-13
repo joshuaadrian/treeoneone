@@ -1012,8 +1012,35 @@ a {
   height: 18px;
 }
 
-.too-admin-entry {
+.too-admin-console {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   margin-top: 20px;
+  padding: 14px 16px;
+  border: 3px solid var(--green-200);
+  border-radius: 20px;
+  background: var(--white);
+  font-weight: 800;
+  text-align: left;
+}
+
+.too-admin-console__chev {
+  font-size: 1.25rem;
+  color: var(--gray-400);
+}
+
+.too-admin-back {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 4px 0;
+  font-weight: 800;
+  color: var(--green-300);
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .too-admin-panel {
@@ -1039,6 +1066,181 @@ a {
   border-bottom: 2px solid rgba(198, 235, 131, 0.8);
   background: #eefdd4;
   text-align: left;
+}
+
+.too-admin-item--row {
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 8px 12px;
+}
+
+.too-admin-item--row .too-admin-item__main {
+  min-width: 0;
+}
+
+.too-admin-item__desc {
+  margin: 4px 0 0;
+  font-size: 14px;
+  word-break: break-word;
+}
+
+.too-admin-item__self {
+  margin: 4px 0 0;
+}
+
+.too-admin-item--audit {
+  grid-template-columns: 1fr;
+}
+
+.too-admin-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.too-admin-tag--warn {
+  background: var(--pink-100);
+  color: var(--pink-400);
+}
+
+.too-admin-kebab {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.too-admin-kebab__btn {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--green-200);
+  border-radius: 12px;
+  background: var(--white);
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.too-admin-kebab__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 180px;
+  padding: 6px;
+  border: 2px solid var(--green-200);
+  border-radius: 14px;
+  background: var(--white);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.too-admin-kebab__item {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.too-admin-kebab__item:hover {
+  background: var(--green-100);
+}
+
+.too-admin-kebab__item.is-danger {
+  color: var(--pink-400);
+}
+
+.too-admin-kebab__divider {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--green-200);
+}
+
+.too-admin-detail__panel {
+  max-width: 420px;
+  margin: 0 auto;
+  max-height: min(92vh, 640px);
+  display: flex;
+  flex-direction: column;
+}
+
+.too-admin-detail__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 2px solid var(--green-100);
+}
+
+.too-admin-detail__body {
+  overflow: auto;
+  padding: 16px;
+}
+
+.too-admin-detail__hero {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.too-admin-detail__avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--green-200);
+}
+
+.too-admin-detail__email {
+  margin: 0;
+  font-weight: 800;
+  word-break: break-word;
+}
+
+.too-admin-detail__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.too-admin-detail__stats dt {
+  margin: 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--gray-400);
+}
+
+.too-admin-detail__stats dd {
+  margin: 2px 0 0;
+  font-weight: 800;
+}
+
+.too-admin-danger {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 2px solid var(--pink-100);
+}
+
+.too-admin-danger__title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--pink-400);
+  font-weight: 800;
+}
+
+.too-admin-danger__actions {
+  display: grid;
+  gap: 8px;
 }
 
 .too-admin-item:nth-child(odd) {

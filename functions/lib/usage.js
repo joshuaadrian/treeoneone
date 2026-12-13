@@ -226,3 +226,8 @@ export function formatBytes(n) {
   if (n < GiB) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   return `${(n / GiB).toFixed(2)} GB`;
 }
+
+/** Storage cap label (binary GiB, matches R2_STORAGE_CAP_BYTES default). */
+export function formatStorageCapGiB(bytes) {
+  return `${(bytes / GiB).toFixed(2)} GiB`;
+}

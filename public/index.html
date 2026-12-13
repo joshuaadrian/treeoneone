@@ -379,18 +379,10 @@
           </p>
         </div>
 
-        <div class="too-usage" id="usagePanel" aria-live="polite" hidden>
-          <h2 class="too-usage__title">Free-tier headroom</h2>
-          <p class="too-hint">We cap ourselves under Cloudflare’s free R2 plan so this never turns into a bill.</p>
-          <div class="too-usage__meter" aria-hidden="true"><span id="usageBar"></span></div>
-          <p id="usageStorage" class="too-usage__stat">Storage: …</p>
-          <p id="usageOps" class="too-usage__stat too-hint"></p>
-          <p id="usageEmail" class="too-usage__stat too-hint"></p>
-        </div>
-
-        <p id="adminEntry" class="too-admin-entry" hidden>
-          <button type="button" class="too-btn too-btn--outline too-btn--block" data-nav="admin">Open Admin</button>
-        </p>
+        <button type="button" class="too-admin-console" id="adminEntry" data-nav="admin" hidden>
+          <span class="too-admin-console__label">Admin console</span>
+          <span class="too-admin-console__chev" aria-hidden="true">›</span>
+        </button>
 
         <div class="too-danger-zone" id="deleteAccountPanel" hidden>
           <button type="button" class="too-btn too-btn--danger too-btn--block" id="deleteAccountBtn">
@@ -403,6 +395,7 @@
     <!-- ADMIN (admins only) -->
     <section id="view-admin" class="too-view" data-view="admin" hidden aria-label="Admin">
       <div class="too-sheet">
+        <button type="button" class="too-admin-back" data-nav="account">← You</button>
         <h1 class="too-title">Admin</h1>
         <p class="too-lede too-lede--tight">Manage users, spots, and free-tier headroom.</p>
 
@@ -440,6 +433,7 @@
             <p id="adminUsageStorage" class="too-usage__stat">Storage: …</p>
             <p id="adminUsageOps" class="too-usage__stat too-hint"></p>
             <p id="adminUsageEmail" class="too-usage__stat too-hint"></p>
+            <p id="adminUsagePush" class="too-usage__stat too-hint"></p>
           </div>
           <div id="adminPushTest" class="too-admin-push-test" hidden>
             <h2 class="too-usage__title" style="margin-top:18px">Push test</h2>
@@ -655,13 +649,24 @@
       </span>
       <span>You</span>
     </button>
-    <button type="button" class="too-tab" data-nav="admin" id="adminTab" hidden>
-      <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
-      </span>
-      <span>Admin</span>
-    </button>
   </nav>
+
+  <div id="adminUserSheet" class="too-modal too-admin-detail" hidden>
+    <div class="too-modal__backdrop" data-close-admin-user></div>
+    <div
+      class="too-modal__panel too-admin-detail__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="adminUserSheetTitle"
+      tabindex="-1"
+    >
+      <header class="too-admin-detail__bar">
+        <button type="button" class="too-modal__close" data-close-admin-user aria-label="Close">×</button>
+        <h2 id="adminUserSheetTitle" class="too-title too-title--sm">User</h2>
+      </header>
+      <div id="adminUserSheetBody" class="too-admin-detail__body"></div>
+    </div>
+  </div>
 
   <div id="toast" class="too-toast" hidden role="status" aria-live="polite"></div>
   <div id="swUpdateBar" class="too-sw-update" hidden role="status">

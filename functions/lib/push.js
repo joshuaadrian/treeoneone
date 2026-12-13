@@ -14,6 +14,18 @@ export function getPushCaps(env) {
   };
 }
 
+/** Daily push send tally (resets at midnight America/Chicago). */
+export async function getPushUsage(env) {
+  const caps = getPushCaps(env);
+  const day = centralDayKey();
+  const row = await env.DB.prepare(
+    `SELECT push_sends_today, push_sends_day FROM usage_totals WHERE id = 1`
+  ).first();
+  let used = 0;
+  if (row?.push_sends_day === day) used = row.push_sends_today || 0;
+  return { day, used, cap: caps.maxPerDay };
+}
+
 async function claimPushBudget(env, want) {
   const caps = getPushCaps(env);
   // Daily push budget resets at midnight America/Chicago.

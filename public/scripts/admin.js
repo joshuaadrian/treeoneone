@@ -18,16 +18,254 @@ export function createAdminController({
     userQ: '',
     spotQ: '',
     spotFilter: 'all',
+    detailUser: null,
   };
+
+  function isUserSuspended(user) {
+    return user.status === 'suspended' || user.status === 'banned';
+  }
+
+  function closeAdminMenus() {
+    document.querySelectorAll('.too-admin-kebab__menu').forEach((m) => {
+      m.hidden = true;
+    });
+  }
 
   function syncAdminVisibility() {
     const show = isAdminUser(state.user);
-    const tab = $('#adminTab');
     const entry = $('#adminEntry');
     const bar = document.querySelector('.too-tabbar');
-    if (tab) tab.hidden = !show;
     if (entry) entry.hidden = !show;
-    if (bar) bar.classList.toggle('has-admin', show);
+    if (bar) bar.classList.remove('has-admin');
+  }
+
+  function createKebabMenu(items) {
+    const wrap = document.createElement('div');
+    wrap.className = 'too-admin-kebab';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'too-admin-kebab__btn';
+    btn.setAttribute('aria-label', 'Actions');
+    btn.setAttribute('aria-haspopup', 'true');
+    btn.textContent = '⋮';
+    const menu = document.createElement('div');
+    menu.className = 'too-admin-kebab__menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+
+    for (const item of items) {
+      if (item === 'divider') {
+        const div = document.createElement('div');
+        div.className = 'too-admin-kebab__divider';
+        div.setAttribute('role', 'separator');
+        menu.appendChild(div);
+        continue;
+      }
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'too-admin-kebab__item';
+      row.setAttribute('role', 'menuitem');
+      row.textContent = item.label;
+      if (item.danger) row.classList.add('is-danger');
+      row.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        menu.hidden = true;
+        await item.onClick();
+      });
+      menu.appendChild(row);
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = !menu.hidden;
+      closeAdminMenus();
+      menu.hidden = open;
+    });
+
+    wrap.append(btn, menu);
+    return wrap;
+  }
+
+  function userStatusTags(user) {
+    const tags = [];
+    if (user.role !== 'user') {
+      tags.push(`<span class="too-admin-tag">${escapeHtml(user.role)}</span>`);
+    }
+    if (isUserSuspended(user)) {
+      tags.push('<span class="too-admin-tag too-admin-tag--warn">SUSPENDED</span>');
+    } else if (user.status !== 'active') {
+      tags.push(`<span class="too-admin-tag">${escapeHtml(user.status)}</span>`);
+    }
+    return tags.join(' ');
+  }
+
+  function buildUserMenuItems(user) {
+    const isSelf = user.id === state.user?.id;
+    const canRole = state.user?.role === 'super_admin' && user.role !== 'super_admin' && !isSelf;
+    const canStatus =
+      !isSelf &&
+      user.role !== 'super_admin' &&
+      (state.user?.role === 'super_admin' || user.role === 'user');
+    const canDelete = !isSelf && user.role !== 'super_admin';
+    const items = [];
+
+    items.push({
+      label: 'View details',
+      onClick: () => openUserDetail(user),
+    });
+
+    if (state.user?.role === 'super_admin' && user.avatarUrl) {
+      items.push({
+        label: 'Remove avatar',
+        onClick: async () => {
+          if (!confirm(`Remove avatar for ${user.email}?`)) return;
+          try {
+            await api(`/api/admin/users/${user.id}`, {
+              method: 'PATCH',
+              body: { removeAvatar: true },
+            });
+            toast('Avatar removed');
+            await loadUsers();
+          } catch (err) {
+            toast(err.message || 'Failed');
+          }
+        },
+      });
+    }
+
+    if (canRole) {
+      if (user.role === 'user') {
+        items.push({
+          label: 'Make admin',
+          onClick: () => patchUser(user.id, { role: 'admin' }),
+        });
+      } else if (user.role === 'admin') {
+        items.push({
+          label: 'Demote',
+          onClick: () => patchUser(user.id, { role: 'user' }),
+        });
+      }
+    }
+
+    if (canStatus || canDelete) {
+      items.push('divider');
+    }
+
+    if (canStatus) {
+      if (!isUserSuspended(user)) {
+        items.push({
+          label: 'Suspend',
+          onClick: () => patchUser(user.id, { status: 'suspended' }),
+        });
+      } else {
+        items.push({
+          label: 'Reactivate',
+          onClick: () => patchUser(user.id, { status: 'active' }),
+        });
+      }
+    }
+
+    if (canDelete) {
+      items.push({
+        label: 'Delete',
+        danger: true,
+        onClick: () => deleteUser(user),
+      });
+    }
+
+    return items;
+  }
+
+  function openUserDetail(user) {
+    adminState.detailUser = user;
+    const sheet = $('#adminUserSheet');
+    const body = $('#adminUserSheetBody');
+    const title = $('#adminUserSheetTitle');
+    if (!sheet || !body) return;
+
+    if (title) title.textContent = user.email;
+
+    const isSelf = user.id === state.user?.id;
+    const canStatus =
+      !isSelf &&
+      user.role !== 'super_admin' &&
+      (state.user?.role === 'super_admin' || user.role === 'user');
+    const canDelete = !isSelf && user.role !== 'super_admin';
+
+    body.innerHTML = `
+      <div class="too-admin-detail__hero">
+        ${
+          user.avatarUrl
+            ? `<img class="too-admin-detail__avatar" src="${escapeHtml(user.avatarUrl)}" alt="">`
+            : ''
+        }
+        <div>
+          <p class="too-admin-detail__email">${escapeHtml(user.email)}</p>
+          ${
+            user.name
+              ? `<p class="too-hint">${escapeHtml(user.name)}</p>`
+              : ''
+          }
+          <p class="too-admin-detail__tags">${userStatusTags(user)}</p>
+        </div>
+      </div>
+      <dl class="too-admin-detail__stats">
+        <div><dt>Posts</dt><dd>${user.spotsCreated}</dd></div>
+        <div><dt>Trims</dt><dd>${user.spotsTrimmed ?? '—'}</dd></div>
+        <div><dt>Last active</dt><dd>${escapeHtml(formatLastActive(user.lastActiveAt) || '—')}</dd></div>
+        <div><dt>Joined</dt><dd>${escapeHtml(formatDate(user.createdAt) || '—')}</dd></div>
+      </dl>
+      ${
+        isSelf
+          ? '<p class="too-hint">That’s you — manage via SUPER_ADMIN_EMAILS if needed.</p>'
+          : ''
+      }
+      <div class="too-admin-danger" ${
+        !canStatus && !canDelete ? 'hidden' : ''
+      }>
+        <h3 class="too-admin-danger__title">Danger zone</h3>
+        <div class="too-admin-danger__actions" id="adminUserDangerActions"></div>
+      </div>
+    `;
+
+    const danger = body.querySelector('#adminUserDangerActions');
+    if (danger && canStatus) {
+      if (!isUserSuspended(user)) {
+        danger.append(
+          dangerBtn('Suspend user', () => patchUser(user.id, { status: 'suspended' }))
+        );
+      } else {
+        danger.append(
+          dangerBtn('Reactivate user', () => patchUser(user.id, { status: 'active' }), false)
+        );
+      }
+    }
+    if (danger && canDelete) {
+      danger.append(
+        dangerBtn('Delete user', () => deleteUser(user), true)
+      );
+    }
+
+    sheet.hidden = false;
+    sheet.querySelector('.too-admin-detail__panel')?.focus();
+  }
+
+  function closeUserDetail() {
+    const sheet = $('#adminUserSheet');
+    if (sheet) sheet.hidden = true;
+    adminState.detailUser = null;
+  }
+
+  function dangerBtn(label, onClick, isDelete = false) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `too-btn too-btn--block ${isDelete ? 'too-btn--danger' : 'too-btn--outline'}`;
+    btn.textContent = label;
+    btn.addEventListener('click', async () => {
+      await onClick();
+      closeUserDetail();
+    });
+    return btn;
   }
 
   async function loadUsers() {
@@ -38,85 +276,41 @@ export function createAdminController({
     list.innerHTML = '';
     for (const user of data.users) {
       const li = document.createElement('li');
-      li.className = 'too-admin-item';
+      li.className = 'too-admin-item too-admin-item--row';
       const isSelf = user.id === state.user?.id;
-      const canRole = state.user?.role === 'super_admin' && user.role !== 'super_admin' && !isSelf;
-      const canStatus =
-        !isSelf &&
-        user.role !== 'super_admin' &&
-        (state.user?.role === 'super_admin' || user.role === 'user');
+
       li.innerHTML = `
-        <div class="too-admin-item__title">${
-          user.avatarUrl
-            ? `<img class="too-admin-avatar" src="${escapeHtml(user.avatarUrl)}" alt="">`
-            : ''
-        }${escapeHtml(user.email)}</div>
-        <div class="too-admin-item__meta">
-          ${escapeHtml(user.role)} · ${escapeHtml(user.status)}
-          · ${user.spotsCreated} posts · last ${formatLastActive(user.lastActiveAt) || '—'}
+        <div class="too-admin-item__main">
+          <div class="too-admin-item__title">${
+            user.avatarUrl
+              ? `<img class="too-admin-avatar" src="${escapeHtml(user.avatarUrl)}" alt="">`
+              : ''
+          }${escapeHtml(user.email)}</div>
+          <div class="too-admin-item__meta">
+            ${userStatusTags(user)}
+            · ${user.spotsCreated} posts · last ${formatLastActive(user.lastActiveAt) || '—'}
+          </div>
+          ${
+            isSelf
+              ? '<p class="too-hint too-admin-item__self">That’s you</p>'
+              : ''
+          }
         </div>
-        <div class="too-admin-actions"></div>
       `;
-      const actions = li.querySelector('.too-admin-actions');
 
-      if (state.user?.role === 'super_admin' && user.avatarUrl) {
-        actions.append(
-          actionBtn('Remove avatar', async () => {
-            if (!confirm(`Remove avatar for ${user.email}?`)) return;
-            try {
-              await api(`/api/admin/users/${user.id}`, {
-                method: 'PATCH',
-                body: { removeAvatar: true },
-              });
-              toast('Avatar removed');
-              await loadUsers();
-            } catch (err) {
-              toast(err.message || 'Failed');
-            }
-          }, true)
-        );
-      }
-
-      if (canStatus) {
-        if (user.status === 'active') {
-          actions.append(
-            actionBtn('Suspend', () => patchUser(user.id, { status: 'suspended' })),
-            actionBtn('Ban', () => patchUser(user.id, { status: 'banned' }), true)
-          );
-        } else {
-          actions.append(actionBtn('Reactivate', () => patchUser(user.id, { status: 'active' })));
-        }
-      }
-
-      if (canRole) {
-        if (user.role === 'user') {
-          actions.append(actionBtn('Make admin', () => patchUser(user.id, { role: 'admin' })));
-        } else if (user.role === 'admin') {
-          actions.append(actionBtn('Demote', () => patchUser(user.id, { role: 'user' })));
-        }
-      }
-
-      if (!isSelf && user.role !== 'super_admin') {
-        actions.append(actionBtn('Delete', () => deleteUser(user), true));
-      }
-      if (isSelf) {
-        const note = document.createElement('div');
-        note.className = 'too-hint';
-        note.textContent = 'That’s you — manage via SUPER_ADMIN_EMAILS if needed.';
-        actions.appendChild(note);
+      const menuItems = buildUserMenuItems(user);
+      if (menuItems.length) {
+        li.appendChild(createKebabMenu(menuItems));
       }
 
       list.appendChild(li);
     }
-  }
 
-  function actionBtn(label, onClick, danger = false) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = label;
-    if (danger) btn.classList.add('is-danger');
-    btn.addEventListener('click', onClick);
-    return btn;
+    if (adminState.detailUser) {
+      const fresh = data.users.find((u) => u.id === adminState.detailUser.id);
+      if (fresh) openUserDetail(fresh);
+      else closeUserDetail();
+    }
   }
 
   async function patchUser(id, body) {
@@ -140,10 +334,85 @@ export function createAdminController({
     try {
       await api(`/api/admin/users/${user.id}`, { method: 'DELETE' });
       toast('User deleted');
+      closeUserDetail();
       await loadUsers();
     } catch (err) {
       toast(err.message || 'Delete failed');
     }
+  }
+
+  function buildSpotMenuItems(spot) {
+    const items = [];
+
+    if (spot.status === 'needs_trimming') {
+      items.push({
+        label: 'Mark trimmed',
+        onClick: async () => {
+          try {
+            await api(`/api/admin/spots/${spot.id}`, {
+              method: 'PATCH',
+              body: { status: 'trimmed' },
+            });
+            toast('Marked trimmed');
+            await loadSpots();
+          } catch (err) {
+            toast(err.message || 'Failed');
+          }
+        },
+      });
+    } else {
+      items.push({
+        label: 'Reopen',
+        onClick: async () => {
+          try {
+            await api(`/api/admin/spots/${spot.id}`, {
+              method: 'PATCH',
+              body: { status: 'needs_trimming' },
+            });
+            toast('Reopened');
+            await loadSpots();
+          } catch (err) {
+            toast(err.message || 'Failed');
+          }
+        },
+      });
+    }
+
+    items.push({
+      label: 'Edit address',
+      onClick: async () => {
+        const next = prompt('Address', spot.address);
+        if (next == null || !next.trim()) return;
+        try {
+          await api(`/api/admin/spots/${spot.id}`, {
+            method: 'PATCH',
+            body: { address: next.trim() },
+          });
+          toast('Spot updated');
+          await loadSpots();
+        } catch (err) {
+          toast(err.message || 'Update failed');
+        }
+      },
+    });
+
+    items.push('divider');
+    items.push({
+      label: 'Delete',
+      danger: true,
+      onClick: async () => {
+        if (!confirm('Delete this spot and all its photos from R2?')) return;
+        try {
+          await api(`/api/admin/spots/${spot.id}`, { method: 'DELETE' });
+          toast('Spot deleted');
+          await Promise.all([loadSpots(), refreshUsage()]);
+        } catch (err) {
+          toast(err.message || 'Delete failed');
+        }
+      },
+    });
+
+    return items;
   }
 
   async function loadSpots() {
@@ -155,20 +424,28 @@ export function createAdminController({
     list.innerHTML = '';
     for (const spot of data.spots) {
       const li = document.createElement('li');
-      li.className = 'too-admin-item';
+      li.className = 'too-admin-item too-admin-item--row too-admin-item--spot';
       const who = spot.createdBy?.email || 'unknown';
       const trimmer = spot.trimmedBy?.email || '';
+      const statusClass =
+        spot.status === 'needs_trimming'
+          ? 'too-admin-tag too-admin-tag--warn'
+          : 'too-admin-tag';
+
       li.innerHTML = `
-        <div class="too-admin-item__title">${escapeHtml(spot.address)}</div>
-        <div class="too-admin-item__meta">
-          ${escapeHtml(spot.status)} · by ${escapeHtml(who)}
-          ${trimmer ? ` · trimmed by ${escapeHtml(trimmer)}` : ''}
-          · ${formatDate(spot.createdAt)}
+        <div class="too-admin-item__main">
+          <div class="too-admin-item__title">${escapeHtml(spot.address)}</div>
+          <div class="too-admin-item__meta">
+            <span class="${statusClass}">${escapeHtml(spot.status)}</span>
+            · by ${escapeHtml(who)}
+            ${trimmer ? ` · trimmed by ${escapeHtml(trimmer)}` : ''}
+            · ${formatDate(spot.createdAt)}
+          </div>
+          ${spot.description ? `<p class="too-admin-item__desc">${escapeHtml(spot.description)}</p>` : ''}
+          <div class="too-admin-photos"></div>
         </div>
-        ${spot.description ? `<div>${escapeHtml(spot.description)}</div>` : ''}
-        <div class="too-admin-photos"></div>
-        <div class="too-admin-actions"></div>
       `;
+
       const photos = li.querySelector('.too-admin-photos');
       for (const photo of spot.photos || []) {
         const fig = document.createElement('figure');
@@ -186,73 +463,7 @@ export function createAdminController({
         photos.appendChild(fig);
       }
 
-      const actions = li.querySelector('.too-admin-actions');
-      actions.append(
-        actionBtn('Edit address', async () => {
-          const next = prompt('Address', spot.address);
-          if (next == null || !next.trim()) return;
-          try {
-            await api(`/api/admin/spots/${spot.id}`, {
-              method: 'PATCH',
-              body: { address: next.trim() },
-            });
-            toast('Spot updated');
-            await loadSpots();
-          } catch (err) {
-            toast(err.message || 'Update failed');
-          }
-        })
-      );
-
-      if (spot.status === 'needs_trimming') {
-        actions.append(
-          actionBtn('Mark trimmed', async () => {
-            try {
-              await api(`/api/admin/spots/${spot.id}`, {
-                method: 'PATCH',
-                body: { status: 'trimmed' },
-              });
-              toast('Marked trimmed');
-              await loadSpots();
-            } catch (err) {
-              toast(err.message || 'Failed');
-            }
-          })
-        );
-      } else {
-        actions.append(
-          actionBtn('Reopen', async () => {
-            try {
-              await api(`/api/admin/spots/${spot.id}`, {
-                method: 'PATCH',
-                body: { status: 'needs_trimming' },
-              });
-              toast('Reopened');
-              await loadSpots();
-            } catch (err) {
-              toast(err.message || 'Failed');
-            }
-          })
-        );
-      }
-
-      actions.append(
-        actionBtn(
-          'Delete spot',
-          async () => {
-            if (!confirm('Delete this spot and all its photos from R2?')) return;
-            try {
-              await api(`/api/admin/spots/${spot.id}`, { method: 'DELETE' });
-              toast('Spot deleted');
-              await Promise.all([loadSpots(), refreshUsage()]);
-            } catch (err) {
-              toast(err.message || 'Delete failed');
-            }
-          },
-          true
-        )
-      );
-
+      li.appendChild(createKebabMenu(buildSpotMenuItems(spot)));
       list.appendChild(li);
     }
   }
@@ -266,11 +477,15 @@ export function createAdminController({
       if (bar) bar.style.width = `${pct}%`;
       $('#adminUsageStorage').textContent = `Storage: ${u.storage.usedLabel} / ${u.storage.capLabel} (${pct}%)`;
       if (u.ops) {
-        $('#adminUsageOps').textContent = `${u.ops.yearMonth} — writes ${u.ops.classA.used}/${u.ops.classA.cap}, reads ${u.ops.classB.used}/${u.ops.classB.cap}`;
+        $('#adminUsageOps').textContent = `${u.ops.yearMonth} — R2 writes ${u.ops.classA.used}/${u.ops.classA.cap}, reads ${u.ops.classB.used}/${u.ops.classB.cap}`;
       }
       const emailEl = $('#adminUsageEmail');
       if (emailEl && u.email) {
         emailEl.textContent = `Email today (CT ${u.email.day}): ${u.email.used}/${u.email.cap} sent — last ${u.email.authReserve} reserved for sign-in links (${u.email.authRemaining} auth remaining)`;
+      }
+      const pushEl = $('#adminUsagePush');
+      if (pushEl && u.push) {
+        pushEl.textContent = `Push today (CT ${u.push.day}): ${u.push.used}/${u.push.cap} sends`;
       }
     }
 
@@ -283,7 +498,7 @@ export function createAdminController({
       list.innerHTML = '';
       for (const entry of entries) {
         const li = document.createElement('li');
-        li.className = 'too-admin-item';
+        li.className = 'too-admin-item too-admin-item--audit';
         li.innerHTML = `
           <div class="too-admin-item__title">${escapeHtml(entry.action)}</div>
           <div class="too-admin-item__meta">
@@ -308,6 +523,7 @@ export function createAdminController({
       const data = await api('/api/admin/push-test', { method: 'POST', body: {} });
       if (status) status.textContent = data.message || 'Test push sent.';
       toast(data.message || 'Test push sent');
+      await loadUsageTab();
     } catch (err) {
       if (status) status.textContent = err.message || 'Test push failed';
       toast(err.message || 'Test push failed');
@@ -345,6 +561,12 @@ export function createAdminController({
         if (btn.dataset.adminTab === 'spots') await loadSpots();
         if (btn.dataset.adminTab === 'usage') await loadUsageTab();
       });
+    });
+
+    document.addEventListener('click', () => closeAdminMenus());
+
+    document.querySelectorAll('[data-close-admin-user]').forEach((el) => {
+      el.addEventListener('click', () => closeUserDetail());
     });
 
     let ut;

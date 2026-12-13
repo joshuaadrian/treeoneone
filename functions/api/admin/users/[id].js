@@ -133,8 +133,9 @@ export async function onRequestPatch(context) {
     }
 
     if (body.status != null) {
-      const status = String(body.status);
-      if (![STATUSES.ACTIVE, STATUSES.SUSPENDED, STATUSES.BANNED].includes(status)) {
+      let status = String(body.status);
+      if (status === STATUSES.BANNED) status = STATUSES.SUSPENDED;
+      if (![STATUSES.ACTIVE, STATUSES.SUSPENDED].includes(status)) {
         return errorResponse(request, env, 'Invalid status', 400);
       }
       if (target.role === ROLES.SUPER_ADMIN && actor.role !== ROLES.SUPER_ADMIN) {
