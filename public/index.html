@@ -280,6 +280,27 @@
             <p id="avatarStatus" class="too-hint" aria-live="polite"></p>
           </div>
 
+          <div class="too-home" id="homePanel">
+            <h2 class="too-usage__title">Starting point</h2>
+            <p class="too-hint">
+              Private to you. The map and Submit open here. Nearby alerts can use the same pin.
+            </p>
+            <p class="too-home__status" id="homeStatus" aria-live="polite">No starting point yet.</p>
+            <div class="too-field">
+              <label for="homeAddress">Address</label>
+              <input type="text" id="homeAddress" name="homeAddress" placeholder="Street in Austin…" autocomplete="street-address" maxlength="120">
+            </div>
+            <div id="homeMap" class="too-home__map" role="img" aria-label="Drag the pin to set your starting point"></div>
+            <p class="too-hint">Drag the pin, or search / use GPS below.</p>
+            <div class="too-home__actions">
+              <button type="button" class="too-btn too-btn--outline" id="homeGeocodeBtn">Find address</button>
+              <button type="button" class="too-btn too-btn--outline" id="homeGpsBtn">Use my location</button>
+              <button type="button" class="too-btn too-btn--primary" id="homeSaveBtn">Save starting point</button>
+              <button type="button" class="too-btn too-btn--outline" id="homeClearBtn" hidden>Clear</button>
+            </div>
+            <p class="too-hint" id="homeFormStatus" aria-live="polite"></p>
+          </div>
+
           <button type="button" class="too-btn too-btn--outline too-btn--block" id="logoutBtn">Sign out</button>
           <p class="too-hint">Logged-in folks can submit spots and mark them trimmed.</p>
         </div>
@@ -339,7 +360,7 @@
             <li>Your email — to send sign-in links and let you know when your spot is trimmed</li>
             <li>The photos and addresses you report</li>
             <li>Your display name (or handle) and user id shown on spots you report — visible to other users</li>
-            <li>Your location — only when you tap Use my location, and your home pin if you turn on nearby alerts</li>
+            <li>Your location — only when you tap Use my location, plus an optional private starting point (never shown to others)</li>
             <li>Notification settings, if you turn them on</li>
           </ul>
           <p class="too-hint">
@@ -526,6 +547,32 @@
             Keep my account
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="homePromptSheet" class="too-modal" hidden>
+    <div class="too-modal__backdrop" data-close-home-prompt></div>
+    <div
+      class="too-modal__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="homePromptTitle"
+      tabindex="-1"
+    >
+      <button type="button" class="too-modal__close" data-close-home-prompt aria-label="Close">×</button>
+      <img class="too-a2hs__tree" src="/images/tree-two.webp" alt="" width="160" height="229" loading="lazy" decoding="async" style="height:auto">
+      <h2 id="homePromptTitle" class="too-title too-title--sm">Set your starting point?</h2>
+      <p class="too-lede too-lede--tight">
+        The map and Submit can open near home — private to you, never shown to other people.
+      </p>
+      <div class="too-location-primer__actions">
+        <button type="button" class="too-btn too-btn--primary too-btn--block" id="homePromptSet">
+          Set starting point
+        </button>
+        <button type="button" class="too-btn too-btn--outline too-btn--block" data-close-home-prompt>
+          Not now
+        </button>
       </div>
     </div>
   </div>

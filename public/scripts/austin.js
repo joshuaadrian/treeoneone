@@ -88,3 +88,34 @@ export function isFarFromAustin(lat, lng, radiusKm = AUSTIN.softRadiusKm) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
   return distanceKm(lat, lng, AUSTIN.lat, AUSTIN.lng) > radiusKm;
 }
+
+/** Texas-area bounds for the private home / starting point (matches server). */
+export const HOME_BOUNDS = {
+  south: 25.84,
+  north: 36.5,
+  west: -106.65,
+  east: -93.5,
+};
+
+export const HOME_ZOOM = 14;
+
+export function isWithinHomeBounds(lat, lng) {
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return false;
+  return (
+    la >= HOME_BOUNDS.south &&
+    la <= HOME_BOUNDS.north &&
+    ln >= HOME_BOUNDS.west &&
+    ln <= HOME_BOUNDS.east
+  );
+}
+
+export function userHomePoint(user) {
+  const h = user?.home;
+  if (!h) return null;
+  const lat = Number(h.lat);
+  const lng = Number(h.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, label: h.label || null };
+}

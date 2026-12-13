@@ -80,10 +80,14 @@ export function isAdminRole(role) {
   return role === ROLES.ADMIN || role === ROLES.SUPER_ADMIN;
 }
 
-export function serializeUser(row) {
+/**
+ * @param {object} row
+ * @param {{ includeHome?: boolean }} [opts] — home is private; only for the owner (/api/auth/me).
+ */
+export function serializeUser(row, { includeHome = false } = {}) {
   if (!row) return null;
   const av = avatarFields(row);
-  return {
+  const user = {
     id: row.id,
     email: row.email,
     name: row.name,
@@ -94,6 +98,19 @@ export function serializeUser(row) {
     avatarUrl: av.avatarUrl,
     avatarUpdatedAt: toUtcIso(av.avatarUpdatedAt) || av.avatarUpdatedAt,
   };
+  if (includeHome) {
+    const lat = row.home_lat == null ? null : Number(row.home_lat);
+    const lng = row.home_lng == null ? null : Number(row.home_lng);
+    user.home =
+      Number.isFinite(lat) && Number.isFinite(lng)
+        ? {
+            lat,
+            lng,
+            label: row.home_label ? String(row.home_label) : null,
+          }
+        : null;
+  }
+  return user;
 }
 
 export async function applySuperAdminEmail(env, userId, email) {
@@ -127,7 +144,8 @@ export async function getSessionUser(env, request) {
   const row = await env.DB.prepare(
     `SELECT s.id AS session_id, s.expires_at,
             u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
-            u.avatar_key, u.avatar_updated_at
+            u.avatar_key, u.avatar_updated_at,
+            u.home_lat, u.home_lng, u.home_label
      FROM sessions s
      JOIN app_users u ON u.id = s.user_id
      WHERE s.token_hash = ?`
@@ -159,7 +177,7 @@ export async function getSessionUser(env, request) {
     await touchLastActive(env, row.id);
   }
 
-  return serializeUser(row);
+  return serializeUser(row, { includeHome: true });
 }
 
 export async function requireUser(env, request) {

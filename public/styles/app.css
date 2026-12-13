@@ -1744,6 +1744,68 @@ a {
   font-size: 0.75rem;
 }
 
+/* Private starting point (You page) */
+.too-home {
+  margin: 18px 0 8px;
+  padding: 14px 0 4px;
+  border-top: 2px dashed var(--green-200);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.too-home__status {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.too-home__map {
+  width: 100%;
+  max-width: 100%;
+  height: 180px;
+  border: 3px solid var(--green-200);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--gray-100);
+  min-width: 0;
+}
+
+.too-home__map .leaflet-container {
+  width: 100%;
+  height: 100%;
+}
+
+.too-home__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.too-home__actions .too-btn {
+  flex: 1 1 calc(50% - 8px);
+  min-width: 0;
+}
+
+.too-home-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--yellow-400, #f7e521);
+  border: 3px solid var(--white);
+  box-shadow:
+    0 0 0 1px rgba(45, 50, 53, 0.25),
+    0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+.too-home-pin--map {
+  width: 14px;
+  height: 14px;
+  opacity: 0.92;
+}
+
 .too-a2hs__tree {
   width: min(140px, 40vw);
   height: auto;

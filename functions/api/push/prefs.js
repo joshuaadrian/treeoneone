@@ -1,4 +1,5 @@
 import { isAdminRole, requireUser } from '../../lib/auth.js';
+import { isWithinHomeBounds } from '../../lib/home.js';
 import { getNotificationPrefs } from '../../lib/push.js';
 import { assertSameOrigin } from '../../lib/same-origin.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
@@ -42,6 +43,15 @@ export async function onRequestPut(context) {
     if (homeLng != null && (!Number.isFinite(homeLng) || homeLng < -180 || homeLng > 180)) {
       return errorResponse(request, env, 'Invalid home longitude', 400);
     }
+    if (homeLat != null && homeLng != null && !isWithinHomeBounds(homeLat, homeLng)) {
+      return errorResponse(
+        request,
+        env,
+        'Home must be in the Austin / Texas area.',
+        400,
+        { code: 'home_out_of_bounds' }
+      );
+    }
 
     const adminEvents = isAdminRole(user.role) && body.adminEvents ? 1 : 0;
 
@@ -73,6 +83,15 @@ export async function onRequestPut(context) {
         adminEvents
       )
       .run();
+
+    // Mirror coords onto the private profile home (keep existing label).
+    if (homeLat != null && homeLng != null) {
+      await env.DB.prepare(
+        `UPDATE app_users SET home_lat = ?, home_lng = ? WHERE id = ?`
+      )
+        .bind(homeLat, homeLng, user.id)
+        .run();
+    }
 
     const prefs = await getNotificationPrefs(env, user);
     prefs.vapidPublicKey = env.VAPID_PUBLIC_KEY || null;

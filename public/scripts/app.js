@@ -1,9 +1,12 @@
 import {
   AUSTIN,
   BASEMAP_URL,
+  HOME_ZOOM,
   basemapTileOptions,
   distanceKm,
   isFarFromAustin,
+  isWithinHomeBounds,
+  userHomePoint,
   withAustinDefault,
 } from './austin.js';
 import { initialsFromUser, openAvatarCropper, shrinkAvatarFile } from './avatar.js';
@@ -113,10 +116,15 @@ const state = {
   submitMarker: null,
   detailMap: null,
   detailMarker: null,
+  homeMap: null,
+  homeMarker: null,
+  ownerHomeMarker: null,
   mapFilter: 'needs_trimming',
   pendingPhotos: [],
   trimPhoto: null,
   activeSpotId: null,
+  /** True once we've applied home (or decided not to) for this page load. */
+  homeViewApplied: false,
   /** Last known GPS from this session (never prompts). */
   userCoords: null,
   closingSpotFromUi: false,
@@ -187,6 +195,7 @@ function toast(message, ms = 2800) {
 function setView(name, { updateUrl = true } = {}) {
   if (name === 'account') {
     mountTurnstile().catch(() => {});
+    if (state.user) ensureHomeMap();
   }
   if (name === 'admin') {
     const isAdmin =
@@ -217,6 +226,7 @@ function setView(name, { updateUrl = true } = {}) {
   if (name === 'submit') {
     syncSubmitGate();
     ensureSubmitMap();
+    maybeSeedSubmitFromHome();
     setTimeout(() => state.submitMap?.invalidateSize(), 50);
     refreshGeoPermissionHint();
   }
@@ -346,6 +356,7 @@ function syncAuthUi() {
   } else {
     admin?.syncAdminVisibility();
   }
+  syncHomeUi();
   // Refresh notification panel when auth changes
   window.dispatchEvent(new CustomEvent('too:auth'));
 }
@@ -521,6 +532,272 @@ function pinIcon(status) {
   });
 }
 
+function homePinIcon({ map = false } = {}) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="too-home-pin${map ? ' too-home-pin--map' : ''}" title="Home"></div>`,
+    iconSize: map ? [14, 14] : [18, 18],
+    iconAnchor: map ? [7, 7] : [9, 9],
+  });
+}
+
+function formatHomeStatus(home) {
+  if (!home) return 'No starting point yet.';
+  const label = home.label ? home.label : `${home.lat.toFixed(4)}, ${home.lng.toFixed(4)}`;
+  return `Starting point: ${label}`;
+}
+
+function syncOwnerHomeMarker() {
+  if (!state.map || typeof L === 'undefined') return;
+  const home = userHomePoint(state.user);
+  if (!home) {
+    if (state.ownerHomeMarker) {
+      state.map.removeLayer(state.ownerHomeMarker);
+      state.ownerHomeMarker = null;
+    }
+    return;
+  }
+  if (state.ownerHomeMarker) {
+    state.ownerHomeMarker.setLatLng([home.lat, home.lng]);
+  } else {
+    state.ownerHomeMarker = L.marker([home.lat, home.lng], {
+      icon: homePinIcon({ map: true }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: -200,
+    }).addTo(state.map);
+  }
+}
+
+function applyHomeMapView({ force = false } = {}) {
+  if (!state.map) return;
+  if (state.activeSpotId || parseSpotIdFromLocation()) return;
+  const home = userHomePoint(state.user);
+  if (!home) return;
+  if (state.homeViewApplied && !force) return;
+  state.map.setView([home.lat, home.lng], HOME_ZOOM, { animate: false });
+  state.homeViewApplied = true;
+  syncOwnerHomeMarker();
+}
+
+function defaultSubmitCenter() {
+  const home = userHomePoint(state.user);
+  if (home) return { lat: home.lat, lng: home.lng, zoom: Math.max(HOME_ZOOM, 15) };
+  return { lat: AUSTIN.lat, lng: AUSTIN.lng, zoom: AUSTIN.zoom };
+}
+
+function ensureHomeMap() {
+  const el = $('#homeMap');
+  if (!el || typeof L === 'undefined') return null;
+  const start = userHomePoint(state.user) || {
+    lat: AUSTIN.lat,
+    lng: AUSTIN.lng,
+  };
+  if (!state.homeMap) {
+    state.homeMap = L.map(el, {
+      zoomControl: false,
+      attributionControl: true,
+    }).setView([start.lat, start.lng], HOME_ZOOM);
+    L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(state.homeMap);
+    state.homeMarker = L.marker([start.lat, start.lng], {
+      draggable: true,
+      icon: homePinIcon(),
+    }).addTo(state.homeMap);
+    state.homeMarker.on('dragend', () => {
+      const ll = state.homeMarker.getLatLng();
+      const status = $('#homeFormStatus');
+      if (status) {
+        status.textContent = isWithinHomeBounds(ll.lat, ll.lng)
+          ? 'Pin moved — tap Save starting point.'
+          : 'That pin is outside Texas — drag it back into Texas.';
+      }
+    });
+  } else {
+    state.homeMap.setView([start.lat, start.lng], HOME_ZOOM);
+    state.homeMarker?.setLatLng([start.lat, start.lng]);
+  }
+  requestAnimationFrame(() => state.homeMap?.invalidateSize());
+  setTimeout(() => state.homeMap?.invalidateSize(), 80);
+  return state.homeMap;
+}
+
+function syncHomeUi() {
+  const panel = $('#homePanel');
+  if (!panel) return;
+  panel.hidden = !state.user;
+  if (!state.user) return;
+  const home = userHomePoint(state.user);
+  const status = $('#homeStatus');
+  if (status) status.textContent = formatHomeStatus(home);
+  const clearBtn = $('#homeClearBtn');
+  if (clearBtn) clearBtn.hidden = !home;
+  const addr = $('#homeAddress');
+  if (addr && home?.label && !addr.value) addr.value = home.label;
+  if (state.user) ensureHomeMap();
+  syncOwnerHomeMarker();
+}
+
+async function saveHomePoint({ lat, lng, label = null } = {}) {
+  const data = await api('/api/account/home', {
+    method: 'PUT',
+    body: { lat, lng, label },
+  });
+  if (data?.user) state.user = data.user;
+  else if (data?.home) state.user = { ...state.user, home: data.home };
+  syncHomeUi();
+  applyHomeMapView({ force: true });
+  return data?.home || userHomePoint(state.user);
+}
+
+async function clearHomePoint() {
+  const data = await api('/api/account/home', { method: 'DELETE' });
+  if (data?.user) state.user = data.user;
+  else if (state.user) state.user.home = null;
+  syncHomeUi();
+  syncOwnerHomeMarker();
+}
+
+function homePromptSeenKey() {
+  return state.user?.id ? `too_home_prompt_seen:${state.user.id}` : 'too_home_prompt_seen';
+}
+
+function maybePromptHomePoint() {
+  if (!state.user || userHomePoint(state.user)) return;
+  try {
+    if (localStorage.getItem(homePromptSeenKey()) === '1') return;
+  } catch {
+    /* ignore */
+  }
+  const sheet = $('#homePromptSheet');
+  if (!sheet || !sheet.hidden) return;
+  sheet.hidden = false;
+}
+
+function dismissHomePrompt() {
+  const sheet = $('#homePromptSheet');
+  if (sheet) sheet.hidden = true;
+  try {
+    localStorage.setItem(homePromptSeenKey(), '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+function wireHomePoint() {
+  $('#homeGeocodeBtn')?.addEventListener('click', async () => {
+    const status = $('#homeFormStatus');
+    const q = ($('#homeAddress')?.value || '').trim();
+    if (!q) {
+      if (status) status.textContent = 'Type an Austin-area address first.';
+      return;
+    }
+    if (status) status.textContent = 'Looking up address…';
+    try {
+      const data = await api(`/api/geocode?q=${encodeURIComponent(withAustinDefault(q))}`);
+      const lat = Number(data?.lat);
+      const lng = Number(data?.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        throw new Error('No match for that address');
+      }
+      if (!isWithinHomeBounds(lat, lng)) {
+        if (status) status.textContent = 'That address is outside Texas — try an Austin-area spot.';
+        return;
+      }
+      ensureHomeMap();
+      state.homeMarker?.setLatLng([lat, lng]);
+      state.homeMap?.setView([lat, lng], HOME_ZOOM);
+      if (data.address && $('#homeAddress')) $('#homeAddress').value = data.address;
+      if (status) status.textContent = 'Address found — tap Save starting point.';
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not find that address';
+    }
+  });
+
+  $('#homeGpsBtn')?.addEventListener('click', async () => {
+    const status = $('#homeFormStatus');
+    if (!navigator.geolocation) {
+      if (status) status.textContent = 'Location isn’t available in this browser.';
+      return;
+    }
+    const consent = await ensureLocationConsent({ context: 'nearby' });
+    if (consent === 'denied') {
+      if (status) status.textContent = GEO_DENIED_HINT;
+      return;
+    }
+    if (consent === 'skip') {
+      if (status) status.textContent = 'No problem — drag the pin or type an address.';
+      return;
+    }
+    if (status) status.textContent = 'Finding you…';
+    try {
+      const pos = await getCurrentPositionWithRetry();
+      const { latitude: lat, longitude: lng } = pos.coords;
+      if (!isWithinHomeBounds(lat, lng)) {
+        if (status) status.textContent = 'GPS is outside Texas — drag the pin or type an Austin address.';
+        return;
+      }
+      ensureHomeMap();
+      state.homeMarker?.setLatLng([lat, lng]);
+      state.homeMap?.setView([lat, lng], HOME_ZOOM);
+      if (status) status.textContent = `Got GPS${accuracyLabel(pos.coords)} — tap Save starting point.`;
+    } catch (err) {
+      if (status) {
+        status.textContent =
+          err?.code === 1 ? GEO_DENIED_HINT : 'Couldn’t find your location — try the pin or address.';
+      }
+    }
+  });
+
+  $('#homeSaveBtn')?.addEventListener('click', async () => {
+    const status = $('#homeFormStatus');
+    ensureHomeMap();
+    const ll = state.homeMarker?.getLatLng();
+    if (!ll) {
+      if (status) status.textContent = 'Place a pin on the map first.';
+      return;
+    }
+    if (!isWithinHomeBounds(ll.lat, ll.lng)) {
+      if (status) status.textContent = 'Home must be in Texas — drag the pin back.';
+      return;
+    }
+    if (status) status.textContent = 'Saving…';
+    try {
+      const label = ($('#homeAddress')?.value || '').trim() || null;
+      await saveHomePoint({ lat: ll.lat, lng: ll.lng, label });
+      dismissHomePrompt();
+      if (status) status.textContent = 'Starting point saved.';
+      toast('Starting point saved');
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not save starting point';
+    }
+  });
+
+  $('#homeClearBtn')?.addEventListener('click', async () => {
+    const status = $('#homeFormStatus');
+    try {
+      await clearHomePoint();
+      if ($('#homeAddress')) $('#homeAddress').value = '';
+      ensureHomeMap();
+      state.homeMap?.setView([AUSTIN.lat, AUSTIN.lng], HOME_ZOOM);
+      state.homeMarker?.setLatLng([AUSTIN.lat, AUSTIN.lng]);
+      if (status) status.textContent = 'Starting point cleared.';
+      toast('Starting point cleared');
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not clear starting point';
+    }
+  });
+
+  $('#homePromptSet')?.addEventListener('click', () => {
+    dismissHomePrompt();
+    setView('account');
+    ensureHomeMap();
+    $('#homeAddress')?.focus();
+  });
+  $$('[data-close-home-prompt]').forEach((el) => {
+    el.addEventListener('click', () => dismissHomePrompt());
+  });
+}
+
 function addMapLegend(map) {
   const Legend = L.Control.extend({
     // Top-left stays clear of zoom, attribution, A2HS banner, and tab bar
@@ -600,14 +877,18 @@ function renderMapMarkers() {
     bounds.push([spot.lat, spot.lng]);
   }
 
-  // If user already has a saved view, don't jump zoom (avoids second tile set).
-  if (saved) return;
+  // Prefer private home / saved view over auto-fitting markers.
+  if (userHomePoint(state.user) || saved) {
+    syncOwnerHomeMarker();
+    return;
+  }
 
   if (bounds.length > 1) {
     state.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15, animate: !reduced });
   } else if (bounds.length === 1) {
     state.map.setView(bounds[0], 15, { animate: !reduced });
   }
+  syncOwnerHomeMarker();
 }
 
 function renderMapSidebar() {
@@ -1215,14 +1496,33 @@ function renderPhotoPreviews() {
 function ensureSubmitMap() {
   const el = $('#submitMap');
   if (!el || typeof L === 'undefined') return null;
+  const center = defaultSubmitCenter();
   if (state.submitMap) return state.submitMap;
   state.submitMap = L.map(el, {
     zoomControl: false,
     attributionControl: true,
-  }).setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+  }).setView([center.lat, center.lng], center.zoom);
   L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(state.submitMap);
   requestAnimationFrame(() => state.submitMap?.invalidateSize());
   return state.submitMap;
+}
+
+/** Recenter submit picker on home when opening Submit with no coords yet. */
+function maybeSeedSubmitFromHome() {
+  const home = userHomePoint(state.user);
+  if (!home) return;
+  const latEl = $('#lat');
+  const lngEl = $('#lng');
+  if (latEl?.value && lngEl?.value) return;
+  const map = ensureSubmitMap();
+  if (!map) return;
+  latEl.value = String(home.lat);
+  lngEl.value = String(home.lng);
+  placeDraftPin(home.lat, home.lng);
+  const geo = $('#geoStatus');
+  if (geo) {
+    geo.textContent = 'Starting near your home — move the pin or type an address if needed.';
+  }
 }
 
 function placeDraftPin(lat, lng) {
@@ -1757,6 +2057,8 @@ function wireAuth() {
       hideLoginCodePanel();
       await refreshUser();
       toast('Signed in — welcome');
+      applyHomeMapView({ force: true });
+      maybePromptHomePoint();
       setView('map');
     } catch (err) {
       if (status) status.textContent = err.message || 'Could not verify PIN';
@@ -2107,6 +2409,7 @@ async function boot() {
   wireNav();
   wireListFilters();
   wireAuth();
+  wireHomePoint();
   wireSubmit();
   handleSpotRouting();
   window.addEventListener('popstate', () => {
@@ -2140,6 +2443,15 @@ async function boot() {
     state.user = null;
     syncAuthUi();
   }
+
+  const deepSpotPending = Boolean(parseSpotIdFromLocation());
+  if (!deepSpotPending) {
+    applyHomeMapView();
+  } else {
+    state.homeViewApplied = true;
+  }
+  syncOwnerHomeMarker();
+  maybePromptHomePoint();
 
   if (state.user?.role === 'admin' || state.user?.role === 'super_admin') {
     await ensureAdmin();

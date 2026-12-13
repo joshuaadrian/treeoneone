@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.22] - 2026-12-13
+
+### Added
+
+- **Private starting point (home)** on the You page: set by address (Austin-biased geocode), GPS, or dragging a pin; clear/change anytime. Stored on `app_users` (`home_lat` / `home_lng` / `home_label`), validated to Texas bounds. Main map and Submit open near home when set (spot deep links unchanged). Owner-only subtle home marker. One-time dismissible prompt after first sign-in. Never returned in public/spot/leaderboard APIs.
+
 ## [2.0.21] - 2026-12-13
 
 ### Fixed
