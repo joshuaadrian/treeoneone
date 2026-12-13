@@ -3,17 +3,15 @@ compatibility_date = "2024-11-01"
 # Git-connected Pages build: `npm run build` → dist/
 pages_build_output_dir = "dist"
 
-# Prefer a NEW D1 database named `treeoneone` (see README).
-# Do not point this at existing `treeoneone_db` (e8f1b10b-…) without renaming
-# its legacy `users` / `submissions` tables first — `users` schema conflicts.
+# Reuses existing account DB `treeoneone_db` (app tables use `app_users` to
+# avoid clashing with the unused legacy `users` / `submissions` tables).
 [[d1_databases]]
 binding = "DB"
-database_name = "treeoneone"
-# Replace after: wrangler d1 create treeoneone
-database_id = "00000000-0000-0000-0000-000000000001"
+database_name = "treeoneone_db"
+database_id = "e8f1b10b-465a-4c0e-a165-68378f18ca08"
 migrations_dir = "migrations"
 
-# R2 bucket (enabled): bind as PHOTOS → treeoneone-photos
+# R2 bucket binding name: PHOTOS
 [[r2_buckets]]
 binding = "PHOTOS"
 bucket_name = "treeoneone-photos"

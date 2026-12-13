@@ -58,8 +58,8 @@ export const SPOT_SELECT = `
     tu.email AS trimmer_email,
     tu.name AS trimmer_name
   FROM spots s
-  LEFT JOIN users cu ON cu.id = s.created_by
-  LEFT JOIN users tu ON tu.id = s.trimmed_by
+  LEFT JOIN app_users cu ON cu.id = s.created_by
+  LEFT JOIN app_users tu ON tu.id = s.trimmed_by
 `;
 
 export function validateAddress(address) {

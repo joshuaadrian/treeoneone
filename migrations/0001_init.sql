@@ -1,6 +1,8 @@
 -- TreeOneOne schema
+-- Table is `app_users` (not `users`) so we can reuse D1 `treeoneone_db`
+-- which already has a legacy `users` / `submissions` experiment.
 
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE IF NOT EXISTS app_users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   name TEXT,
@@ -9,7 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS login_tokens (
   id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TEXT NOT NULL,
   used_at TEXT,
@@ -20,7 +22,7 @@ CREATE INDEX IF NOT EXISTS idx_login_tokens_hash ON login_tokens(token_hash);
 
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -38,9 +40,9 @@ CREATE TABLE IF NOT EXISTS spots (
   notify_email TEXT,
   status TEXT NOT NULL DEFAULT 'needs_trimming'
     CHECK (status IN ('needs_trimming', 'trimmed')),
-  created_by TEXT REFERENCES users(id),
+  created_by TEXT REFERENCES app_users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  trimmed_by TEXT REFERENCES users(id),
+  trimmed_by TEXT REFERENCES app_users(id),
   trimmed_at TEXT,
   legacy_timestamp TEXT
 );
@@ -54,7 +56,7 @@ CREATE TABLE IF NOT EXISTS photos (
   r2_key TEXT NOT NULL UNIQUE,
   content_type TEXT NOT NULL DEFAULT 'image/jpeg',
   kind TEXT NOT NULL CHECK (kind IN ('before', 'after')),
-  created_by TEXT REFERENCES users(id),
+  created_by TEXT REFERENCES app_users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

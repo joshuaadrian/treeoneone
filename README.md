@@ -6,6 +6,8 @@ Browse without an account. Submitting a spot or marking one trimmed requires log
 
 **Stack choice:** vanilla JS + CSS in `public/` (not Next.js). The multi-screen mobile UX, PWA shell, and API were already working; a static-export Next rewrite would add build complexity without a clear win for this size of app. Brand fonts/artwork stay as-is.
 
+**R2 binding name:** `PHOTOS` → bucket `treeoneone-photos`.
+
 Brand: Typekit (`lisbeth-display`, Barlow), tree illustrations, logo, icons, and the green / pink / yellow palette. New UI (pins, tabs, PWA icons) matches that look.
 
 ## Pages project (current)
@@ -30,7 +32,7 @@ Configure via the Cloudflare API or dashboard (**Settings → Bindings** and **V
 
 | Binding name | Type | Production value | Notes |
 |--------------|------|------------------|-------|
-| `DB` | D1 | **New** database `treeoneone` (create below) | Do **not** reuse `treeoneone_db` without renaming legacy tables — see [D1 note](#d1-database) |
+| `DB` | D1 | `treeoneone_db` (`e8f1b10b-465a-4c0e-a165-68378f18ca08`) | Reuses existing DB; app tables are `app_users` / `spots` / … so legacy `users`/`submissions` are left alone |
 | `PHOTOS` | R2 bucket | `treeoneone-photos` | Binding name is **`PHOTOS`** |
 | `REQUESTS` | KV namespace | `a7f93f42e9d04cfb8866c26aeca6c7f7` | Preview: `aa0f482e8d9e4769bb6ce18aae663123`. Only for one-time `/api/migrate-from-kv` |
 
@@ -110,30 +112,19 @@ Usage summary: `GET /api/usage` (storage for everyone; Class A/B counters when s
 
 ## D1 database
 
-**Recommended:** create a **new** D1 database:
+Uses the existing account database **`treeoneone_db`**
+(`e8f1b10b-465a-4c0e-a165-68378f18ca08`). Bind it to Pages as **`DB`**.
 
-```bash
-npx wrangler d1 create treeoneone
-```
+App tables use **`app_users`** (not `users`) so the unused legacy `users` /
+`submissions` experiment tables are left alone. See
+`migrations/0000_note_legacy_treeoneone_db.md`.
 
-Paste `database_id` into `wrangler.toml` → `[[d1_databases]].database_id`, bind as `DB`, then:
+Apply schema (after the Pages `DB` binding is set):
 
 ```bash
 npm run db:migrate:remote
+# npx wrangler d1 migrations apply treeoneone_db --remote
 ```
-
-### Existing `treeoneone_db` (unused experiment)
-
-Id `e8f1b10b-465a-4c0e-a165-68378f18ca08` has legacy `users` / `submissions` that **conflict** with this app’s `users` schema.
-
-To reuse (keeps old rows; does not drop):
-
-```sql
-ALTER TABLE users RENAME TO legacy_users;
-ALTER TABLE submissions RENAME TO legacy_submissions;
-```
-
-Then bind that id and migrate. See `migrations/0000_note_legacy_treeoneone_db.md`.
 
 ---
 

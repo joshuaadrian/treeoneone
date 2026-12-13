@@ -7,8 +7,8 @@
     "build": "node scripts/build.mjs",
     "dev": "npm run build && wrangler pages dev dist --local --persist-to .wrangler/state",
     "deploy": "npm run build && wrangler pages deploy dist",
-    "db:migrate:local": "wrangler d1 migrations apply treeoneone --local --persist-to .wrangler/state",
-    "db:migrate:remote": "wrangler d1 migrations apply treeoneone --remote",
+    "db:migrate:local": "wrangler d1 migrations apply treeoneone_db --local --persist-to .wrangler/state",
+    "db:migrate:remote": "wrangler d1 migrations apply treeoneone_db --remote",
     "test:smoke": "node scripts/smoke-local.mjs"
   },
   "devDependencies": {

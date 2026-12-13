@@ -55,7 +55,7 @@ export async function getSessionUser(env, request) {
   const row = await env.DB.prepare(
     `SELECT s.id AS session_id, s.expires_at, u.id, u.email, u.name
      FROM sessions s
-     JOIN users u ON u.id = s.user_id
+     JOIN app_users u ON u.id = s.user_id
      WHERE s.token_hash = ?`
   )
     .bind(tokenHash)
@@ -82,12 +82,12 @@ export async function requireUser(env, request) {
 
 export async function findOrCreateUser(env, email, name = null) {
   const normalized = email.trim().toLowerCase();
-  const existing = await env.DB.prepare('SELECT id, email, name FROM users WHERE email = ?')
+  const existing = await env.DB.prepare('SELECT id, email, name FROM app_users WHERE email = ?')
     .bind(normalized)
     .first();
   if (existing) {
     if (name && !existing.name) {
-      await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?')
+      await env.DB.prepare('UPDATE app_users SET name = ? WHERE id = ?')
         .bind(name, existing.id)
         .run();
       return { ...existing, name };
@@ -96,7 +96,7 @@ export async function findOrCreateUser(env, email, name = null) {
   }
 
   const id = randomId();
-  await env.DB.prepare('INSERT INTO users (id, email, name) VALUES (?, ?, ?)')
+  await env.DB.prepare('INSERT INTO app_users (id, email, name) VALUES (?, ?, ?)')
     .bind(id, normalized, name)
     .run();
   return { id, email: normalized, name };
