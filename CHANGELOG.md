@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.28] - 2026-12-13
+
+### Fixed
+
+- Turnstile managed challenge is started with `execute` after the widget is on screen, so a visible sign-in can receive a token without a second render.
+
 ## [2.0.27] - 2026-12-13
 
 ### Fixed

@@ -2218,6 +2218,10 @@ async function mountTurnstile() {
   try {
     await loadTurnstileScript();
     if (!signInViewVisible() || turnstileWidgetId != null || !window.turnstile) return;
+    if (typeof window.turnstile.ready === 'function') {
+      await new Promise((resolve) => window.turnstile.ready(resolve));
+    }
+    if (!signInViewVisible() || turnstileWidgetId != null) return;
     const host = $('#turnstileHost');
     host.replaceChildren();
     try {
@@ -2240,6 +2244,7 @@ async function mountTurnstile() {
           handleTurnstileClientError();
         },
       });
+      kickTurnstile();
     } catch (err) {
       if (isTurnstileNoise(err) || err) handleTurnstileClientError();
     }
@@ -2261,6 +2266,15 @@ function getTurnstileToken() {
   }
 }
 
+function kickTurnstile() {
+  if (turnstileWidgetId == null || !window.turnstile) return;
+  try {
+    window.turnstile.execute(turnstileWidgetId);
+  } catch {
+    /* challenge already running */
+  }
+}
+
 function resetTurnstile() {
   turnstileToken = '';
   if (turnstileWidgetId == null || !window.turnstile) return;
@@ -2271,11 +2285,13 @@ function resetTurnstile() {
   }
 }
 
-async function waitForTurnstileToken(ms = 4000) {
+async function waitForTurnstileToken(ms = 8000) {
+  kickTurnstile();
   const start = Date.now();
   let token = getTurnstileToken();
   while (!token && Date.now() - start < ms) {
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 200));
+    if ((Date.now() - start) % 2000 < 220) kickTurnstile();
     token = getTurnstileToken();
   }
   return token;
