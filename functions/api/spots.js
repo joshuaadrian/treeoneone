@@ -5,7 +5,11 @@ import { notifyNewSpot } from '../lib/push.js';
 import { assertSameOrigin } from '../lib/same-origin.js';
 import {
   attachPhotos,
+  nearDistanceBinds,
+  parseNearQuery,
   SPOT_SELECT,
+  spotDistanceOrderSql,
+  spotDistanceSelectSql,
   validateAddress,
   validateCoords,
 } from '../lib/spots.js';
@@ -78,12 +82,25 @@ export async function onRequestGet(context) {
     const status = url.searchParams.get('status');
     const q = (url.searchParams.get('q') || '').trim();
     const fields = url.searchParams.get('fields');
+    const sort = (url.searchParams.get('sort') || 'newest').trim().toLowerCase();
+    const near = parseNearQuery(url.searchParams);
     const caps = getCaps(env);
+
+    if (near?.error) {
+      return errorResponse(request, env, near.error, 400);
+    }
+    if (sort === 'nearest') {
+      if (!near) {
+        return errorResponse(request, env, 'sort=nearest requires nearLat and nearLng', 400);
+      }
+    } else if (sort !== 'newest') {
+      return errorResponse(request, env, 'sort must be newest or nearest', 400);
+    }
 
     // Edge-cache public list/map (no auth-varying fields for non-admin emails —
     // emails are stripped unless admin; skip cache when Cookie present + admin would need emails)
     const hasCookie = Boolean(request.headers.get('Cookie'));
-    const canCache = !q && !hasCookie;
+    const canCache = !q && !hasCookie && !near && sort !== 'nearest';
 
     if (canCache) {
       const cached = await caches.default.match(spotsCacheKey(request));
@@ -151,21 +168,31 @@ export async function onRequestGet(context) {
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
+    const includeDistance = Boolean(near);
+    const selectSql = includeDistance
+      ? `${SPOT_SELECT.trim()},\n    ${spotDistanceSelectSql()}`
+      : SPOT_SELECT;
+
     // Fetch one extra row instead of COUNT(*) — cheaper as the table grows.
     // Prefer status+created_at index when filtering by status without search.
     let orderSql =
       'ORDER BY CASE s.status WHEN \'needs_trimming\' THEN 0 ELSE 1 END, s.created_at DESC';
-    if (status === 'needs_trimming' || status === 'trimmed') {
+    if (sort === 'nearest' && near) {
+      orderSql = `ORDER BY ${spotDistanceOrderSql()}, s.created_at DESC`;
+    } else if (status === 'needs_trimming' || status === 'trimmed') {
       orderSql = 'ORDER BY s.created_at DESC';
     }
 
-    const sql = `${SPOT_SELECT}
+    const distanceBinds = includeDistance ? nearDistanceBinds(near.nearLat, near.nearLng) : [];
+    const orderDistanceBinds = sort === 'nearest' && near ? nearDistanceBinds(near.nearLat, near.nearLng) : [];
+
+    const sql = `${selectSql}
       ${whereSql}
       ${orderSql}
       LIMIT ? OFFSET ?`;
 
     const { results } = await env.DB.prepare(sql)
-      .bind(...binds, limit + 1, offset)
+      .bind(...binds, ...distanceBinds, ...orderDistanceBinds, limit + 1, offset)
       .all();
 
     const rows = results || [];
@@ -175,6 +202,7 @@ export async function onRequestGet(context) {
     const viewer = await getSessionUser(env, request);
     const spots = await attachPhotos(env, pageRows, {
       includeEmails: isAdminRole(viewer?.role),
+      includeDistance,
     });
 
     const response = jsonWithCors(

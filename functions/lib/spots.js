@@ -1,6 +1,58 @@
+import { distanceKm } from './austin.js';
 import { toUtcIso } from './time.js';
 
-export async function attachPhotos(env, spots, { includeEmails = false } = {}) {
+/** π/180 — baked into SQLite distance expr for fewer binds */
+const DEG2RAD_SQL = 0.017453292519943295;
+
+/**
+ * Optional nearLat + nearLng on list queries. Both required when either is present.
+ * @returns {null | { nearLat: number, nearLng: number } | { error: string }}
+ */
+export function parseNearQuery(searchParams) {
+  const rawLat = searchParams.get('nearLat');
+  const rawLng = searchParams.get('nearLng');
+  if (rawLat == null && rawLng == null) return null;
+  if (rawLat == null || rawLng == null) {
+    return { error: 'nearLat and nearLng are both required' };
+  }
+  const nearLat = Number(rawLat);
+  const nearLng = Number(rawLng);
+  if (!Number.isFinite(nearLat) || !Number.isFinite(nearLng)) {
+    return { error: 'nearLat and nearLng must be numbers' };
+  }
+  const coordErr = validateCoords(nearLat, nearLng);
+  if (coordErr) return { error: coordErr };
+  return { nearLat, nearLng };
+}
+
+/** Equirectangular distance expression (meters); bind nearLat, nearLat, nearLng */
+export function spotDistanceExprSql() {
+  const k = DEG2RAD_SQL;
+  return `ROUND(6371000.0 * SQRT(
+    POWER((s.lat - ?) * ${k}, 2) +
+    POWER(COS(? * ${k}) * (s.lng - ?) * ${k}, 2)
+  ))`;
+}
+
+export function spotDistanceSelectSql() {
+  return `CASE WHEN s.lat IS NULL OR s.lng IS NULL THEN NULL ELSE ${spotDistanceExprSql()} END AS distance_m`;
+}
+
+/** ORDER BY fragments: null coords last, then distance ascending (3 binds). */
+export function spotDistanceOrderSql() {
+  return `CASE WHEN s.lat IS NULL OR s.lng IS NULL THEN 1 ELSE 0 END, CASE WHEN s.lat IS NULL OR s.lng IS NULL THEN 1e15 ELSE ${spotDistanceExprSql()} END`;
+}
+
+/** Haversine meters — matches client; for tests and post-fetch sanity checks */
+export function distanceMeters(lat1, lng1, lat2, lng2) {
+  return Math.round(distanceKm(lat1, lng1, lat2, lng2) * 1000);
+}
+
+export function nearDistanceBinds(nearLat, nearLng) {
+  return [nearLat, nearLat, nearLng];
+}
+
+export async function attachPhotos(env, spots, { includeEmails = false, includeDistance = false } = {}) {
   if (!spots.length) return spots;
 
   const ids = spots.map((s) => s.id);
@@ -27,12 +79,12 @@ export async function attachPhotos(env, spots, { includeEmails = false } = {}) {
   }
 
   return spots.map((spot) => ({
-    ...serializeSpot(spot, { includeEmails }),
+    ...serializeSpot(spot, { includeEmails, includeDistance }),
     photos: bySpot.get(spot.id) || [],
   }));
 }
 
-export function serializeSpot(row, { includeEmails = false } = {}) {
+export function serializeSpot(row, { includeEmails = false, includeDistance = false } = {}) {
   const person = (id, email, name, avatarKey, avatarUpdatedAt) => {
     if (!id) return null;
     const out = { id, name: name || null };
@@ -47,7 +99,7 @@ export function serializeSpot(row, { includeEmails = false } = {}) {
     }
     return out;
   };
-  return {
+  const base = {
     id: row.id,
     address: row.address,
     lat: row.lat,
@@ -72,6 +124,13 @@ export function serializeSpot(row, { includeEmails = false } = {}) {
       row.trimmer_avatar_updated_at
     ),
   };
+  if (includeDistance) {
+    base.distanceM =
+      row.distance_m != null && row.distance_m !== ''
+        ? Math.round(Number(row.distance_m))
+        : null;
+  }
+  return base;
 }
 
 export const SPOT_SELECT = `

@@ -1,4 +1,5 @@
 import { avatarPublicUrl } from './avatar.js';
+import { batchUserAchievementSummaries } from './ranks.js';
 import { periodUtcBounds, toUtcIso } from './time.js';
 
 export const LEADERBOARD_PERIODS = new Set(['all', 'year', 'month', 'week']);
@@ -11,9 +12,9 @@ function normalizePeriod(raw) {
   return LEADERBOARD_PERIODS.has(p) ? p : null;
 }
 
-function serializeRow(row, rank) {
+function serializeRow(row, rank, achievementSummary = null) {
   const name = row.name?.trim() || 'A TreeOneOne neighbor';
-  return {
+  const entry = {
     rank,
     id: row.id,
     name,
@@ -24,6 +25,12 @@ function serializeRow(row, rank) {
       : null,
     reachedAt: toUtcIso(row.reached_at),
   };
+  if (achievementSummary) {
+    entry.lifetimeTrims = achievementSummary.lifetimeTrims;
+    entry.rankTitle = achievementSummary.rankTitle;
+    entry.badgeCount = achievementSummary.badgeCount;
+  }
+  return entry;
 }
 
 /**
@@ -72,7 +79,15 @@ async function topList(env, kind, bounds) {
     .bind(...binds, LEADERBOARD_LIMIT)
     .all();
 
-  return (results || []).map((row, i) => serializeRow(row, i + 1));
+  const rows = results || [];
+  const summaries = await batchUserAchievementSummaries(
+    env,
+    rows.map((r) => r.id)
+  );
+
+  return rows.map((row, i) =>
+    serializeRow(row, i + 1, summaries.get(row.id) || null)
+  );
 }
 
 export async function getLeaderboard(env, periodRaw = 'all') {

@@ -15,6 +15,7 @@ const SHELL = [
   `/scripts/time.js?v=${ASSET_V}`,
   `/scripts/leaderboard.js?v=${ASSET_V}`,
   `/scripts/badges.js?v=${ASSET_V}`,
+  `/scripts/ranks.js?v=${ASSET_V}`,
   `/scripts/app-badge.js?v=${ASSET_V}`,
   `/manifest.webmanifest?v=${ASSET_V}`,
   '/images/logo.svg',
