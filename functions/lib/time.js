@@ -160,3 +160,66 @@ export function formatCentral(value, { suffix = true } = {}) {
   }).format(d);
   return suffix ? `${formatted} CT` : formatted;
 }
+
+const WEEKDAY_MON0 = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+
+/** Monday 00:00 America/Chicago for the week containing `date`. */
+export function centralWeekStart(date = new Date()) {
+  const key = centralDayKey(date);
+  if (!key) return null;
+  const [y, m, d] = key.split('-').map(Number);
+  const noon = zonedTimeToUtc(y, m, d, 12, 0, 0, APP_TZ);
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: APP_TZ,
+    weekday: 'short',
+  }).format(noon);
+  const offset = WEEKDAY_MON0[weekday] ?? 0;
+  const mondayCivil = new Date(Date.UTC(y, m - 1, d - offset));
+  return zonedTimeToUtc(
+    mondayCivil.getUTCFullYear(),
+    mondayCivil.getUTCMonth() + 1,
+    mondayCivil.getUTCDate(),
+    0,
+    0,
+    0,
+    APP_TZ
+  );
+}
+
+/**
+ * UTC bounds for a leaderboard period in America/Chicago.
+ * @param {'all'|'year'|'month'|'week'} period
+ * @returns {{ period: string, start: Date|null, end: Date, startD1: string|null, endD1: string }|null}
+ */
+export function periodUtcBounds(period = 'all', now = new Date()) {
+  const end = now instanceof Date ? now : parseUtc(now) || new Date();
+  const endD1 = toD1UtcDatetime(end);
+  const normalized = String(period || 'all').toLowerCase();
+
+  if (normalized === 'all') {
+    return { period: 'all', start: null, end, startD1: null, endD1 };
+  }
+
+  const key = centralDayKey(end);
+  if (!key) return null;
+  const [y, m] = key.split('-').map(Number);
+
+  let start;
+  if (normalized === 'year') {
+    start = zonedTimeToUtc(y, 1, 1, 0, 0, 0, APP_TZ);
+  } else if (normalized === 'month') {
+    start = zonedTimeToUtc(y, m, 1, 0, 0, 0, APP_TZ);
+  } else if (normalized === 'week') {
+    start = centralWeekStart(end);
+  } else {
+    return null;
+  }
+
+  return {
+    period: normalized,
+    start,
+    end,
+    startD1: toD1UtcDatetime(start),
+    endD1,
+  };
+}

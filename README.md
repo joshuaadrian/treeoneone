@@ -205,18 +205,20 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | POST | `/api/auth/logout` | session | Clear session |
 | GET | `/api/auth/me` | cookie | Current user |
 | DELETE | `/api/account` | session | Self-delete account + posts + avatar (confirm: `"delete"`) |
-| POST / DELETE | `/api/avatar` | session | Upload / remove own profile photo (WebP/JPEG/PNG ≤200KB; 10/day) |
+| POST / DELETE | `/api/avatar` | session | Upload / remove own profile photo (WebP/JPEG/PNG ≤60KB; 10/day) |
 | GET | `/api/avatars/:userId` | no | Serve avatar (`?v=` cache-bust); long `Cache-Control` |
 | POST | `/api/auth/dev-login` | `DEV_AUTH_SECRET` | Local only |
 | GET | `/api/spots` | no | List / filter / paginate (`?fields=map` lean) |
 | POST | `/api/spots` | yes | Create spot |
 | GET | `/api/spots/:id` | no | Detail |
 | POST | `/api/spots/:id/trim` | yes | Mark trimmed |
+| GET | `/api/leaderboard` | no | Top-10 trimmers + reporters (`?period=all\|year\|month\|week`); Cache API ~5 min |
 | POST | `/api/photos/upload` | yes | Upload to R2 (cap-checked) |
 | GET | `/api/photos/:id` | no | Serve image (cache + Class B accounting) |
 | GET | `/api/usage` | admin | Storage / op / email headroom |
-| GET | `/api/geocode` | no | Reverse (`lat`/`lng`) or forward (`q=`); typed queries default to Austin, TX |
+| GET | `/api/geocode` | session | Reverse (`lat`/`lng`) or forward (`q=`); typed queries default to Austin, TX |
 | — | `/spot/:id` | no | SPA deep link → spot detail (Pages `_redirects`) |
+| — | `/leaderboard` | no | SPA deep link → leaderboard (`?period=`) |
 | POST | `/api/migrate-from-kv` | `MIGRATE_SECRET` | Legacy KV import |
 | GET | `/api/admin/users` | admin | List/search users |
 | PATCH/DELETE | `/api/admin/users/:id` | admin | Role/status or delete |

@@ -11,6 +11,13 @@ import {
 import { initInstallCta } from './install.js';
 import { handleNotificationDeepLink, initNotifications } from './notifications.js';
 import { formatCentral, formatRelativeCentral, parseUtc } from './time.js';
+import {
+  createLeaderboardController,
+  leaderboardPath,
+  normalizePeriod,
+  parseLeaderboardLocation,
+} from './leaderboard.js';
+import { badgeHtmlForUser } from './badges.js';
 
 const formatDate = formatCentral;
 
@@ -109,9 +116,13 @@ const state = {
   page: { limit: 50, offset: 0, total: 0, hasMore: false },
   limits: { maxPhotosPerSpot: 4, maxUploadBytes: 600 * 1024 },
   usage: null,
+  leaderboard: null,
+  leaderboardPeriod: 'all',
+  champions: null,
 };
 
 let admin;
+let leaderboard;
 
 async function ensureAdmin() {
   if (admin) return admin;
@@ -202,6 +213,9 @@ function setView(name, { updateUrl = true } = {}) {
     refreshGeoPermissionHint();
   }
   if (name === 'admin') admin?.onEnterAdmin();
+  if (name === 'leaderboard') {
+    leaderboard?.refresh({ period: state.leaderboardPeriod || 'all' });
+  }
   if (updateUrl) {
     if (location.pathname.startsWith('/spot/') && state.activeSpotId) {
       destroyDetailMap();
@@ -211,7 +225,15 @@ function setView(name, { updateUrl = true } = {}) {
       state.activeSpotId = null;
       state.trimPhoto = null;
     }
-    history.replaceState(null, '', `/#${name}`);
+    if (name === 'leaderboard') {
+      history.replaceState(
+        { view: 'leaderboard', period: state.leaderboardPeriod || 'all' },
+        '',
+        leaderboardPath(state.leaderboardPeriod || 'all')
+      );
+    } else {
+      history.replaceState(null, '', `/#${name}`);
+    }
   }
   // Keep A2HS banner in sync with the active view (map/list only)
   window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -262,7 +284,21 @@ function syncAvatarPanel() {
   }
 }
 
+function syncAccountBadges() {
+  const el = $('#accountBadges');
+  if (!el) return;
+  const html = state.user?.id ? badgeHtmlForUser(state.user.id, state.champions, { size: 28 }) : '';
+  if (html) {
+    el.innerHTML = html;
+    el.hidden = false;
+  } else {
+    el.innerHTML = '';
+    el.hidden = true;
+  }
+}
+
 function syncAuthUi() {
+
   const signedOut = $('#accountSignedOut');
   const signedIn = $('#accountSignedIn');
   if (state.user) {
@@ -275,6 +311,7 @@ function syncAuthUi() {
       'Submit Austin spots, mark them trimmed, keep faces branch-free.';
     hideLoginCodePanel();
     syncAvatarPanel();
+    syncAccountBadges();
   } else {
     renderAuthChip();
     signedOut.hidden = false;
@@ -644,10 +681,13 @@ function personLabel(person) {
 
 function personWithAvatarHtml(person) {
   const label = escapeHtml(personLabel(person));
-  if (!person?.avatarUrl) return label;
+  const badges = person?.id ? badgeHtmlForUser(person.id, state.champions, { size: 18 }) : '';
+  if (!person?.avatarUrl) {
+    return badges ? `<span class="too-person">${label}${badges}</span>` : label;
+  }
   return `<span class="too-person"><img class="too-person__avatar" src="${escapeHtml(
     person.avatarUrl
-  )}" alt=""><span>${label}</span></span>`;
+  )}" alt=""><span>${label}</span>${badges}</span>`;
 }
 
 function formatDistanceAway(spot) {
@@ -2156,12 +2196,22 @@ function registerSw() {
 }
 
 async function boot() {
+  leaderboard = createLeaderboardController({ api, toast, state, $, $$ });
+  leaderboard.wire();
+
   wireNav();
   wireListFilters();
   wireAuth();
   wireAuthHandoffSheet();
   wireSubmit();
   handleSpotRouting();
+  window.addEventListener('popstate', () => {
+    const loc = parseLeaderboardLocation();
+    if (loc.active) {
+      state.leaderboardPeriod = loc.period || 'all';
+      setView('leaderboard', { updateUrl: false });
+    }
+  });
   initInstallCta({ toast });
   const notifications = initNotifications({ api, toast, $, state });
   initMap();
@@ -2169,10 +2219,17 @@ async function boot() {
   handleAuthQuery();
   startPendingLoginPoll();
 
+  const lbLoc = parseLeaderboardLocation();
   const deepSpotId = parseSpotIdFromLocation();
-  const initial = (location.hash || '#map').replace(/^#/, '').split('?')[0].split('&')[0];
-  const allowed = ['map', 'list', 'submit', 'account', 'admin'];
-  setView(allowed.includes(initial) ? initial : 'map', { updateUrl: !deepSpotId });
+  let initial = (location.hash || '#map').replace(/^#/, '').split('?')[0].split('&')[0];
+  if (lbLoc.active) {
+    initial = 'leaderboard';
+    state.leaderboardPeriod = lbLoc.period || 'all';
+  }
+  const allowed = ['map', 'list', 'leaderboard', 'submit', 'account', 'admin'];
+  setView(allowed.includes(initial) ? initial : 'map', {
+    updateUrl: !deepSpotId && !lbLoc.active,
+  });
 
   try {
     await refreshUser();
@@ -2186,11 +2243,20 @@ async function boot() {
   }
 
   try {
-    await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
+    await Promise.all([
+      refreshSpots(),
+      refreshMapSpots(),
+      refreshUsage(),
+      leaderboard.refreshChampions().then(() => syncAccountBadges()),
+    ]);
   } catch (err) {
     console.error(err);
     reportClientError(err);
     toast(navigator.onLine === false ? 'Offline — showing what we can' : 'Could not load spots');
+  }
+
+  if (lbLoc.active || initial === 'leaderboard') {
+    await leaderboard.refresh({ period: state.leaderboardPeriod || 'all' });
   }
 
   await notifications.refresh();

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.16] - 2026-12-13
+
+### Added
+
+- **Leaderboard** (`/leaderboard`): top-10 trimmers and reporters with Week/Month/Year/All-time filters (America/Chicago calendar periods), champion badges on the board, spot detail, and You page. Public `GET /api/leaderboard` with ~5 minute Cache API caching.
+
+## [2.0.15] - 2026-12-13
+
+### Changed
+
+- Site-review (TOO-16) performance and free-tier hardening: WebP tree art, self-hosted Leaflet, map first-paint, edge-cached `/api/spots`, Turnstile on sign-in (lazy-loaded), geocode session + cache, poll backoff, atomic spot submits, CSP report-only, robots/OG, and related fixes.
+
 ## [2.0.14] - 2026-12-13
 
 ### Security

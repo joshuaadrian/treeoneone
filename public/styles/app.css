@@ -838,16 +838,34 @@ a {
   bottom: 0;
   z-index: var(--z-chrome);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 8px 8px calc(8px + var(--safe-b));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 4px calc(6px + var(--safe-b));
   background: rgba(255, 255, 255, 0.94);
   border-top: 3px solid var(--green-200);
   backdrop-filter: blur(12px);
 }
 
 .too-tabbar.has-admin {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.too-tabbar.has-admin .too-tab {
+  font-size: 12px;
+  padding: 4px 1px;
+  letter-spacing: 0.02em;
+}
+
+.too-tabbar.has-admin .too-tab__icon {
+  height: 20px;
+}
+
+.too-tabbar.has-admin .too-tab__icon svg {
+  width: 18px;
+  height: 18px;
 }
 
 .too-admin-entry {
@@ -2054,4 +2072,136 @@ a {
 .too-spot__address-only {
   font-size: 0.75rem;
   opacity: 0.75;
+}
+
+/* Leaderboard */
+.too-leaderboard {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0 1rem 6rem;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.too-leaderboard__board {
+  background: transparent;
+}
+
+.too-leaderboard__head {
+  margin-bottom: 0.5rem;
+}
+
+.too-leaderboard__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink, #0c1b2e);
+}
+
+.too-leaderboard__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.too-leaderboard__row {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.35rem;
+  border-bottom: 1px solid rgba(12, 27, 46, 0.08);
+}
+
+.too-leaderboard__row.is-champ {
+  background: linear-gradient(90deg, rgba(247, 229, 33, 0.22), transparent 70%);
+  border-radius: 12px;
+  border-bottom-color: transparent;
+}
+
+.too-leaderboard__rank {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--gray-400, #6b7280);
+  text-align: center;
+}
+
+.too-leaderboard__who {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.too-leaderboard__avatar,
+.too-leaderboard__initials {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.too-leaderboard__initials {
+  display: grid;
+  place-items: center;
+  background: #c6eb83;
+  color: #0c1b2e;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.too-leaderboard__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.too-leaderboard__count {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gray-400, #6b7280);
+  white-space: nowrap;
+}
+
+.too-leaderboard__empty {
+  margin: 0.5rem 0 0;
+}
+
+.too-badge {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.too-badge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.25rem;
+}
+
+.too-account-badges {
+  margin: 0.35rem 0 0;
+}
+
+.too-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media (min-width: 900px) {
+  .too-leaderboard {
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    padding-inline: 1.5rem;
+  }
 }

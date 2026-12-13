@@ -44,6 +44,8 @@
   <link rel="modulepreload" href="/scripts/install.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/notifications.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/time.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/leaderboard.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/badges.js?v=__ASSET_V__">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -55,6 +57,7 @@
     <nav class="too-desk-nav" aria-label="Primary desktop">
       <button type="button" class="too-desk-nav__link is-active" data-nav="map">Map</button>
       <button type="button" class="too-desk-nav__link" data-nav="list">List</button>
+      <button type="button" class="too-desk-nav__link" data-nav="leaderboard">Leaderboard</button>
       <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">Submit</button>
       <button type="button" class="too-desk-nav__link" data-nav="account">You</button>
       <button type="button" class="too-desk-nav__link" data-nav="admin" id="adminDeskNav" hidden>Admin</button>
@@ -107,6 +110,43 @@
       <p id="listEmpty" class="too-empty" hidden>No spots here yet. Be the first to flag a face-whacker.</p>
       <div class="too-sheet" style="padding-top:0">
         <button type="button" class="too-btn too-btn--outline too-btn--block" id="loadMoreBtn" hidden>Load more</button>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD -->
+    <section id="view-leaderboard" class="too-view" data-view="leaderboard" hidden aria-label="Leaderboard">
+      <div class="too-panel too-panel--hero">
+        <img class="too-panel__tree" src="/images/tree-one.webp" alt="" width="360" height="486" loading="lazy" decoding="async">
+        <h1 class="too-title">Leaderboard</h1>
+        <p class="too-lede">Austin’s top branch reporters and lopper legends. Counts use calendar periods in Central Time.</p>
+      </div>
+
+      <div class="too-toolbar">
+        <div class="too-filters" role="group" aria-label="Leaderboard period">
+          <button type="button" class="too-filter is-active" data-leaderboard-period="all">All time</button>
+          <button type="button" class="too-filter" data-leaderboard-period="year">Year</button>
+          <button type="button" class="too-filter" data-leaderboard-period="month">Month</button>
+          <button type="button" class="too-filter" data-leaderboard-period="week">Week</button>
+        </div>
+      </div>
+      <p id="leaderboardStatus" class="too-count" aria-live="polite"></p>
+
+      <div class="too-leaderboard">
+        <section class="too-leaderboard__board" aria-labelledby="leaderboardTrimmersTitle">
+          <header class="too-leaderboard__head">
+            <h2 id="leaderboardTrimmersTitle" class="too-leaderboard__title">Top trimmers</h2>
+            <p class="too-hint">Spots marked trimmed</p>
+          </header>
+          <div id="leaderboardTrimmers"></div>
+        </section>
+
+        <section class="too-leaderboard__board" aria-labelledby="leaderboardReportersTitle">
+          <header class="too-leaderboard__head">
+            <h2 id="leaderboardReportersTitle" class="too-leaderboard__title">Top reporters</h2>
+            <p class="too-hint">Spots posted</p>
+          </header>
+          <div id="leaderboardReporters"></div>
+        </section>
       </div>
     </section>
 
@@ -226,6 +266,7 @@
             <div class="too-avatar-panel__copy">
               <p class="too-avatar-panel__title">Profile photo</p>
               <p class="too-hint">Optional. Shown in the header and on spots you report or trim.</p>
+              <p id="accountBadges" class="too-account-badges" hidden></p>
             </div>
             <div class="too-avatar-panel__actions">
               <label class="too-btn too-btn--outline too-btn--block too-avatar-file">
@@ -554,6 +595,12 @@
         <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>
       </span>
       <span>List</span>
+    </button>
+    <button type="button" class="too-tab" data-nav="leaderboard" title="Leaderboard">
+      <span class="too-tab__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M5 4h14v3H5V4zm1 5h4v9H6V9zm8 0h4v9h-4V9zm-4 2h4v7h-4v-7zM4 20h16v2H4v-2z"/></svg>
+      </span>
+      <span>Top</span>
     </button>
     <button type="button" class="too-tab too-tab--cta" data-nav="submit">
       <span class="too-tab__icon" aria-hidden="true">

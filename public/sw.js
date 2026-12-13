@@ -12,6 +12,8 @@ const SHELL = [
   `/scripts/install.js?v=${ASSET_V}`,
   `/scripts/notifications.js?v=${ASSET_V}`,
   `/scripts/time.js?v=${ASSET_V}`,
+  `/scripts/leaderboard.js?v=${ASSET_V}`,
+  `/scripts/badges.js?v=${ASSET_V}`,
   `/manifest.webmanifest?v=${ASSET_V}`,
   '/images/logo.svg',
   '/images/tree-one.webp',
@@ -45,8 +47,9 @@ function isNavigationOrHtml(request, url) {
   if (request.destination === 'document') return true;
   const path = url.pathname;
   if (path === '/' || path === '/index.html') return true;
-  // Shareable spot deep links — treat as SPA shell
+  // Shareable spot + leaderboard deep links — treat as SPA shell
   if (path === '/spot' || path.startsWith('/spot/')) return true;
+  if (path === '/leaderboard' || path.startsWith('/leaderboard/')) return true;
   const accept = request.headers.get('Accept') || '';
   if (accept.includes('text/html')) return true;
   return false;

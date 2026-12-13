@@ -1,2 +1,4 @@
-# SPA deep links for shareable spot URLs
+# SPA deep links for shareable spot URLs + leaderboard
 /spot/*  /index.html  200
+/leaderboard  /index.html  200
+/leaderboard/  /index.html  200
