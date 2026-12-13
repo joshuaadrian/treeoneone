@@ -1,4 +1,5 @@
-# SPA deep links for shareable spot URLs + leaderboard
+# SPA deep links — 200 rewrites (must beat custom 404.html)
 /spot/*  /index.html  200
 /leaderboard  /index.html  200
 /leaderboard/  /index.html  200
+/leaderboard/*  /index.html  200

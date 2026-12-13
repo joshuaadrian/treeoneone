@@ -3,15 +3,17 @@
  * Cached ~5 minutes at the edge.
  */
 
-const SHELL_PATHS = ['/index.html', '/'];
-
 async function loadShell(request, env) {
   const url = new URL(request.url);
-  for (const path of SHELL_PATHS) {
-    const res = await env.ASSETS.fetch(new URL(path, url.origin));
-    if (res.ok) return res;
+  for (const path of ['/index.html', '/']) {
+    try {
+      const res = await env.ASSETS.fetch(new Request(new URL(path, url.origin), request));
+      if (res.ok) return res;
+    } catch {
+      /* try next */
+    }
   }
-  return new Response('Not found', { status: 404 });
+  return null;
 }
 
 export async function onRequestGet(context) {
@@ -27,6 +29,12 @@ export async function onRequestGet(context) {
     /* ignore */
   }
 
+  const shell = await loadShell(request, env);
+  if (!shell) {
+    // Fall back to client hash route rather than a hard 404 shell miss
+    return Response.redirect(new URL(`/?spot=${encodeURIComponent(id)}`, request.url), 302);
+  }
+
   let spot = null;
   try {
     spot = await env.DB.prepare(
@@ -38,10 +46,10 @@ export async function onRequestGet(context) {
     /* ignore */
   }
 
-  const shell = await loadShell(request, env);
   if (!spot) {
-    // Still serve SPA so client can show not-found UI
-    return shell;
+    const headers = new Headers(shell.headers);
+    headers.set('Cache-Control', 'no-cache');
+    return new Response(shell.body, { status: 200, headers });
   }
 
   const appUrl = env.APP_URL || new URL(request.url).origin;
@@ -104,7 +112,7 @@ export async function onRequestGet(context) {
   const headers = new Headers(rewritten.headers);
   headers.set('Cache-Control', 'public, max-age=300');
   const response = new Response(rewritten.body, {
-    status: rewritten.status,
+    status: 200,
     headers,
   });
 
