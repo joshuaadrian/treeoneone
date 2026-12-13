@@ -138,6 +138,11 @@ export function initInstallCta(opts = {}) {
       hideBanner();
       return;
     }
+    // Pin preview owns the bottom chrome on Map — keep A2HS out of the way
+    if (document.body.classList.contains('has-map-preview')) {
+      hideBanner();
+      return;
+    }
     const view = currentView();
     // Banner sits above the tab bar on map/list only — not over submit/account chrome
     banner.hidden = !(view === 'map' || view === 'list');
@@ -349,6 +354,7 @@ export function initInstallCta(opts = {}) {
 
   window.addEventListener('hashchange', () => showBannerIfEligible());
   window.addEventListener('too:auth-landing', () => showBannerIfEligible());
+  window.addEventListener('too:map-preview', () => showBannerIfEligible());
 
   isInstalledRelatedApp().then((installed) => {
     relatedInstalled = installed;

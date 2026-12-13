@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.32] - 2026-12-13
+
+### Fixed
+
+- Map pin preview card stacks like a Spot Card (status, ellipsized address, description, date · distance) and hides the add-to-home banner while open so neither overlaps the tab bar.
+
 ## [2.0.31] - 2026-12-13
 
 ### Changed

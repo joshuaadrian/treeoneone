@@ -1271,10 +1271,17 @@ function mountMapOverlays() {
   }
 }
 
+function syncMapPreviewChrome() {
+  const open = Boolean(state.mapPreviewSpotId);
+  document.body.classList.toggle('has-map-preview', open);
+  window.dispatchEvent(new CustomEvent('too:map-preview', { detail: { open } }));
+}
+
 function hideMapPreview() {
   state.mapPreviewSpotId = null;
   const card = $('#mapPreviewCard');
   if (card) card.hidden = true;
+  syncMapPreviewChrome();
 }
 
 function firstSpotPhotoUrl(spot) {
@@ -1289,6 +1296,7 @@ async function showMapPreview(spotId, mapSpot = null) {
   if (!card || !state.map) return;
   state.mapPreviewSpotId = spotId;
   card.hidden = false;
+  syncMapPreviewChrome();
 
   let spot = mapSpot;
   const needsFetch = !spot || !spot.description;
@@ -1304,14 +1312,27 @@ async function showMapPreview(spotId, mapSpot = null) {
 
   const statusEl = $('#mapPreviewStatus');
   const addrEl = $('#mapPreviewAddress');
+  const descEl = $('#mapPreviewDesc');
   const metaEl = $('#mapPreviewMeta');
   const thumbEl = $('#mapPreviewThumb');
   const trimmed = spot.status === 'trimmed';
-  if (statusEl) statusEl.textContent = trimmed ? 'Trimmed' : 'Needs trim';
+  if (statusEl) {
+    statusEl.textContent = trimmed ? 'Trimmed' : 'Needs trim';
+    statusEl.classList.toggle('is-trimmed', trimmed);
+  }
   if (addrEl) addrEl.textContent = spot.address || 'Spot';
+  if (descEl) {
+    const desc = String(spot.description || '').trim();
+    descEl.textContent = desc;
+    descEl.hidden = !desc;
+  }
   if (metaEl) {
     const parts = [formatDate(spot.createdAt)];
-    if (spot.description) parts.push(spot.description);
+    const dist =
+      spot.distanceM != null
+        ? formatListDistanceMi(spot.distanceM)
+        : formatDistanceAway(spot);
+    if (dist) parts.push(dist.replace(/\s+away$/, ''));
     metaEl.textContent = parts.filter(Boolean).join(' · ');
   }
   if (thumbEl) {
