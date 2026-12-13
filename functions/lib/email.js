@@ -1,3 +1,5 @@
+import { claimEmailSend } from './email-budget.js';
+
 export class EmailConfigError extends Error {
   constructor(message) {
     super(message);
@@ -7,10 +9,32 @@ export class EmailConfigError extends Error {
   }
 }
 
-export async function sendEmail(env, { to, subject, html, text }) {
+export class EmailBudgetError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'EmailBudgetError';
+    this.status = 503;
+    this.code = 'email_daily_cap';
+  }
+}
+
+/**
+ * @param {object} env
+ * @param {{ to: string|string[], subject: string, html: string, text?: string, purpose?: 'auth'|'notify' }} opts
+ */
+export async function sendEmail(env, { to, subject, html, text, purpose = 'notify' }) {
   if (!env.RESEND_API_KEY) {
     throw new EmailConfigError(
       'Email isn’t configured yet — add the RESEND_API_KEY secret in the Cloudflare Pages dashboard (Settings → Variables and secrets). Sign-in links and cleaned-up notifications can’t send without it.'
+    );
+  }
+
+  const claimed = await claimEmailSend(env, purpose);
+  if (!claimed) {
+    throw new EmailBudgetError(
+      purpose === 'auth'
+        ? 'We’ve hit today’s email limit. Please try signing in again tomorrow — sorry for the leafy traffic jam.'
+        : 'Notification emails are paused for today to stay under our free email plan. Sign-in links still get priority.'
     );
   }
 

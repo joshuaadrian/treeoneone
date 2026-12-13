@@ -1,6 +1,10 @@
 import { createLoginToken, findOrCreateUser, isValidEmail } from '../../lib/auth.js';
 import { getAppUrl } from '../../lib/app-url.js';
-import { EmailConfigError, magicLinkEmail, sendEmail } from '../../lib/email.js';
+import {
+  checkRateLimit,
+  clientIp,
+} from '../../lib/email-budget.js';
+import { EmailBudgetError, EmailConfigError, magicLinkEmail, sendEmail } from '../../lib/email.js';
 import { notifyNewUser } from '../../lib/push.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
@@ -30,6 +34,38 @@ export async function onRequestPost(context) {
       return errorResponse(request, env, 'A valid email is required', 400);
     }
 
+    const ip = clientIp(request);
+    const emailMinOk = await checkRateLimit(env, `email:${email}:min`, 1, 60);
+    if (!emailMinOk) {
+      return errorResponse(
+        request,
+        env,
+        'Please wait a minute before requesting another sign-in link for this email.',
+        429,
+        { code: 'rate_email_min' }
+      );
+    }
+    const emailHourOk = await checkRateLimit(env, `email:${email}:hour`, 5, 3600);
+    if (!emailHourOk) {
+      return errorResponse(
+        request,
+        env,
+        'Too many sign-in links for this email this hour. Try again later.',
+        429,
+        { code: 'rate_email_hour' }
+      );
+    }
+    const ipHourOk = await checkRateLimit(env, `ip:${ip}:hour`, 10, 3600);
+    if (!ipHourOk) {
+      return errorResponse(
+        request,
+        env,
+        'Too many sign-in requests from this network. Please try again later.',
+        429,
+        { code: 'rate_ip_hour' }
+      );
+    }
+
     const { user, created } = await findOrCreateUser(env, email, name);
     const { token } = await createLoginToken(env, user.id);
 
@@ -37,7 +73,7 @@ export async function onRequestPost(context) {
     const link = `${appUrl}/api/auth/verify?token=${encodeURIComponent(token)}`;
     const content = magicLinkEmail({ appUrl, link });
 
-    await sendEmail(env, { to: email, ...content });
+    await sendEmail(env, { to: email, ...content, purpose: 'auth' });
 
     if (created) {
       context.waitUntil(
@@ -53,7 +89,9 @@ export async function onRequestPost(context) {
     });
   } catch (error) {
     console.error('request-link error', error);
-    const status = error.status || (error instanceof EmailConfigError ? 503 : 500);
+    const status =
+      error.status ||
+      (error instanceof EmailConfigError || error instanceof EmailBudgetError ? 503 : 500);
     return errorResponse(request, env, error.message || 'Failed to send sign-in link', status, {
       code: error.code,
     });

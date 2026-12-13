@@ -1,4 +1,5 @@
-import { getSessionUser } from '../lib/auth.js';
+import { requireAdmin } from '../lib/auth.js';
+import { getEmailUsage } from '../lib/email-budget.js';
 import { formatBytes, getUsageSnapshot } from '../lib/usage.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../lib/response.js';
 
@@ -7,16 +8,17 @@ export async function onRequestOptions(context) {
 }
 
 /**
- * Public-ish usage summary (storage vs cap). Authenticated users see op counters too.
- * Helps Joshua see we're under free-tier ceilings without opening the CF dashboard.
+ * Admin-only usage summary (R2 storage/ops + email budget).
+ * Cap enforcement still runs server-side for everyone.
  */
 export async function onRequestGet(context) {
   const { request, env } = context;
   try {
-    const user = await getSessionUser(env, request);
+    await requireAdmin(env, request);
     const snap = await getUsageSnapshot(env);
+    const email = await getEmailUsage(env);
 
-    const payload = {
+    return jsonWithCors(request, env, {
       storage: {
         usedBytes: snap.storageBytes,
         capBytes: snap.storageCapBytes,
@@ -25,6 +27,7 @@ export async function onRequestGet(context) {
         percent: Math.min(100, Math.round(snap.storageUsedRatio * 1000) / 10),
       },
       uploadsOpen: !snap.uploadsBlocked,
+      readsOpen: !snap.readsDegraded,
       freeTier: {
         storageBytes: snap.freeTier.storageBytes,
         classA: snap.freeTier.classA,
@@ -32,20 +35,23 @@ export async function onRequestGet(context) {
         source: 'https://developers.cloudflare.com/r2/pricing/',
       },
       limits: snap.caps,
-    };
-
-    if (user) {
-      payload.ops = {
+      ops: {
         yearMonth: snap.yearMonth,
         classA: { used: snap.classA, cap: snap.classACap },
         classB: { used: snap.classB, cap: snap.classBCap },
-      };
-      payload.readsOpen = !snap.readsDegraded;
-    }
-
-    return jsonWithCors(request, env, payload);
+      },
+      email: {
+        day: email.day,
+        used: email.used,
+        cap: email.cap,
+        authReserve: email.authReserve,
+        notifyRemaining: email.notifyRemaining,
+        authRemaining: email.authRemaining,
+      },
+    });
   } catch (error) {
-    console.error('usage error', error);
-    return errorResponse(request, env, error.message || 'Failed to load usage', 500);
+    const status = error.status || 500;
+    if (status >= 500) console.error('usage error', error);
+    return errorResponse(request, env, error.message || 'Failed to load usage', status);
   }
 }

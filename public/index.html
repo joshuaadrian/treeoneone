@@ -28,6 +28,13 @@
     <button type="button" class="too-brand" data-nav="map" aria-label="TreeOneOne home">
       <img src="/images/logo.svg" alt="TreeOneOne" class="too-brand__logo">
     </button>
+    <nav class="too-desk-nav" aria-label="Primary desktop">
+      <button type="button" class="too-desk-nav__link is-active" data-nav="map">Map</button>
+      <button type="button" class="too-desk-nav__link" data-nav="list">List</button>
+      <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">Submit</button>
+      <button type="button" class="too-desk-nav__link" data-nav="account">You</button>
+      <button type="button" class="too-desk-nav__link" data-nav="admin" id="adminDeskNav" hidden>Admin</button>
+    </nav>
     <div class="too-header__actions">
       <button type="button" class="too-chip" id="authChip" data-nav="account">Sign in</button>
     </div>
@@ -36,6 +43,19 @@
   <main id="main" class="too-main">
     <!-- MAP -->
     <section id="view-map" class="too-view is-active" data-view="map" aria-label="Map of spots">
+      <aside class="too-map-sidebar" aria-label="Spots near the map">
+        <div class="too-map-sidebar__head">
+          <h2 class="too-map-sidebar__title">Spots</h2>
+          <div class="too-filters too-filters--compact" role="group" aria-label="Filter map spots">
+            <button type="button" class="too-filter is-active" data-map-filter="needs_trimming">Needs trim</button>
+            <button type="button" class="too-filter" data-map-filter="trimmed">Trimmed</button>
+            <button type="button" class="too-filter" data-map-filter="all">All</button>
+          </div>
+        </div>
+        <p class="too-count too-map-sidebar__count"><span id="mapSpotCount">0</span> on map</p>
+        <ul id="mapSpotList" class="too-spot-list too-spot-list--sidebar"></ul>
+        <p id="mapListEmpty" class="too-empty" hidden>No spots on the map for this filter.</p>
+      </aside>
       <div id="map" class="too-map" role="presentation"></div>
     </section>
 
@@ -208,12 +228,13 @@
           </p>
         </div>
 
-        <div class="too-usage" id="usagePanel" aria-live="polite">
+        <div class="too-usage" id="usagePanel" aria-live="polite" hidden>
           <h2 class="too-usage__title">Free-tier headroom</h2>
           <p class="too-hint">We cap ourselves under Cloudflare’s free R2 plan so this never turns into a bill.</p>
           <div class="too-usage__meter" aria-hidden="true"><span id="usageBar"></span></div>
           <p id="usageStorage" class="too-usage__stat">Storage: …</p>
           <p id="usageOps" class="too-usage__stat too-hint"></p>
+          <p id="usageEmail" class="too-usage__stat too-hint"></p>
         </div>
 
         <p id="adminEntry" class="too-admin-entry" hidden>
@@ -267,6 +288,7 @@
             <div class="too-usage__meter" aria-hidden="true"><span id="adminUsageBar"></span></div>
             <p id="adminUsageStorage" class="too-usage__stat">Storage: …</p>
             <p id="adminUsageOps" class="too-usage__stat too-hint"></p>
+            <p id="adminUsageEmail" class="too-usage__stat too-hint"></p>
           </div>
           <h2 class="too-usage__title" style="margin-top:18px">Recent admin actions</h2>
           <ul id="adminAuditList" class="too-admin-list"></ul>

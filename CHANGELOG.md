@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.7] - 2026-12-13
+
+### Changed
+
+- Desktop (≥900px): header inline nav, map + sidebar split, centered reading cards for Submit/You/Admin, centered dialogs, hover/focus polish; phone layout unchanged
+- Free-tier headroom on You is super-admin only; `GET /api/usage` is admin-only (403 otherwise). Cap enforcement unchanged for everyone
+- Resend budget: `EMAIL_DAILY_CAP` (default 90) with last `EMAIL_AUTH_RESERVE` (25) held for sign-in links; magic-link rate limits per email/IP; admin usage shows today’s email count
+
 ## [2.0.6] - 2026-12-13
 
 ### Fixed

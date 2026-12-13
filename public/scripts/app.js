@@ -19,9 +19,11 @@ const state = {
   search: '',
   map: null,
   markers: null,
+  markerById: new Map(),
   draftMarker: null,
   submitMap: null,
   submitMarker: null,
+  mapFilter: 'needs_trimming',
   pendingPhotos: [],
   trimPhoto: null,
   activeSpotId: null,
@@ -93,8 +95,11 @@ function setView(name) {
   $$('.too-tab').forEach((tab) => {
     tab.classList.toggle('is-active', tab.dataset.nav === name);
   });
+  $$('.too-desk-nav__link').forEach((tab) => {
+    tab.classList.toggle('is-active', tab.dataset.nav === name);
+  });
   if (name === 'map' && state.map) {
-    setTimeout(() => state.map.invalidateSize(), 50);
+    setTimeout(() => state.map.invalidateSize(), 80);
   }
   if (name === 'submit') {
     syncSubmitGate();
@@ -133,6 +138,14 @@ function syncAuthUi() {
   syncSubmitGate();
   const deletePanel = $('#deleteAccountPanel');
   if (deletePanel) deletePanel.hidden = !state.user;
+  const usagePanel = $('#usagePanel');
+  if (usagePanel) {
+    usagePanel.hidden = !(state.user && state.user.role === 'super_admin');
+  }
+  const deskAdmin = $('#adminDeskNav');
+  if (deskAdmin) {
+    deskAdmin.hidden = !(state.user && (state.user.role === 'admin' || state.user.role === 'super_admin'));
+  }
   admin?.syncAdminVisibility();
   // Refresh notification panel when auth changes
   window.dispatchEvent(new CustomEvent('too:auth'));
@@ -150,7 +163,19 @@ async function refreshUser() {
   syncAuthUi();
 }
 
+function canViewUsage() {
+  return Boolean(
+    state.user && (state.user.role === 'admin' || state.user.role === 'super_admin')
+  );
+}
+
 async function refreshUsage() {
+  if (!canViewUsage()) {
+    state.usage = null;
+    const panel = $('#usagePanel');
+    if (panel) panel.hidden = true;
+    return;
+  }
   try {
     state.usage = await api('/api/usage');
     if (state.usage.limits) {
@@ -166,17 +191,28 @@ async function refreshUsage() {
 function renderUsage() {
   const u = state.usage;
   if (!u?.storage) return;
+  const panel = $('#usagePanel');
+  if (panel) panel.hidden = state.user?.role !== 'super_admin';
   const bar = $('#usageBar');
   const pct = Math.min(100, u.storage.percent || 0);
   if (bar) bar.style.width = `${pct}%`;
-  $('#usageStorage').textContent = `Storage: ${u.storage.usedLabel} / ${u.storage.capLabel} (${pct}%)`;
+  const storage = $('#usageStorage');
+  if (storage) {
+    storage.textContent = `Storage: ${u.storage.usedLabel} / ${u.storage.capLabel} (${pct}%)`;
+  }
   const ops = $('#usageOps');
-  if (u.ops) {
-    ops.textContent = `${u.ops.yearMonth} ops — writes ${u.ops.classA.used}/${u.ops.classA.cap}, reads ${u.ops.classB.used}/${u.ops.classB.cap}`;
-  } else {
-    ops.textContent = u.uploadsOpen
-      ? 'Uploads open. Sign in to see monthly op counters.'
-      : 'Uploads paused to protect the free tier.';
+  if (ops) {
+    if (u.ops) {
+      ops.textContent = `${u.ops.yearMonth} ops — writes ${u.ops.classA.used}/${u.ops.classA.cap}, reads ${u.ops.classB.used}/${u.ops.classB.cap}`;
+    } else {
+      ops.textContent = u.uploadsOpen
+        ? 'Uploads open.'
+        : 'Uploads paused to protect the free tier.';
+    }
+  }
+  const emailEl = $('#usageEmail');
+  if (emailEl && u.email) {
+    emailEl.textContent = `Email today (UTC ${u.email.day}): ${u.email.used}/${u.email.cap} (last ${u.email.authReserve} reserved for sign-in)`;
   }
 }
 
@@ -200,10 +236,12 @@ async function refreshSpots({ append = false } = {}) {
 
 async function refreshMapSpots() {
   const params = new URLSearchParams({ fields: 'map' });
-  if (state.filter !== 'all') params.set('status', state.filter);
+  const filter = state.mapFilter || state.filter;
+  if (filter !== 'all') params.set('status', filter);
   const { spots } = await api(`/api/spots?${params}`);
   state.mapSpots = spots;
   renderMapMarkers();
+  renderMapSidebar();
 }
 
 function filteredSpots() {
@@ -307,6 +345,7 @@ function initMap() {
 function renderMapMarkers() {
   if (!state.map || !state.markers) return;
   state.markers.clearLayers();
+  state.markerById = new Map();
   const bounds = [];
 
   for (const spot of state.mapSpots) {
@@ -317,16 +356,75 @@ function renderMapMarkers() {
         spot.status === 'trimmed' ? 'Trimmed' : 'Needs trimming'
       }`
     );
-    marker.on('click', () => openSpot(spot.id));
+    marker.on('click', () => {
+      highlightMapSidebarItem(spot.id);
+      openSpot(spot.id);
+    });
     state.markers.addLayer(marker);
+    state.markerById.set(spot.id, marker);
     bounds.push([spot.lat, spot.lng]);
   }
 
-  if (bounds.length) {
+  if (bounds.length > 1) {
     state.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+  } else if (bounds.length === 1) {
+    state.map.setView(bounds[0], 15);
   } else {
     state.map.setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
   }
+}
+
+function renderMapSidebar() {
+  const list = $('#mapSpotList');
+  const empty = $('#mapListEmpty');
+  const count = $('#mapSpotCount');
+  if (!list) return;
+  list.innerHTML = '';
+  const spots = state.mapSpots || [];
+  if (count) count.textContent = String(spots.length);
+  if (empty) empty.hidden = spots.length > 0;
+
+  for (const spot of spots) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'too-spot';
+    btn.dataset.spotId = spot.id;
+    btn.innerHTML = `
+      <div>
+        <div class="too-spot__meta">${formatDate(spot.createdAt)}</div>
+        <div class="too-spot__address">${escapeHtml(spot.address)}</div>
+      </div>
+      <span class="too-spot__status ${spot.status === 'trimmed' ? 'is-trimmed' : ''}">
+        ${spot.status === 'trimmed' ? 'Trimmed' : 'Needs trim'}
+      </span>
+    `;
+    btn.addEventListener('click', () => focusSpotOnMap(spot.id, { open: true }));
+    li.appendChild(btn);
+    list.appendChild(li);
+  }
+}
+
+function highlightMapSidebarItem(spotId) {
+  $$('#mapSpotList .too-spot').forEach((el) => {
+    el.classList.toggle('is-selected', el.dataset.spotId === spotId);
+  });
+  const selected = $$(`#mapSpotList .too-spot`).find((el) => el.dataset.spotId === spotId);
+  selected?.scrollIntoView({ block: 'nearest' });
+}
+
+function focusSpotOnMap(spotId, { open = false } = {}) {
+  highlightMapSidebarItem(spotId);
+  const marker = state.markerById.get(spotId);
+  const spot = (state.mapSpots || []).find((s) => s.id === spotId);
+  if (marker && state.map) {
+    const ll = marker.getLatLng();
+    state.map.setView(ll, Math.max(state.map.getZoom(), 15), { animate: true });
+    marker.openPopup();
+  } else if (spot?.lat != null && spot?.lng != null && state.map) {
+    state.map.setView([spot.lat, spot.lng], 15, { animate: true });
+  }
+  if (open) openSpot(spotId);
 }
 
 async function openSpot(id) {
@@ -663,12 +761,21 @@ function wireNav() {
 }
 
 function wireListFilters() {
-  $$('.too-filter').forEach((btn) => {
+  $$('#view-list .too-filter[data-filter]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      $$('.too-filter').forEach((b) => b.classList.remove('is-active'));
+      $$('#view-list .too-filter[data-filter]').forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       state.filter = btn.dataset.filter;
-      await Promise.all([refreshSpots(), refreshMapSpots()]);
+      await refreshSpots();
+    });
+  });
+
+  $$('[data-map-filter]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      $$('[data-map-filter]').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      state.mapFilter = btn.dataset.mapFilter;
+      await refreshMapSpots();
     });
   });
 

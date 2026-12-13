@@ -236,6 +236,10 @@ export function createAdminController({ api, toast, formatDate, escapeHtml, stat
       if (u.ops) {
         $('#adminUsageOps').textContent = `${u.ops.yearMonth} — writes ${u.ops.classA.used}/${u.ops.classA.cap}, reads ${u.ops.classB.used}/${u.ops.classB.cap}`;
       }
+      const emailEl = $('#adminUsageEmail');
+      if (emailEl && u.email) {
+        emailEl.textContent = `Email today (UTC ${u.email.day}): ${u.email.used}/${u.email.cap} sent — last ${u.email.authReserve} reserved for sign-in links (${u.email.authRemaining} auth remaining)`;
+      }
     }
 
     try {

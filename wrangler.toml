@@ -39,6 +39,8 @@ MAX_UPLOADS_PER_USER_PER_DAY = "20"
 SPOTS_PAGE_SIZE = "50"
 PUSH_DAILY_CAP = "2000"
 PUSH_EVENT_CAP = "500"
+EMAIL_DAILY_CAP = "90"
+EMAIL_AUTH_RESERVE = "25"
 
 # --- Preview deployments ---
 # Pages requires re-declaring ALL bindings under an env override.
@@ -75,3 +77,5 @@ MAX_UPLOADS_PER_USER_PER_DAY = "20"
 SPOTS_PAGE_SIZE = "50"
 PUSH_DAILY_CAP = "2000"
 PUSH_EVENT_CAP = "500"
+EMAIL_DAILY_CAP = "90"
+EMAIL_AUTH_RESERVE = "25"
