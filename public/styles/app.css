@@ -575,36 +575,52 @@ a {
 
 .too-spot-list {
   list-style: none;
-  margin: 0 16px 24px;
-  padding: 0;
-  border: 3px solid var(--green-200);
-  border-radius: 30px;
-  overflow: hidden;
-  background: var(--white);
+  margin: 0;
+  padding: 0 16px 24px;
+  display: grid;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  max-width: 100%;
 }
 
 .too-spot {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px 12px;
-  padding: 16px;
-  background: #d8f5a8;
-  border-bottom: 2px solid rgba(198, 235, 131, 0.8);
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  background: var(--white);
+  border: 1px solid var(--line, #e4ead8);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(26, 46, 5, 0.08);
   text-align: left;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   animation: rise-in 0.35s ease both;
 }
 
 .too-spot:nth-child(odd) {
-  background: #eefdd4;
+  background: var(--white);
 }
 
 .too-spot:last-child {
-  border-bottom: 0;
+  border-bottom: 1px solid var(--line, #e4ead8);
 }
 
 .too-spot:active {
   transform: scale(0.99);
+}
+
+.too-spot:focus {
+  outline: none;
+}
+
+.too-spot:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 @keyframes rise-in {
@@ -870,7 +886,12 @@ a {
 
 .too-spot.is-selected {
   border-color: var(--pink-400);
-  box-shadow: 0 0 0 3px rgba(178, 77, 129, 0.18);
+  box-shadow: var(--shadow-card, 0 6px 18px rgba(26, 46, 5, 0.08));
+}
+
+.too-spot.is-selected:focus-visible {
+  outline: 2px solid var(--pink-400);
+  outline-offset: 2px;
 }
 
 .too-danger-zone {
@@ -1432,27 +1453,25 @@ a {
   margin-top: 16px;
 }
 
-/* Profile avatar (You page + header) */
+/* Profile avatar pieces (You hero owns the single card chrome) */
 .too-avatar-panel {
-  display: grid;
-  gap: 12px;
-  margin: 18px 0 20px;
-  padding: 16px;
-  border: 3px solid var(--green-200);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.72);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .too-avatar-panel__preview {
-  width: 96px;
-  height: 96px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  border: 3px solid var(--green-400);
+  border: 2px solid var(--green-200);
   overflow: hidden;
   display: grid;
   place-items: center;
   background: var(--green-100);
-  margin-inline: auto;
+  flex: 0 0 auto;
 }
 
 .too-avatar-panel__img {
@@ -1463,24 +1482,27 @@ a {
 
 .too-avatar-panel__initials {
   font-family: var(--font-display);
-  font-size: 1.6rem;
-  color: var(--green-300);
+  font-size: 1.45rem;
+  color: var(--green-ink, #1a2e05);
   line-height: 1;
 }
 
 .too-avatar-panel__title {
   margin: 0;
   font-weight: 800;
-  text-align: center;
 }
 
 .too-avatar-panel__copy {
-  text-align: center;
+  text-align: left;
+  min-width: 0;
 }
 
 .too-avatar-panel__actions {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
 }
 
 .too-avatar-file {

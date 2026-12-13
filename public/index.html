@@ -295,23 +295,22 @@
         </div>
 
         <div id="accountSignedIn" hidden>
-          <div class="too-you-hero">
-            <div class="too-avatar-panel" id="avatarPanel">
-              <div class="too-avatar-panel__preview" aria-hidden="true">
-                <img id="avatarPreviewImg" class="too-avatar-panel__img" alt="" hidden>
-                <span id="avatarPreviewInitials" class="too-avatar-panel__initials">??</span>
-              </div>
-              <div class="too-avatar-panel__copy">
-                <p class="too-avatar-panel__title" id="accountEmail"></p>
-                <p class="too-hint" id="accountRankLine"></p>
-                <p id="accountBadges" class="too-account-badges" hidden></p>
-                <div class="too-avatar-panel__actions">
-                  <label class="too-linkish too-avatar-file">
-                    <input type="file" id="avatarChooseInput" accept="image/*">
-                    <span>Edit photo</span>
-                  </label>
-                  <button type="button" class="too-linkish" id="avatarRemoveBtn" hidden>Remove</button>
-                </div>
+          <div class="too-you-hero" id="avatarPanel">
+            <div class="too-avatar-panel__preview" aria-hidden="true">
+              <img id="avatarPreviewImg" class="too-avatar-panel__img" alt="" hidden>
+              <span id="avatarPreviewInitials" class="too-avatar-panel__initials">??</span>
+            </div>
+            <div class="too-you-hero__copy">
+              <p class="too-you-hero__name" id="accountName"></p>
+              <p class="too-you-hero__email" id="accountEmail"></p>
+              <p class="too-you-hero__rank" id="accountRankLine"></p>
+              <p id="accountBadges" class="too-account-badges" hidden></p>
+              <div class="too-you-hero__actions">
+                <label class="too-linkish too-avatar-file">
+                  <input type="file" id="avatarChooseInput" accept="image/*">
+                  <span>Edit photo</span>
+                </label>
+                <button type="button" class="too-linkish" id="avatarRemoveBtn" hidden>Remove</button>
               </div>
               <p id="avatarStatus" class="too-hint" aria-live="polite"></p>
             </div>

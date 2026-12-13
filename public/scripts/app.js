@@ -457,7 +457,12 @@ function syncAuthUi() {
     signedOut.hidden = true;
     signedIn.hidden = false;
     if (sheetTree) sheetTree.hidden = true;
-    $('#accountEmail').textContent = state.user.email;
+    const nameEl = $('#accountName');
+    if (nameEl) {
+      nameEl.textContent =
+        state.user.name || state.user.displayName || state.user.email || 'Neighbor';
+    }
+    $('#accountEmail').textContent = state.user.email || '';
     $('#accountTitle').textContent = 'You’re in';
     $('#accountLede').textContent =
       'Submit Austin spots, mark them trimmed, keep faces branch-free.';

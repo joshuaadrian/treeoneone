@@ -473,6 +473,17 @@ body.has-map-preview .too-a2hs-banner {
   padding: 0 16px 24px;
   list-style: none;
   margin: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible;
+  max-width: 100%;
+}
+
+.too-spot-list > li {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .too-spot {
@@ -481,12 +492,20 @@ body.has-map-preview .too-a2hs-banner {
   gap: 12px;
   align-items: center;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 12px;
-  background: var(--white);
-  border: 1px solid var(--line);
+  background: var(--white) !important;
+  border: 1px solid var(--line) !important;
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
   text-align: left;
+  outline: none;
+}
+
+.too-spot:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .too-spot__thumb {
@@ -735,20 +754,82 @@ body.has-map-preview .too-a2hs-banner {
 /* ——— You A5 ——— */
 .too-you-hero {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 16px;
+  padding: 14px 16px;
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
-  margin-bottom: 12px;
+  margin: 0 0 12px;
+  max-width: 100%;
+  min-width: 0;
+  /* Kill legacy nested-card styles if avatar-panel classes linger */
+  overflow: hidden;
+}
+
+.too-you-hero.too-avatar-panel,
+.too-you-hero .too-avatar-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.too-you-hero__copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  align-content: center;
+}
+
+.too-you-hero__name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.too-you-hero__email {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.too-you-hero__rank {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.too-you-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 4px;
+}
+
+.too-you-hero__actions .too-linkish {
+  min-height: 36px;
+  padding: 0;
 }
 
 .too-you-hero__tree {
   width: 46px;
   height: auto;
+  align-self: center;
+  justify-self: end;
 }
 
 .too-you-stats {
@@ -919,6 +1000,48 @@ body.has-map-preview .too-a2hs-banner {
 .too-field textarea:focus {
   border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(12, 27, 46, 0.08);
+}
+
+/* Mobile overflow guard — keep every tab inside the viewport */
+.too-main,
+.too-view,
+.too-sheet,
+.too-toolbar,
+.too-panel,
+.too-you-stats,
+.too-settings,
+.too-rank-banner,
+.too-board-toggle,
+.too-list-head {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.too-view {
+  overflow-x: clip;
+}
+
+.too-settings__row > span:nth-child(2) {
+  min-width: 0;
+}
+
+.too-settings__title,
+.too-settings__meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.too-a2hs-banner {
+  max-width: calc(100vw - 24px);
+  left: 12px;
+  right: 12px;
+  box-sizing: border-box;
+}
+
+.too-map-preview {
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
 }
 
 @media (min-width: 900px) {
