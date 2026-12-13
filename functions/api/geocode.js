@@ -19,12 +19,11 @@ export async function onRequestGet(context) {
       return errorResponse(request, env, 'Coordinates out of range', 400);
     }
 
-    // Nominatim reverse, biased toward Austin / US (viewbox ≈ metro Austin).
+    // Reverse geocode at the exact lat/lng (no viewbox snap to Austin center).
     // Docs: https://nominatim.org/release-docs/develop/api/Reverse/
-    const viewbox = '-98.2,30.05,-97.3,30.65'; // west,south,east,north
     const template =
       env.GEOCODE_URL ||
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat={lat}&lon={lng}&zoom=18&addressdetails=1&countrycodes=us&accept-language=en-US&viewbox=${encodeURIComponent(viewbox)}`;
+      'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat={lat}&lon={lng}&zoom=18&addressdetails=1&countrycodes=us&accept-language=en-US';
     const endpoint = template
       .replaceAll('{lat}', encodeURIComponent(String(lat)))
       .replaceAll('{lng}', encodeURIComponent(String(lng)));
@@ -45,25 +44,25 @@ export async function onRequestGet(context) {
     const data = await res.json();
     const addr = data.address || {};
     const streetLine = [addr.house_number, addr.road].filter(Boolean).join(' ');
-    const city = addr.city || addr.town || addr.village || addr.municipality || 'Austin';
-    const state = addr.state || 'Texas';
+    const city = addr.city || addr.town || addr.village || addr.municipality || null;
     const composed =
       streetLine && city
         ? `${streetLine}, ${city}, ${addr.state || 'TX'}${addr.postcode ? ` ${addr.postcode}` : ''}`
         : null;
 
+    // Never invent "Austin, TX" when reverse geocode has nothing useful —
+    // client keeps real GPS coords and asks the user to type the street.
     const address =
       composed ||
       data.display_name ||
       data.formattedAddress ||
-      data.localityInfo?.administrative?.[0]?.name ||
-      `${AUSTIN.name}`;
+      null;
 
     return jsonWithCors(request, env, {
       address,
       lat,
       lng,
-      bias: AUSTIN.name,
+      serviceArea: AUSTIN.name,
       raw: env.GEOCODE_INCLUDE_RAW === 'true' ? data : undefined,
     });
   } catch (error) {

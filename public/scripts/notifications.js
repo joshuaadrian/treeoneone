@@ -1,3 +1,10 @@
+import {
+  GEO_DENIED_HINT,
+  accuracyLabel,
+  ensureLocationConsent,
+  getCurrentPositionWithRetry,
+} from './geolocation.js';
+
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -217,21 +224,37 @@ export function initNotifications(deps) {
       toast('Geolocation not available');
       return;
     }
+    const consent = await ensureLocationConsent({ context: 'nearby' });
+    if (consent === 'denied') {
+      toast(GEO_DENIED_HINT, 5200);
+      const homeStatus = $('#prefHomeStatus');
+      if (homeStatus) homeStatus.textContent = GEO_DENIED_HINT;
+      return;
+    }
+    if (consent === 'skip') {
+      toast('You can set home from the map center anytime');
+      return;
+    }
     try {
-      const pos = await new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 15000,
-        });
-      });
+      const pos = await getCurrentPositionWithRetry();
+      const acc = accuracyLabel(pos.coords);
       await savePrefs({
         homeLat: pos.coords.latitude,
         homeLng: pos.coords.longitude,
         nearby: true,
       });
-      toast('Home location set from GPS');
-    } catch {
-      toast('Could not get location');
+      toast(`Home location set from GPS${acc}`);
+      if (state.map) {
+        state.map.setView([pos.coords.latitude, pos.coords.longitude], 15);
+      }
+    } catch (err) {
+      if (err?.code === 1) {
+        toast(GEO_DENIED_HINT, 5200);
+        const homeStatus = $('#prefHomeStatus');
+        if (homeStatus) homeStatus.textContent = GEO_DENIED_HINT;
+        return;
+      }
+      toast('Couldn’t find your location — try again or use map center');
     }
   });
 

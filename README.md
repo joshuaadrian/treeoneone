@@ -189,6 +189,7 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | GET | `/api/auth/verify?token=` | no | Consume token, set cookie |
 | POST | `/api/auth/logout` | session | Clear session |
 | GET | `/api/auth/me` | cookie | Current user |
+| DELETE | `/api/account` | session | Self-delete account + posts (confirm: `"delete"`) |
 | POST | `/api/auth/dev-login` | `DEV_AUTH_SECRET` | Local only |
 | GET | `/api/spots` | no | List / filter / paginate (`?fields=map` lean) |
 | POST | `/api/spots` | yes | Create spot |

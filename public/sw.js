@@ -5,6 +5,8 @@ const SHELL = [
   '/index.html',
   '/styles/app.css',
   '/scripts/app.js',
+  '/scripts/austin.js',
+  '/scripts/geolocation.js',
   '/scripts/install.js',
   '/scripts/notifications.js',
   '/manifest.webmanifest',

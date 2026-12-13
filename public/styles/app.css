@@ -211,35 +211,74 @@ a {
   z-index: 1;
 }
 
-.too-map__legend {
-  display: flex;
-  gap: 14px;
-  justify-content: center;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.85);
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
+/*
+ * Map legend lives in Leaflet's control container (not the transforming map
+ * pane), so panning / iOS chrome resize never slides it. pointer-events:none
+ * so it never steals drag gestures.
+ */
+.too-map .leaflet-top.leaflet-left {
+  margin-top: 10px;
+  margin-left: 10px;
 }
 
-.legend::before {
+.too-map .leaflet-control-zoom {
+  margin-bottom: 12px !important;
+}
+
+.too-map__legend.leaflet-control {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  margin: 0 !important;
+  padding: 7px 12px;
+  border: 2px solid var(--green-400);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--shadow);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--gray-500);
+  line-height: 1.2;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.too-map__legend .legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.too-map__legend .legend::before {
   content: "";
-  display: inline-block;
+  flex: 0 0 auto;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: middle;
+  border: 2px solid var(--white);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
-.legend--needs::before {
+.too-map__legend .legend--needs::before {
   background: var(--pink-400);
-  box-shadow: 0 0 0 3px rgba(178, 77, 129, 0.25);
 }
 
-.legend--trimmed::before {
+.too-map__legend .legend--trimmed::before {
   background: var(--green-400);
-  box-shadow: 0 0 0 3px rgba(131, 195, 12, 0.25);
+}
+
+@media (max-width: 430px) {
+  .too-map__legend.leaflet-control {
+    font-size: 11px;
+    padding: 6px 10px;
+    gap: 10px;
+  }
 }
 
 /* Leaflet marker tweaks */
@@ -483,6 +522,21 @@ a {
   letter-spacing: 0;
 }
 
+.too-submit-map {
+  height: 160px;
+  margin-top: 0.65rem;
+  border-radius: calc(var(--radius) - 6px);
+  overflow: hidden;
+  border: 2px solid var(--green-200);
+  background: linear-gradient(160deg, #f3f9e8, #fff8d6);
+}
+
+.too-submit-map .leaflet-container {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
 .too-hint {
   margin: 0;
   font-size: 13px;
@@ -588,6 +642,18 @@ a {
   color: var(--gray-500);
 }
 
+.too-btn--danger {
+  background: var(--white);
+  border-color: #c23b5a;
+  color: #9a1840;
+}
+
+.too-btn--danger:hover:not(:disabled) {
+  background: #9a1840;
+  border-color: #9a1840;
+  color: var(--white);
+}
+
 .too-btn--block {
   width: 100%;
 }
@@ -595,6 +661,16 @@ a {
 .too-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.too-danger-zone {
+  margin: 28px 0 12px;
+  padding-top: 8px;
+}
+
+.too-delete-account {
+  display: grid;
+  gap: 10px;
 }
 
 .too-gate {
@@ -611,6 +687,45 @@ a {
   font-size: 1.15rem;
   font-weight: 700;
   word-break: break-word;
+}
+
+.too-privacy {
+  margin: 24px 0 8px;
+  padding: 16px;
+  border: 3px solid var(--green-200);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.75);
+  display: grid;
+  gap: 10px;
+}
+
+.too-privacy__lead {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.too-privacy__list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 8px;
+  color: var(--gray-500);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.too-privacy__list li::marker {
+  color: var(--green-400);
+}
+
+.too-privacy a {
+  color: var(--pink-400);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .too-usage {
@@ -869,6 +984,12 @@ a {
   border: 2px solid var(--green-200);
 }
 
+.too-location-primer__actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
 .too-spot-detail {
   display: grid;
   gap: 12px;
@@ -1089,8 +1210,8 @@ a {
   }
 
   #view-map.is-active {
-    display: grid;
-    grid-template-rows: 1fr auto;
+    display: flex;
+    flex-direction: column;
     height: calc(100dvh - var(--header-h) - var(--tabbar-h) - 40px);
     min-height: calc(100dvh - var(--header-h) - var(--tabbar-h) - 40px);
     max-height: calc(100dvh - var(--header-h) - var(--tabbar-h) - 40px);

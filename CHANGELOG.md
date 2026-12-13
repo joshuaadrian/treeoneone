@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.6] - 2026-12-13
+
+### Fixed
+
+- “Use my location” no longer overwrites real GPS with Austin when reverse geocode fails; geolocation errors are split from geocode errors; high-accuracy then low-accuracy retry; permission-denied shows inline iOS/Safari enable steps without filling Austin into the address; accuracy (e.g. ±40 m) shown in status; submit preview map pin; `Permissions-Policy: geolocation=(self)`; Nominatim reverse uses exact lat/lng (no Austin viewbox snap)
+- Friendly first-tap location primer modal (TOO-5) when permission is prompt/unknown — explains while-open use only, then Allow location / Not now; denied shows enable steps; never prompts on page load
+- Map legend is a Leaflet control (not in the transforming map pane) so it stays fixed while panning / on iOS chrome resize; restyled as a chip with marker-matching dots and safe edge spacing
+- Account “Your privacy” section (visible signed in or out)
+- Signed-in “Delete my account and posts” with typed confirm modal; `DELETE /api/account` wipes spots/photos/R2, sessions, push prefs, and the user (super admin blocked)
+
 ## [2.0.5] - 2026-12-13
 
 ### Added

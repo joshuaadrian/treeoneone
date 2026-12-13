@@ -1,5 +1,13 @@
 import { createAdminController } from './admin.js';
 import { AUSTIN, isFarFromAustin } from './austin.js';
+import {
+  GEO_DENIED_HINT,
+  GEO_UNAVAILABLE_HINT,
+  accuracyLabel,
+  ensureLocationConsent,
+  getCurrentPositionWithRetry,
+  queryGeolocationPermission,
+} from './geolocation.js';
 import { initInstallCta } from './install.js';
 import { handleNotificationDeepLink, initNotifications } from './notifications.js';
 
@@ -11,6 +19,9 @@ const state = {
   search: '',
   map: null,
   markers: null,
+  draftMarker: null,
+  submitMap: null,
+  submitMarker: null,
   pendingPhotos: [],
   trimPhoto: null,
   activeSpotId: null,
@@ -85,7 +96,12 @@ function setView(name) {
   if (name === 'map' && state.map) {
     setTimeout(() => state.map.invalidateSize(), 50);
   }
-  if (name === 'submit') syncSubmitGate();
+  if (name === 'submit') {
+    syncSubmitGate();
+    ensureSubmitMap();
+    setTimeout(() => state.submitMap?.invalidateSize(), 50);
+    refreshGeoPermissionHint();
+  }
   if (name === 'admin') admin?.onEnterAdmin();
   history.replaceState(null, '', `#${name}`);
   // Keep A2HS banner in sync with the active view (map/list only)
@@ -115,6 +131,8 @@ function syncAuthUi() {
       'We’ll email you a magic link. No passwords to forget under a pile of leaves.';
   }
   syncSubmitGate();
+  const deletePanel = $('#deleteAccountPanel');
+  if (deletePanel) deletePanel.hidden = !state.user;
   admin?.syncAdminVisibility();
   // Refresh notification panel when auth changes
   window.dispatchEvent(new CustomEvent('too:auth'));
@@ -245,6 +263,25 @@ function pinIcon(status) {
   });
 }
 
+function addMapLegend(map) {
+  const Legend = L.Control.extend({
+    // Top-left stays clear of zoom, attribution, A2HS banner, and tab bar
+    options: { position: 'topleft' },
+    onAdd() {
+      const el = L.DomUtil.create('div', 'too-map__legend');
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML =
+        '<span class="legend legend--needs">Needs trimming</span>' +
+        '<span class="legend legend--trimmed">Trimmed</span>';
+      // Never capture map drags / taps
+      L.DomEvent.disableClickPropagation(el);
+      L.DomEvent.disableScrollPropagation(el);
+      return el;
+    },
+  });
+  return new Legend().addTo(map);
+}
+
 function initMap() {
   state.map = L.map('map', {
     zoomControl: false,
@@ -252,6 +289,7 @@ function initMap() {
   }).setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
 
   L.control.zoom({ position: 'bottomright' }).addTo(state.map);
+  addMapLegend(state.map);
 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
@@ -462,56 +500,152 @@ function renderPhotoPreviews() {
   });
 }
 
-function applyAustinFallback(reason) {
+function ensureSubmitMap() {
+  const el = $('#submitMap');
+  if (!el || typeof L === 'undefined') return null;
+  if (state.submitMap) return state.submitMap;
+  state.submitMap = L.map(el, {
+    zoomControl: false,
+    attributionControl: false,
+  }).setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+  }).addTo(state.submitMap);
+  requestAnimationFrame(() => state.submitMap?.invalidateSize());
+  return state.submitMap;
+}
+
+function placeDraftPin(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+  const submitMap = ensureSubmitMap();
+  if (submitMap) {
+    if (state.submitMarker) {
+      state.submitMarker.setLatLng([lat, lng]);
+    } else {
+      state.submitMarker = L.marker([lat, lng], { icon: pinIcon('needs_trimming') }).addTo(
+        submitMap
+      );
+    }
+    submitMap.setView([lat, lng], Math.max(submitMap.getZoom(), 16));
+    requestAnimationFrame(() => submitMap.invalidateSize());
+  }
+
+  if (state.map) {
+    if (state.draftMarker) {
+      state.draftMarker.setLatLng([lat, lng]);
+    } else {
+      state.draftMarker = L.marker([lat, lng], { icon: pinIcon('needs_trimming') }).addTo(
+        state.map
+      );
+    }
+  }
+}
+
+function clearDraftPin() {
+  if (state.submitMarker && state.submitMap) {
+    state.submitMap.removeLayer(state.submitMarker);
+    state.submitMarker = null;
+  }
+  if (state.draftMarker && state.map) {
+    state.map.removeLayer(state.draftMarker);
+    state.draftMarker = null;
+  }
+}
+
+/** After both GPS attempts fail — Austin coords only as a starting pin, clear message. */
+function applyAustinLocationFallback(reason) {
   $('#lat').value = String(AUSTIN.lat);
   $('#lng').value = String(AUSTIN.lng);
-  if (!$('#address').value.trim()) {
-    $('#address').value = AUSTIN.name;
-    $('#address').select();
+  placeDraftPin(AUSTIN.lat, AUSTIN.lng);
+  if (state.map) state.map.setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+  if (state.submitMap) state.submitMap.setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+  $('#geoStatus').textContent = reason || GEO_UNAVAILABLE_HINT;
+}
+
+/** Permission denied: do not fill Austin into address or lat/lng — map view only. */
+function applyPermissionDeniedUi() {
+  $('#lat').value = '';
+  $('#lng').value = '';
+  const addr = $('#address');
+  if (addr.value.trim() === AUSTIN.name || !addr.value.trim()) {
+    addr.value = '';
   }
-  $('#geoStatus').textContent =
-    reason ||
-    `Using ${AUSTIN.name} as a starting point — edit the street address.`;
+  clearDraftPin();
+  ensureSubmitMap();
+  if (state.map) state.map.setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+  if (state.submitMap) state.submitMap.setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
+  $('#geoStatus').textContent = GEO_DENIED_HINT;
+}
+
+async function applyGpsSuccess(pos) {
+  const { latitude: lat, longitude: lng } = pos.coords;
+  const acc = accuracyLabel(pos.coords);
+  $('#lat').value = String(lat);
+  $('#lng').value = String(lng);
+  placeDraftPin(lat, lng);
+
+  const status = $('#geoStatus');
+  status.textContent = `Got your location${acc} — looking up address…`;
+
+  try {
+    const data = await api(
+      `/api/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+    );
+    // Keep real GPS coords even if geocode fails or returns nothing.
+    if (data?.address) {
+      $('#address').value = data.address;
+      status.textContent = isFarFromAustin(lat, lng)
+        ? `Address filled${acc} — this looks outside the Austin area. You can still submit.`
+        : `Address filled from your location${acc}.`;
+    } else {
+      status.textContent = `Got your location${acc} — type the street address.`;
+    }
+  } catch {
+    status.textContent = `Got your location${acc} — type the street address.`;
+  }
 }
 
 async function useLocation() {
   const status = $('#geoStatus');
+  ensureSubmitMap();
+
   if (!navigator.geolocation) {
-    applyAustinFallback('Location unavailable. Starting from Austin, TX — edit the address.');
+    applyAustinLocationFallback(
+      'Location isn’t available in this browser. Map is on Austin, TX — type the street address.'
+    );
     return;
   }
+
+  const consent = await ensureLocationConsent({ context: 'submit' });
+  if (consent === 'denied') {
+    applyPermissionDeniedUi();
+    return;
+  }
+  if (consent === 'skip') {
+    status.textContent = 'No problem — type the street address, or try location again later.';
+    return;
+  }
+
   status.textContent = 'Finding you…';
   try {
-    const pos = await new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 10_000,
-      });
-    });
-    const { latitude: lat, longitude: lng } = pos.coords;
-    $('#lat').value = String(lat);
-    $('#lng').value = String(lng);
-    status.textContent = 'Looking up Austin-area address…';
-    const data = await api(
-      `/api/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
-    );
-    if (data.address) {
-      $('#address').value = data.address;
-      status.textContent = isFarFromAustin(lat, lng)
-        ? 'Address filled — this looks outside the Austin area. You can still submit.'
-        : 'Address filled from your location.';
-    } else {
-      status.textContent = 'Got coordinates — please type the Austin street address.';
-    }
+    const pos = await getCurrentPositionWithRetry();
+    await applyGpsSuccess(pos);
   } catch (err) {
-    if (err.code === 1) {
-      applyAustinFallback(
-        'Location permission denied. Starting from Austin, TX — edit the street address.'
-      );
-    } else {
-      applyAustinFallback(err.message || 'Could not get location. Starting from Austin, TX.');
+    if (err?.code === 1) {
+      applyPermissionDeniedUi();
+      return;
     }
+    applyAustinLocationFallback(GEO_UNAVAILABLE_HINT);
+  }
+}
+
+async function refreshGeoPermissionHint() {
+  const status = $('#geoStatus');
+  if (!status || $('#lat').value) return;
+  const permission = await queryGeolocationPermission();
+  if (permission === 'denied') {
+    status.textContent = GEO_DENIED_HINT;
   }
 }
 
@@ -553,6 +687,99 @@ function wireListFilters() {
   });
 }
 
+function wireDeleteAccount() {
+  const sheet = $('#deleteAccountSheet');
+  const panel = sheet?.querySelector('.too-modal__panel');
+  const openBtn = $('#deleteAccountBtn');
+  const confirmInput = $('#deleteConfirmInput');
+  const confirmBtn = $('#deleteAccountConfirmBtn');
+  const status = $('#deleteAccountStatus');
+  if (!sheet || !panel || !openBtn || !confirmInput || !confirmBtn) return;
+
+  let lastFocus = null;
+
+  function syncConfirmEnabled() {
+    const ok = confirmInput.value.trim().toLowerCase() === 'delete';
+    confirmBtn.disabled = !ok;
+  }
+
+  function closeSheet() {
+    sheet.hidden = true;
+    confirmInput.value = '';
+    if (status) status.textContent = '';
+    syncConfirmEnabled();
+    document.removeEventListener('keydown', onKey);
+    if (lastFocus && typeof lastFocus.focus === 'function') {
+      try {
+        lastFocus.focus();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  function onKey(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSheet();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = [
+      ...panel.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ),
+    ].filter((el) => el.offsetParent !== null || el === document.activeElement);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function openSheet() {
+    if (!state.user) return;
+    lastFocus = document.activeElement;
+    sheet.hidden = false;
+    confirmInput.value = '';
+    if (status) status.textContent = '';
+    syncConfirmEnabled();
+    document.addEventListener('keydown', onKey);
+    confirmInput.focus();
+  }
+
+  openBtn.addEventListener('click', openSheet);
+  confirmInput.addEventListener('input', syncConfirmEnabled);
+  sheet.querySelectorAll('[data-close-delete-account]').forEach((el) => {
+    el.addEventListener('click', closeSheet);
+  });
+
+  confirmBtn.addEventListener('click', async () => {
+    if (confirmBtn.disabled) return;
+    confirmBtn.disabled = true;
+    if (status) status.textContent = 'Deleting your account…';
+    try {
+      await api('/api/account', {
+        method: 'DELETE',
+        body: { confirm: confirmInput.value },
+      });
+      state.user = null;
+      syncAuthUi();
+      closeSheet();
+      setView('account');
+      toast('Your account and posts were deleted');
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not delete account';
+      syncConfirmEnabled();
+    }
+  });
+}
+
 function wireAuth() {
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -571,6 +798,8 @@ function wireAuth() {
       status.textContent = err.message || 'Could not send link';
     }
   });
+
+  wireDeleteAccount();
 
   $('#logoutBtn').addEventListener('click', async () => {
     await api('/api/auth/logout', { method: 'POST' });
@@ -659,7 +888,8 @@ function wireSubmit() {
       $('#submitForm').reset();
       $('#lat').value = '';
       $('#lng').value = '';
-      $('#geoStatus').textContent = '';
+      clearDraftPin();
+      $('#geoStatus').textContent = 'Austin, TX — use your location or type an address.';
       status.textContent = '';
       toast('Spot submitted — thank you!');
       await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);

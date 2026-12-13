@@ -37,10 +37,6 @@
     <!-- MAP -->
     <section id="view-map" class="too-view is-active" data-view="map" aria-label="Map of spots">
       <div id="map" class="too-map" role="presentation"></div>
-      <div class="too-map__legend" aria-hidden="true">
-        <span class="legend legend--needs">Needs trimming</span>
-        <span class="legend legend--trimmed">Trimmed</span>
-      </div>
     </section>
 
     <!-- LIST -->
@@ -91,6 +87,7 @@
             <input type="hidden" id="lat" name="lat">
             <input type="hidden" id="lng" name="lng">
             <p id="geoStatus" class="too-hint" aria-live="polite">Austin, TX — use your location or type an address.</p>
+            <div id="submitMap" class="too-submit-map" role="img" aria-label="Location preview map"></div>
           </div>
 
           <div class="too-field">
@@ -194,6 +191,23 @@
           </div>
         </div>
 
+        <div class="too-privacy" id="privacyPanel">
+          <h2 class="too-usage__title">Your privacy</h2>
+          <p class="too-privacy__lead">
+            TreeOneOne will never sell your data or use it for advertising. Not now, not ever.
+          </p>
+          <p class="too-hint">We only keep what the app needs to work:</p>
+          <ul class="too-privacy__list">
+            <li>Your email — to send sign-in links and let you know when your spot is trimmed</li>
+            <li>The photos and addresses you report</li>
+            <li>Your location — only when you tap Use my location, and your home pin if you turn on nearby alerts</li>
+            <li>Notification settings, if you turn them on</li>
+          </ul>
+          <p class="too-hint">
+            No ads, no trackers, no third-party analytics. Your data isn’t sold or used for ads. We use Cloudflare to host the app and Resend to send email; when you use the map, geocode, or push notifications, those features talk to the map tile / geocoding providers and your browser’s push service as needed — nothing else.
+          </p>
+        </div>
+
         <div class="too-usage" id="usagePanel" aria-live="polite">
           <h2 class="too-usage__title">Free-tier headroom</h2>
           <p class="too-hint">We cap ourselves under Cloudflare’s free R2 plan so this never turns into a bill.</p>
@@ -205,6 +219,12 @@
         <p id="adminEntry" class="too-admin-entry" hidden>
           <button type="button" class="too-btn too-btn--outline too-btn--block" data-nav="admin">Open Admin</button>
         </p>
+
+        <div class="too-danger-zone" id="deleteAccountPanel" hidden>
+          <button type="button" class="too-btn too-btn--danger too-btn--block" id="deleteAccountBtn">
+            Delete my account and posts
+          </button>
+        </div>
       </div>
     </section>
 
@@ -300,6 +320,82 @@
       <button type="button" class="too-modal__close" data-close-a2hs aria-label="Close add to home screen guide">×</button>
       <h2 id="a2hsSheetTitle" class="too-title too-title--sm">Add to Home Screen</h2>
       <div id="a2hsSheetBody"></div>
+    </div>
+  </div>
+
+  <div id="deleteAccountSheet" class="too-modal" hidden>
+    <div class="too-modal__backdrop" data-close-delete-account></div>
+    <div
+      class="too-modal__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="deleteAccountTitle"
+      aria-describedby="deleteAccountBody"
+      tabindex="-1"
+    >
+      <button type="button" class="too-modal__close" data-close-delete-account aria-label="Close delete account dialog">×</button>
+      <h2 id="deleteAccountTitle" class="too-title too-title--sm">Delete everything?</h2>
+      <div id="deleteAccountBody" class="too-delete-account">
+        <p class="too-lede too-lede--tight">
+          This permanently deletes your TreeOneOne account and can’t be undone.
+        </p>
+        <p class="too-hint">We’ll remove:</p>
+        <ul class="too-privacy__list">
+          <li>Your account, sign-in sessions, and magic-link tokens</li>
+          <li>Push subscriptions and notification preferences</li>
+          <li>Every spot you submitted, plus its photos (including in storage)</li>
+          <li>After-photos you uploaded when marking other spots trimmed</li>
+        </ul>
+        <p class="too-hint">
+          Spots other people reported stay on the map. If you marked one of theirs trimmed, that credit is cleared.
+        </p>
+        <label class="too-field" for="deleteConfirmInput">
+          <span class="too-label">Type <strong>delete</strong> to confirm</span>
+          <input
+            type="text"
+            id="deleteConfirmInput"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="delete"
+          >
+        </label>
+        <p id="deleteAccountStatus" class="too-hint" aria-live="polite"></p>
+        <div class="too-location-primer__actions">
+          <button type="button" class="too-btn too-btn--danger too-btn--block" id="deleteAccountConfirmBtn" disabled>
+            Delete my account and posts
+          </button>
+          <button type="button" class="too-btn too-btn--outline too-btn--block" data-close-delete-account>
+            Keep my account
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="locationPrimerSheet" class="too-modal" hidden>
+    <div class="too-modal__backdrop" data-close-location-primer></div>
+    <div
+      class="too-modal__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="locationPrimerTitle"
+      aria-describedby="locationPrimerBody locationPrimerTip"
+      tabindex="-1"
+    >
+      <button type="button" class="too-modal__close" data-close-location-primer aria-label="Close location explanation">×</button>
+      <img class="too-a2hs__tree" src="/images/tree-one.png" alt="">
+      <h2 id="locationPrimerTitle" class="too-title too-title--sm">Allow location?</h2>
+      <p id="locationPrimerBody" class="too-lede too-lede--tight"></p>
+      <p id="locationPrimerTip" class="too-hint"></p>
+      <div class="too-location-primer__actions">
+        <button type="button" class="too-btn too-btn--primary too-btn--block" id="locationPrimerAllow">
+          Allow location
+        </button>
+        <button type="button" class="too-btn too-btn--outline too-btn--block" id="locationPrimerSkip">
+          Not now
+        </button>
+      </div>
     </div>
   </div>
 

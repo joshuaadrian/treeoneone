@@ -9,9 +9,11 @@
     "deploy": "npm run build && wrangler pages deploy dist",
     "db:migrate:local": "wrangler d1 migrations apply treeoneone_db --local --persist-to .wrangler/state",
     "db:migrate:remote": "wrangler d1 migrations apply treeoneone_db --remote",
-    "test:smoke": "node scripts/smoke-local.mjs"
+    "test:smoke": "node scripts/smoke-local.mjs",
+    "test:geo": "npm run build && node scripts/test-geolocation.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.0",
     "wrangler": "^4.12.0"
   },
   "dependencies": {
