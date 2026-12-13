@@ -188,7 +188,7 @@ export function initInstallCta(opts = {}) {
 
     if (platform.isIos && !platform.isSafari) {
       body.innerHTML = `
-        <img class="too-a2hs__tree" src="/images/tree-one.webp" alt="">
+        <img class="too-a2hs__tree" src="/images/tree-one.webp" alt="" width="180" height="243" style="height:auto">
         <p class="too-lede too-lede--tight">On iPhone and iPad, Add to Home Screen works from <strong>Safari</strong>.</p>
         <ol class="too-a2hs__steps">
           <li>Copy the link below.</li>
@@ -215,7 +215,7 @@ export function initInstallCta(opts = {}) {
 
     if (platform.isIos && platform.isSafari) {
       body.innerHTML = `
-        <img class="too-a2hs__tree" src="/images/tree-one.webp" alt="">
+        <img class="too-a2hs__tree" src="/images/tree-one.webp" alt="" width="180" height="243" style="height:auto">
         <p class="too-lede too-lede--tight">Keep TreeOneOne one tap away. The home screen name will be <strong>TreeOneOne</strong>.</p>
         <ol class="too-a2hs__steps">
           <li>
@@ -236,7 +236,7 @@ export function initInstallCta(opts = {}) {
 
     if (deferredPrompt) {
       body.innerHTML = `
-        <img class="too-a2hs__tree" src="/images/tree-two.webp" alt="">
+        <img class="too-a2hs__tree" src="/images/tree-two.webp" alt="" width="180" height="258" style="height:auto">
         <p class="too-lede too-lede--tight">Install TreeOneOne for a full-screen app icon and faster launches.</p>
         <button type="button" class="too-btn too-btn--primary too-btn--block" id="a2hsInstallBtn">Install TreeOneOne</button>
         <p class="too-hint">Or use your browser menu → <strong>Install app</strong> / <strong>Add to Home screen</strong>.</p>
@@ -268,7 +268,7 @@ export function initInstallCta(opts = {}) {
       : 'Open your browser menu, then choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.';
 
     body.innerHTML = `
-      <img class="too-a2hs__tree" src="/images/tree-two.webp" alt="">
+      <img class="too-a2hs__tree" src="/images/tree-two.webp" alt="" width="180" height="258" style="height:auto">
       <p class="too-lede too-lede--tight">Add TreeOneOne to your home screen for quick access.</p>
       <ol class="too-a2hs__steps">
         <li>${menuHint}</li>

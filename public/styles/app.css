@@ -58,6 +58,7 @@ body {
 
 img {
   max-width: 100%;
+  height: auto;
   display: block;
 }
 
@@ -249,9 +250,29 @@ a {
   z-index: 0;
 }
 
+/*
+ * Keep Leaflet controls above map panes (tiles/markers are z-index 200–700).
+ * isolation:isolate on .too-map already contains these so they cannot escape
+ * above the site header — do NOT crush this to 1 or the legend sinks under tiles.
+ */
+.too-map .leaflet-control-container {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
 .too-map .leaflet-top,
 .too-map .leaflet-bottom {
-  z-index: 1;
+  z-index: 1000;
+}
+
+.too-map .leaflet-control {
+  pointer-events: auto;
+}
+
+.too-map .too-map__legend.leaflet-control {
+  pointer-events: none;
 }
 
 /*
@@ -352,6 +373,9 @@ a {
 
 .too-panel__tree {
   width: min(180px, 42vw);
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
   margin: 8px auto 12px;
   animation: floaty 4s ease-in-out infinite;
 }
@@ -530,6 +554,9 @@ a {
 
 .too-sheet__tree {
   width: 120px;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
   margin: 0 auto 12px;
 }
 
@@ -1338,9 +1365,20 @@ a {
   z-index: 0;
 }
 
+.too-spot-detail__map .leaflet-control-container {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
 .too-spot-detail__map .leaflet-top,
 .too-spot-detail__map .leaflet-bottom {
-  z-index: 1;
+  z-index: 1000;
+}
+
+.too-spot-detail__map .leaflet-control {
+  pointer-events: auto;
 }
 
 .too-spot-detail__address {
@@ -1548,7 +1586,9 @@ a {
 .too-a2hs-banner__art {
   width: 48px;
   height: auto;
+  max-width: 100%;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
 .too-a2hs-banner__title {
@@ -1649,6 +1689,9 @@ a {
 
 .too-a2hs__tree {
   width: min(140px, 40vw);
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
   margin: 0 auto 12px;
   display: block;
   animation: floaty 4s ease-in-out infinite;
@@ -1886,6 +1929,8 @@ a {
   .too-panel__tree {
     width: 140px;
     height: auto;
+    max-width: 100%;
+    object-fit: contain;
     margin: 0;
   }
 
