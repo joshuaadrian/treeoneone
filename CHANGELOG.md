@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-13
+
+### Fixed
+
+- Map no longer overlaps the sticky header on phones (safe-area-aware header height, Leaflet stacking contained, chrome z-index above map controls)
+
+### Changed
+
+- Default map center/zoom and location fallbacks target **Austin, TX**; reverse geocode biased to the Austin metro; soft warning (not a hard block) for submissions far outside the area
+
 ## [2.0.0] - 2026-12-12
 
 Rebuild of TreeOneOne as a mobile-first Cloudflare Pages app (this PR).

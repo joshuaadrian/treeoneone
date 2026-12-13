@@ -1,6 +1,6 @@
 # TreeOneOne
 
-**[treeoneone.org](https://treeoneone.org)** is a mobile-first web app for getting overhanging branches out of people’s faces.
+**[treeoneone.org](https://treeoneone.org)** is a mobile-first web app for **Austin, Texas** — getting overhanging branches out of people’s faces.
 
 Anyone can browse. To participate you sign in with an **emailed magic link** (no passwords). Logged-in people can:
 

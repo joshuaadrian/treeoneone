@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#83c30c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="description" content="TreeOneOne — report overhanging branches and mark them trimmed.">
-  <title>TreeOneOne</title>
+  <meta name="description" content="TreeOneOne — Austin, TX app to report overhanging branches and mark them trimmed.">
+  <title>TreeOneOne · Austin</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="https://use.typekit.net/ouq7jki.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/styles/app.css?v=3.1.0">
+  <link rel="stylesheet" href="/styles/app.css?v=3.2.0">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -41,7 +41,7 @@
     <section id="view-list" class="too-view" data-view="list" hidden aria-label="List of spots">
       <div class="too-panel too-panel--hero">
         <img class="too-panel__tree" src="/images/tree-one.png" alt="">
-        <p class="too-lede">Riding around and get whacked by a branch? Flag it. A friendly lopper may just help us all out.</p>
+        <p class="too-lede">Riding around Austin and get whacked by a branch? Flag it. A friendly lopper may just help us all out.</p>
       </div>
 
       <div class="too-toolbar">
@@ -68,7 +68,7 @@
     <section id="view-submit" class="too-view" data-view="submit" hidden aria-label="Submit a spot">
       <div class="too-sheet">
         <h1 class="too-title">Get that branch outta my face</h1>
-        <p class="too-lede too-lede--tight">Snap a photo, drop a pin, and we’ll put it on the map.</p>
+        <p class="too-lede too-lede--tight">Snap a photo, drop a pin in Austin, and we’ll put it on the map.</p>
 
         <div id="submitGate" class="too-gate" hidden>
           <p>Sign in with an email link to submit a spot. No passwords, just vibes.</p>
@@ -81,10 +81,10 @@
               <label for="address">Address</label>
               <button type="button" class="too-linkish" id="useLocationBtn">Use my location</button>
             </div>
-            <input type="text" id="address" name="address" required placeholder="Where’s the branch?" autocomplete="street-address">
+            <input type="text" id="address" name="address" required placeholder="Austin street address" autocomplete="street-address">
             <input type="hidden" id="lat" name="lat">
             <input type="hidden" id="lng" name="lng">
-            <p id="geoStatus" class="too-hint" aria-live="polite"></p>
+            <p id="geoStatus" class="too-hint" aria-live="polite">Austin, TX — use your location or type an address.</p>
           </div>
 
           <div class="too-field">

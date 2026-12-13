@@ -1,4 +1,5 @@
 import { createAdminController } from './admin.js';
+import { AUSTIN, isFarFromAustin } from './austin.js';
 
 const state = {
   user: null,
@@ -98,7 +99,8 @@ function syncAuthUi() {
     signedIn.hidden = false;
     $('#accountEmail').textContent = state.user.email;
     $('#accountTitle').textContent = 'You’re in';
-    $('#accountLede').textContent = 'Submit spots, mark them trimmed, keep faces branch-free.';
+    $('#accountLede').textContent =
+      'Submit Austin spots, mark them trimmed, keep faces branch-free.';
   } else {
     chip.textContent = 'Sign in';
     chip.classList.remove('is-signed-in');
@@ -241,7 +243,7 @@ function initMap() {
   state.map = L.map('map', {
     zoomControl: false,
     attributionControl: true,
-  }).setView([39.7684, -86.1581], 12);
+  }).setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
 
   L.control.zoom({ position: 'bottomright' }).addTo(state.map);
 
@@ -251,6 +253,11 @@ function initMap() {
   }).addTo(state.map);
 
   state.markers = L.layerGroup().addTo(state.map);
+
+  // Leaflet measures the container before flex layout finishes — invalidate once painted.
+  requestAnimationFrame(() => {
+    state.map?.invalidateSize();
+  });
 }
 
 function renderMapMarkers() {
@@ -273,6 +280,8 @@ function renderMapMarkers() {
 
   if (bounds.length) {
     state.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+  } else {
+    state.map.setView([AUSTIN.lat, AUSTIN.lng], AUSTIN.zoom);
   }
 }
 
@@ -447,10 +456,22 @@ function renderPhotoPreviews() {
   });
 }
 
+function applyAustinFallback(reason) {
+  $('#lat').value = String(AUSTIN.lat);
+  $('#lng').value = String(AUSTIN.lng);
+  if (!$('#address').value.trim()) {
+    $('#address').value = AUSTIN.name;
+    $('#address').select();
+  }
+  $('#geoStatus').textContent =
+    reason ||
+    `Using ${AUSTIN.name} as a starting point — edit the street address.`;
+}
+
 async function useLocation() {
   const status = $('#geoStatus');
   if (!navigator.geolocation) {
-    status.textContent = 'Geolocation is not available on this device.';
+    applyAustinFallback('Location unavailable. Starting from Austin, TX — edit the address.');
     return;
   }
   status.textContent = 'Finding you…';
@@ -465,19 +486,26 @@ async function useLocation() {
     const { latitude: lat, longitude: lng } = pos.coords;
     $('#lat').value = String(lat);
     $('#lng').value = String(lng);
-    status.textContent = 'Looking up address…';
-    const data = await api(`/api/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+    status.textContent = 'Looking up Austin-area address…';
+    const data = await api(
+      `/api/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+    );
     if (data.address) {
       $('#address').value = data.address;
-      status.textContent = 'Address filled from your location.';
+      status.textContent = isFarFromAustin(lat, lng)
+        ? 'Address filled — this looks outside the Austin area. You can still submit.'
+        : 'Address filled from your location.';
     } else {
-      status.textContent = 'Got coordinates — please type the address.';
+      status.textContent = 'Got coordinates — please type the Austin street address.';
     }
   } catch (err) {
-    status.textContent =
-      err.code === 1
-        ? 'Location permission denied. You can still type an address.'
-        : err.message || 'Could not get location.';
+    if (err.code === 1) {
+      applyAustinFallback(
+        'Location permission denied. Starting from Austin, TX — edit the street address.'
+      );
+    } else {
+      applyAustinFallback(err.message || 'Could not get location. Starting from Austin, TX.');
+    }
   }
 }
 
@@ -583,6 +611,20 @@ function wireSubmit() {
       return;
     }
 
+    const latVal = $('#lat').value ? Number($('#lat').value) : null;
+    const lngVal = $('#lng').value ? Number($('#lng').value) : null;
+    if (
+      Number.isFinite(latVal) &&
+      Number.isFinite(lngVal) &&
+      isFarFromAustin(latVal, lngVal) &&
+      !window.confirm(
+        'This spot looks pretty far from Austin, TX. TreeOneOne is built for Austin — submit anyway?'
+      )
+    ) {
+      status.textContent = 'Submission cancelled. Adjust the location if needed.';
+      return;
+    }
+
     try {
       btn.disabled = true;
       status.textContent = 'Uploading photos…';
@@ -591,7 +633,7 @@ function wireSubmit() {
         photoIds.push(await uploadPhoto(item.file, 'before'));
       }
       status.textContent = 'Saving spot…';
-      await api('/api/spots', {
+      const created = await api('/api/spots', {
         method: 'POST',
         body: {
           address: $('#address').value.trim(),
@@ -602,6 +644,9 @@ function wireSubmit() {
           photoIds,
         },
       });
+      if (created?.warning) {
+        toast(created.warning, 4200);
+      }
       state.pendingPhotos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
       state.pendingPhotos = [];
       renderPhotoPreviews();

@@ -1,4 +1,5 @@
 import { requireUser } from '../lib/auth.js';
+import { isFarFromAustin } from '../lib/austin.js';
 import { randomId } from '../lib/crypto.js';
 import {
   attachPhotos,
@@ -167,7 +168,11 @@ export async function onRequestPost(context) {
 
     const row = await env.DB.prepare(`${SPOT_SELECT} WHERE s.id = ?`).bind(id).first();
     const [spot] = await attachPhotos(env, [row]);
-    return jsonWithCors(request, env, { spot }, 201);
+    const far =
+      lat != null && lng != null && isFarFromAustin(lat, lng)
+        ? 'This spot looks outside the Austin, TX area — saved anyway.'
+        : undefined;
+    return jsonWithCors(request, env, { spot, warning: far }, 201);
   } catch (error) {
     const status = error.status || 500;
     if (status >= 500) console.error('create spot error', error);
