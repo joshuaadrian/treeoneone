@@ -277,11 +277,15 @@ export function initNotifications(deps) {
   };
 }
 
-export function handleNotificationDeepLink({ openSpot, setView, toast }) {
+export function handleNotificationDeepLink({ openSpot, setView, toast, parseSpotIdFromLocation }) {
   const params = new URLSearchParams(location.search);
   const fromHash = location.hash.match(/spot=([^&]+)/);
-  const spotId = params.get('spot') || (fromHash ? decodeURIComponent(fromHash[1]) : null);
-  if (spotId) {
+  const fromPath =
+    typeof parseSpotIdFromLocation === 'function' ? parseSpotIdFromLocation() : null;
+  const spotId =
+    fromPath || params.get('spot') || (fromHash ? decodeURIComponent(fromHash[1]) : null);
+  // Path deep links are opened by boot(); only handle legacy ?spot= / #spot= here once.
+  if (spotId && !location.pathname.startsWith('/spot/')) {
     setView('map');
     openSpot(spotId).catch(() => toast?.('Could not open that spot'));
   }

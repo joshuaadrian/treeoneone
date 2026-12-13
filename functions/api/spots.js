@@ -1,5 +1,5 @@
-import { requireUser } from '../lib/auth.js';
-import { isFarFromAustin } from '../lib/austin.js';
+import { getSessionUser, isAdminRole, requireUser } from '../lib/auth.js';
+import { isFarFromAustin, withAustinDefault } from '../lib/austin.js';
 import { randomId } from '../lib/crypto.js';
 import { notifyNewSpot } from '../lib/push.js';
 import {
@@ -82,7 +82,10 @@ export async function onRequestGet(context) {
       .bind(...binds, limit, offset)
       .all();
 
-    const spots = await attachPhotos(env, results || []);
+    const viewer = await getSessionUser(env, request);
+    const spots = await attachPhotos(env, results || [], {
+      includeEmails: isAdminRole(viewer?.role),
+    });
     const total = countRow?.c || 0;
     return jsonWithCors(request, env, {
       spots,
@@ -102,7 +105,7 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const caps = getCaps(env);
 
-    const address = (body.address || '').trim();
+    const address = withAustinDefault((body.address || '').trim());
     const description = body.description ? String(body.description).trim().slice(0, 1000) : null;
     const notifyEmail = body.notifyEmail ? String(body.notifyEmail).trim().toLowerCase() : null;
     const lat = body.lat == null || body.lat === '' ? null : Number(body.lat);

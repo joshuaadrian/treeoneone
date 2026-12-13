@@ -4,8 +4,8 @@
 
 Anyone can browse. To participate you sign in with an **emailed magic link** (no passwords). Logged-in people can:
 
-- **Report a spot** that needs trimming — one or more photos (phone camera / file picker), address filled from GPS when possible, plus an optional “notify me” email
-- **See every spot** on a map and a filterable list (needs trimming vs trimmed)
+- **Report a spot** that needs trimming — one or more photos (phone camera / file picker), address from GPS or a typed Austin street address, plus an optional “notify me” email
+- **See every spot** on a map and a filterable list (needs trimming vs trimmed); tap a spot for a **detail view** (map pin, photos, notes, status, who reported / trimmed) with a shareable `/spot/<id>` URL
 - **Mark a spot trimmed**, optionally with an after photo — if the submitter left a notify email, they get a Resend “cleaned up” message (with the after-photo link when present)
 
 **Admins** (seeded via `SUPER_ADMIN_EMAILS`, e.g. `joshua@joshuaadrian.com`) get an in-app Admin section to manage users and spots, with actions audited server-side.
@@ -90,7 +90,7 @@ Keep these as **encrypted secrets** in the Pages dashboard (**Settings → Varia
 
 Opt-in only (Account → **Turn on notifications**). Toggles: trimmed spots, nearby (home lat/lng + 0.5/1/2 mi), all Austin, admin events. iOS 16.4+ requires the home-screen app. Push uses VAPID + `aes128gcm` via `@block65/webcrypto-web-push`.
 
-Optional / local-only (not in `wrangler.toml`): `GEOCODE_URL`, `GEOCODE_USER_AGENT`, `FORCE_SECURE_COOKIES`, `DEV_AUTH_SECRET` (**omit in production**).
+Optional / local-only (not in `wrangler.toml`): `GEOCODE_URL`, `GEOCODE_SEARCH_URL`, `GEOCODE_USER_AGENT`, `FORCE_SECURE_COOKIES`, `DEV_AUTH_SECRET` (**omit in production**). Typed-address forward geocode defaults to Austin, TX (appends `, Austin, TX` when city/state/zip are missing) and biases Nominatim with a metro viewbox unless another place is explicit.
 
 Safe to remove obsolete Pages env vars `CF_KV_NAMESPACE_ID` / `CF_KV_PREVIEW_ID` (KV is the `REQUESTS` binding).
 
@@ -202,7 +202,8 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | POST | `/api/photos/upload` | yes | Upload to R2 (cap-checked) |
 | GET | `/api/photos/:id` | no | Serve image (cache + Class B accounting) |
 | GET | `/api/usage` | admin | Storage / op / email headroom |
-| GET | `/api/geocode` | no | Reverse geocode |
+| GET | `/api/geocode` | no | Reverse (`lat`/`lng`) or forward (`q=`); typed queries default to Austin, TX |
+| — | `/spot/:id` | no | SPA deep link → spot detail (Pages `_redirects`) |
 | POST | `/api/migrate-from-kv` | `MIGRATE_SECRET` | Legacy KV import |
 | GET | `/api/admin/users` | admin | List/search users |
 | PATCH/DELETE | `/api/admin/users/:id` | admin | Role/status or delete |

@@ -1,4 +1,4 @@
-export async function attachPhotos(env, spots) {
+export async function attachPhotos(env, spots, { includeEmails = false } = {}) {
   if (!spots.length) return spots;
 
   const ids = spots.map((s) => s.id);
@@ -25,28 +25,32 @@ export async function attachPhotos(env, spots) {
   }
 
   return spots.map((spot) => ({
-    ...serializeSpot(spot),
+    ...serializeSpot(spot, { includeEmails }),
     photos: bySpot.get(spot.id) || [],
   }));
 }
 
-export function serializeSpot(row) {
+export function serializeSpot(row, { includeEmails = false } = {}) {
+  const person = (id, email, name) => {
+    if (!id) return null;
+    const out = { id, name: name || null };
+    if (includeEmails) out.email = email || null;
+    // Public display label — never email for non-admins
+    out.displayName = name || (includeEmails && email ? email : 'A TreeOneOne neighbor');
+    return out;
+  };
   return {
     id: row.id,
     address: row.address,
     lat: row.lat,
     lng: row.lng,
     description: row.description,
-    notifyEmail: row.notify_email || null,
+    notifyEmail: includeEmails ? row.notify_email || null : undefined,
     status: row.status,
     createdAt: row.created_at,
-    createdBy: row.created_by
-      ? { id: row.created_by, email: row.creator_email || null, name: row.creator_name || null }
-      : null,
+    createdBy: person(row.created_by, row.creator_email, row.creator_name),
     trimmedAt: row.trimmed_at || null,
-    trimmedBy: row.trimmed_by
-      ? { id: row.trimmed_by, email: row.trimmer_email || null, name: row.trimmer_name || null }
-      : null,
+    trimmedBy: person(row.trimmed_by, row.trimmer_email, row.trimmer_name),
   };
 }
 

@@ -1025,9 +1025,147 @@ a {
   margin-top: 16px;
 }
 
+/* Spot detail sheet — full-screen on phones */
+.too-spot-sheet {
+  align-items: stretch;
+}
+
+.too-spot-sheet__panel {
+  display: flex;
+  flex-direction: column;
+  max-height: none;
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+  padding: 0;
+  background: linear-gradient(180deg, var(--green-100), var(--white) 28%);
+  animation: sheet-up 0.28s ease;
+}
+
+.too-spot-sheet__bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: max(10px, var(--safe-t)) 12px 10px;
+  background: rgba(232, 245, 205, 0.94);
+  border-bottom: 2px solid var(--green-200);
+  backdrop-filter: blur(8px);
+}
+
+.too-spot-sheet__bar .too-title {
+  margin: 0;
+  text-align: center;
+  font-size: 1.05rem;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.too-spot-sheet__back,
+.too-spot-sheet__close {
+  position: static;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  background: var(--white);
+  border: 2px solid var(--green-200);
+  display: grid;
+  place-items: center;
+}
+
+.too-spot-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px calc(24px + var(--safe-b));
+}
+
 .too-spot-detail {
   display: grid;
-  gap: 12px;
+  gap: 14px;
+}
+
+.too-spot-detail__map {
+  position: relative;
+  z-index: var(--z-map);
+  isolation: isolate;
+  height: 180px;
+  width: 100%;
+  border-radius: 18px;
+  border: 3px solid var(--green-200);
+  overflow: hidden;
+  background: var(--gray-100);
+}
+
+.too-spot-detail__map .leaflet-container {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.too-spot-detail__map .leaflet-top,
+.too-spot-detail__map .leaflet-bottom {
+  z-index: 1;
+}
+
+.too-spot-detail__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+}
+
+.too-spot-detail__status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.too-spot-detail__status-dot--needs {
+  background: var(--pink-400);
+}
+
+.too-spot-detail__status-dot--trimmed {
+  background: var(--green-400);
+}
+
+.too-spot-detail__dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.too-spot-detail__dl > div {
+  display: grid;
+  gap: 2px;
+}
+
+.too-spot-detail__dl dt {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gray-400);
+}
+
+.too-spot-detail__dl dd {
+  margin: 0;
+  font-size: 0.98rem;
+  color: var(--ink);
+  line-height: 1.35;
 }
 
 .too-spot-detail__photos {
@@ -1039,6 +1177,19 @@ a {
   padding-bottom: 4px;
 }
 
+.too-spot-detail__photos figure {
+  margin: 0;
+}
+
+.too-spot-detail__photos button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
 .too-spot-detail__photos img {
   width: 100%;
   height: 220px;
@@ -1046,6 +1197,54 @@ a {
   border-radius: 18px;
   border: 3px solid var(--green-200);
   background: var(--gray-100);
+}
+
+.too-spot-detail__actions {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.too-spot-detail__admin {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 2px dashed var(--green-200);
+}
+
+.too-lightbox[hidden] {
+  display: none !important;
+}
+
+.too-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 20);
+  display: grid;
+  place-items: center;
+  background: rgba(12, 27, 46, 0.88);
+  padding: 24px;
+}
+
+.too-lightbox__img {
+  max-width: min(960px, 100%);
+  max-height: min(90dvh, 100%);
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.too-lightbox__close {
+  position: absolute;
+  top: max(12px, var(--safe-t));
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 28px;
+  line-height: 1;
+  background: var(--white);
+  border: 2px solid var(--green-200);
 }
 
 /* Add to Home Screen CTA */
@@ -1245,6 +1444,15 @@ a {
     border-bottom: 3px solid var(--green-200);
     padding-bottom: 24px;
     max-height: min(86dvh, 720px);
+  }
+
+  .too-spot-sheet__panel.too-modal__panel {
+    width: min(640px, calc(100% - 40px));
+    height: auto;
+    max-height: min(88dvh, 800px);
+    border-radius: 28px;
+    border: 3px solid var(--green-200);
+    padding: 0;
   }
 }
 
@@ -1466,6 +1674,39 @@ a {
     padding: 24px 24px 28px;
     max-height: min(86dvh, 740px);
     animation: fade-in 0.2s ease;
+  }
+
+  /* Spot detail: wider dialog beside the desktop map chrome */
+  .too-spot-sheet {
+    align-items: center;
+    justify-items: center;
+    padding: 24px;
+  }
+
+  .too-spot-sheet__panel.too-modal__panel {
+    width: min(720px, calc(100% - 48px));
+    height: auto;
+    max-height: min(90dvh, 860px);
+    border-radius: 28px;
+    border: 3px solid var(--green-200);
+    padding: 0;
+    animation: fade-in 0.2s ease;
+  }
+
+  .too-spot-sheet__bar {
+    border-radius: 25px 25px 0 0;
+    padding-top: 12px;
+  }
+
+  .too-spot-detail__map {
+    height: 220px;
+  }
+
+  .too-spot-detail__photos {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-columns: unset;
+    overflow: visible;
   }
 
   .too-a2hs-banner {

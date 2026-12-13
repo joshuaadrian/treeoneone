@@ -1,5 +1,5 @@
 import { createAdminController } from './admin.js';
-import { AUSTIN, isFarFromAustin } from './austin.js';
+import { AUSTIN, distanceKm, isFarFromAustin, withAustinDefault } from './austin.js';
 import {
   GEO_DENIED_HINT,
   GEO_UNAVAILABLE_HINT,
@@ -23,10 +23,16 @@ const state = {
   draftMarker: null,
   submitMap: null,
   submitMarker: null,
+  detailMap: null,
+  detailMarker: null,
   mapFilter: 'needs_trimming',
   pendingPhotos: [],
   trimPhoto: null,
   activeSpotId: null,
+  /** Last known GPS from this session (never prompts). */
+  userCoords: null,
+  closingSpotFromUi: false,
+  addressGeocodeSeq: 0,
   page: { limit: 50, offset: 0, total: 0, hasMore: false },
   limits: { maxPhotosPerSpot: 4, maxUploadBytes: 600 * 1024 },
   usage: null,
@@ -83,7 +89,7 @@ function formatDate(iso) {
   }
 }
 
-function setView(name) {
+function setView(name, { updateUrl = true } = {}) {
   if (name === 'admin' && admin && !admin.isAdminUser(state.user)) {
     name = 'account';
   }
@@ -108,7 +114,17 @@ function setView(name) {
     refreshGeoPermissionHint();
   }
   if (name === 'admin') admin?.onEnterAdmin();
-  history.replaceState(null, '', `#${name}`);
+  if (updateUrl) {
+    if (location.pathname.startsWith('/spot/') && state.activeSpotId) {
+      destroyDetailMap();
+      closeLightbox();
+      const sheet = $('#spotSheet');
+      if (sheet) sheet.hidden = true;
+      state.activeSpotId = null;
+      state.trimPhoto = null;
+    }
+    history.replaceState(null, '', `/#${name}`);
+  }
   // Keep A2HS banner in sync with the active view (map/list only)
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
@@ -427,55 +443,243 @@ function focusSpotOnMap(spotId, { open = false } = {}) {
   if (open) openSpot(spotId);
 }
 
-async function openSpot(id) {
+function spotPath(id) {
+  return `/spot/${encodeURIComponent(id)}`;
+}
+
+function parseSpotIdFromLocation() {
+  const pathMatch = location.pathname.match(/^\/spot\/([^/]+)\/?$/);
+  if (pathMatch) return decodeURIComponent(pathMatch[1]);
+  const params = new URLSearchParams(location.search);
+  if (params.get('spot')) return params.get('spot');
+  const fromHash = location.hash.match(/(?:[?#&]|^#)(?:.*[?&])?spot=([^&]+)/);
+  if (fromHash) return decodeURIComponent(fromHash[1]);
+  const hashSpot = location.hash.match(/^#spot[=/]([^&]+)/);
+  if (hashSpot) return decodeURIComponent(hashSpot[1]);
+  return null;
+}
+
+function personLabel(person) {
+  if (!person) return 'Unknown';
+  return person.displayName || person.name || 'A TreeOneOne neighbor';
+}
+
+function formatDistanceAway(spot) {
+  const coords = state.userCoords;
+  if (!coords || spot.lat == null || spot.lng == null) return null;
+  const km = distanceKm(coords.lat, coords.lng, Number(spot.lat), Number(spot.lng));
+  if (!Number.isFinite(km)) return null;
+  if (km < 0.1) return 'Under 100 m away';
+  if (km < 1.6) return `${Math.round(km * 1000)} m away`;
+  const miles = km * 0.621371;
+  return miles < 10 ? `${miles.toFixed(1)} mi away` : `${Math.round(miles)} mi away`;
+}
+
+/** Use already-granted location only — never triggers a permission prompt. */
+async function refreshUserCoordsIfGranted() {
+  if (state.userCoords) return state.userCoords;
+  const permission = await queryGeolocationPermission();
+  if (permission !== 'granted' || !navigator.geolocation) return null;
+  try {
+    const pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: false,
+        timeout: 4_000,
+        maximumAge: 300_000,
+      });
+    });
+    state.userCoords = {
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+    };
+    return state.userCoords;
+  } catch {
+    return null;
+  }
+}
+
+function destroyDetailMap() {
+  if (state.detailMap) {
+    state.detailMap.remove();
+    state.detailMap = null;
+    state.detailMarker = null;
+  }
+}
+
+function initDetailMap(spot) {
+  destroyDetailMap();
+  const el = $('#spotDetailMap');
+  if (!el || typeof L === 'undefined') return;
+  if (spot.lat == null || spot.lng == null) {
+    el.innerHTML = '<p class="too-hint" style="padding:16px">No map coordinates for this spot.</p>';
+    return;
+  }
+  const map = L.map(el, {
+    zoomControl: false,
+    attributionControl: false,
+    dragging: !window.matchMedia('(pointer: coarse)').matches,
+    scrollWheelZoom: false,
+  }).setView([spot.lat, spot.lng], 16);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+  }).addTo(map);
+  const marker = L.marker([spot.lat, spot.lng], { icon: pinIcon(spot.status) }).addTo(map);
+  state.detailMap = map;
+  state.detailMarker = marker;
+  requestAnimationFrame(() => map.invalidateSize());
+  setTimeout(() => map.invalidateSize(), 80);
+}
+
+function openLightbox(url, alt) {
+  const box = $('#photoLightbox');
+  const img = $('#photoLightboxImg');
+  if (!box || !img) return;
+  img.src = url;
+  img.alt = alt || 'Spot photo';
+  box.hidden = false;
+}
+
+function closeLightbox() {
+  const box = $('#photoLightbox');
+  const img = $('#photoLightboxImg');
+  if (box) box.hidden = true;
+  if (img) {
+    img.removeAttribute('src');
+    img.alt = '';
+  }
+}
+
+function photoFigures(spot) {
+  const photos = spot.photos || [];
+  const ordered = [
+    ...photos.filter((p) => p.kind === 'before'),
+    ...photos.filter((p) => p.kind === 'after'),
+    ...photos.filter((p) => p.kind !== 'before' && p.kind !== 'after'),
+  ];
+  if (!ordered.length) return '<p class="too-hint">No photos</p>';
+  return ordered
+    .map((p) => {
+      const label = p.kind === 'after' ? 'After' : p.kind === 'before' ? 'Before' : p.kind;
+      return `<figure>
+        <button type="button" data-photo-url="${escapeHtml(p.url)}" data-photo-alt="${escapeHtml(label)} photo" aria-label="View ${escapeHtml(label)} photo full size">
+          <img src="${escapeHtml(p.url)}" alt="${escapeHtml(label)} photo" loading="lazy">
+        </button>
+        <figcaption class="too-hint">${escapeHtml(label)}</figcaption>
+      </figure>`;
+    })
+    .join('');
+}
+
+function trimActionsHtml(spot) {
+  if (spot.status === 'trimmed') {
+    return `<p class="too-hint">Already marked trimmed${
+      spot.trimmedAt ? ` on ${escapeHtml(formatDate(spot.trimmedAt))}` : ''
+    }${
+      spot.trimmedBy ? ` by ${escapeHtml(personLabel(spot.trimmedBy))}` : ''
+    }.</p>`;
+  }
+  if (!state.user) {
+    return `<div class="too-gate"><p>Sign in to mark this spot trimmed.</p><button type="button" class="too-btn too-btn--primary" data-nav="account" data-close-sheet>Sign in</button></div>`;
+  }
+  return `
+    <div class="too-field">
+      <span class="too-label">After photo <span class="optional">(encouraged)</span></span>
+      <label class="too-photo-add">
+        <input type="file" id="trimPhotoInput" accept="image/*" capture="environment">
+        <span>+ Add after photo</span>
+      </label>
+      <div id="trimPhotoPreview" class="too-photo-previews"></div>
+    </div>
+    <button type="button" class="too-btn too-btn--primary too-btn--block" id="trimBtn">Mark trimmed</button>
+    <p id="trimStatus" class="too-hint" aria-live="polite"></p>
+  `;
+}
+
+function adminActionsHtml(spot) {
+  if (state.user?.role !== 'super_admin') return '';
+  return `
+    <div class="too-spot-detail__admin" data-admin-actions>
+      <p class="too-hint">Super admin</p>
+      <button type="button" class="too-btn too-btn--outline too-btn--block" id="adminEditAddressBtn">Edit address</button>
+      ${
+        spot.status === 'needs_trimming'
+          ? `<button type="button" class="too-btn too-btn--outline too-btn--block" id="adminMarkTrimmedBtn">Mark trimmed (admin)</button>`
+          : `<button type="button" class="too-btn too-btn--outline too-btn--block" id="adminReopenBtn">Reopen as needs trimming</button>`
+      }
+      <button type="button" class="too-btn too-btn--danger too-btn--block" id="adminDeleteSpotBtn">Delete spot</button>
+    </div>
+  `;
+}
+
+async function openSpot(id, { pushUrl = true } = {}) {
   state.activeSpotId = id;
+  await refreshUserCoordsIfGranted();
+
   const { spot } = await api(`/api/spots/${id}`);
   const sheet = $('#spotSheet');
   const body = $('#spotSheetBody');
-  $('#spotSheetTitle').textContent = spot.address;
+  const title = spot.address || 'Spot';
+  $('#spotSheetTitle').textContent = title;
+  $('#spotSheetTitle').title = title;
 
-  const photos = (spot.photos || [])
-    .map(
-      (p) =>
-        `<figure><img src="${p.url}" alt="${p.kind} photo"><figcaption class="too-hint">${p.kind}</figcaption></figure>`
-    )
-    .join('');
+  const statusLabel = spot.status === 'trimmed' ? 'Trimmed' : 'Needs trimming';
+  const statusClass = spot.status === 'trimmed' ? 'trimmed' : 'needs';
+  const distance = formatDistanceAway(spot);
 
-  const trimBlock =
-    spot.status === 'needs_trimming'
-      ? state.user
-        ? `
-        <div class="too-field">
-          <span class="too-label">After photo <span class="optional">(encouraged)</span></span>
-          <label class="too-photo-add">
-            <input type="file" id="trimPhotoInput" accept="image/*" capture="environment">
-            <span>+ Add after photo</span>
-          </label>
-          <div id="trimPhotoPreview" class="too-photo-previews"></div>
-        </div>
-        <button type="button" class="too-btn too-btn--primary too-btn--block" id="trimBtn">Mark trimmed</button>
-        <p id="trimStatus" class="too-hint" aria-live="polite"></p>
-      `
-        : `<div class="too-gate"><p>Sign in to mark this spot trimmed.</p><button type="button" class="too-btn too-btn--primary" data-nav="account" data-close-sheet>Sign in</button></div>`
-      : `<p class="too-hint">Trimmed ${formatDate(spot.trimmedAt)}${
-          spot.trimmedBy?.name || spot.trimmedBy?.email
-            ? ` by ${escapeHtml(spot.trimmedBy.name || spot.trimmedBy.email)}`
-            : ''
-        }</p>`;
+  const rows = [
+    ['Address', escapeHtml(spot.address || '—')],
+    ['Status', escapeHtml(statusLabel)],
+    ['Reported', escapeHtml(formatDate(spot.createdAt) || '—')],
+    ['Reported by', escapeHtml(personLabel(spot.createdBy))],
+  ];
+  if (spot.description) rows.push(['Notes', escapeHtml(spot.description)]);
+  if (spot.status === 'trimmed') {
+    rows.push(['Trimmed', escapeHtml(formatDate(spot.trimmedAt) || '—')]);
+    rows.push(['Trimmed by', escapeHtml(personLabel(spot.trimmedBy))]);
+  }
+  if (distance) rows.push(['Distance', escapeHtml(distance)]);
+  if (state.user?.role === 'super_admin' && spot.notifyEmail) {
+    rows.push(['Notify email', escapeHtml(spot.notifyEmail)]);
+  }
 
   body.innerHTML = `
     <div class="too-spot-detail">
-      <p class="too-spot__meta">${formatDate(spot.createdAt)} · ${
-        spot.status === 'trimmed' ? 'Trimmed' : 'Needs trimming'
-      }</p>
-      ${spot.description ? `<p>${escapeHtml(spot.description)}</p>` : ''}
-      <div class="too-spot-detail__photos">${photos || '<p class="too-hint">No photos</p>'}</div>
-      ${trimBlock}
+      <div id="spotDetailMap" class="too-spot-detail__map" role="img" aria-label="Map of this spot"></div>
+      <p class="too-spot-detail__status">
+        <span class="too-spot-detail__status-dot too-spot-detail__status-dot--${statusClass}" aria-hidden="true"></span>
+        ${escapeHtml(statusLabel)}
+      </p>
+      <div class="too-spot-detail__photos">${photoFigures(spot)}</div>
+      <dl class="too-spot-detail__dl">
+        ${rows
+          .map(
+            ([dt, dd]) => `<div><dt>${escapeHtml(dt)}</dt><dd>${dd}</dd></div>`
+          )
+          .join('')}
+      </dl>
+      <div class="too-spot-detail__actions">
+        ${trimActionsHtml(spot)}
+        ${adminActionsHtml(spot)}
+      </div>
     </div>
   `;
 
   sheet.hidden = false;
   state.trimPhoto = null;
+  initDetailMap(spot);
+
+  if (pushUrl) {
+    const path = spotPath(id);
+    if (location.pathname !== path) {
+      history.pushState({ spotId: id }, '', path);
+    } else {
+      history.replaceState({ spotId: id }, '', path);
+    }
+  }
+
+  body.querySelectorAll('[data-photo-url]').forEach((btn) => {
+    btn.addEventListener('click', () => openLightbox(btn.dataset.photoUrl, btn.dataset.photoAlt));
+  });
 
   const trimInput = $('#trimPhotoInput');
   if (trimInput) {
@@ -493,10 +697,7 @@ async function openSpot(id) {
     });
   }
 
-  const trimBtn = $('#trimBtn');
-  if (trimBtn) {
-    trimBtn.addEventListener('click', () => markTrimmed(spot.id));
-  }
+  $('#trimBtn')?.addEventListener('click', () => markTrimmed(spot.id));
 
   body.querySelectorAll('[data-nav]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -504,20 +705,137 @@ async function openSpot(id) {
       setView(el.dataset.nav);
     });
   });
+
+  wireSpotAdminActions(spot);
+
+  sheet.querySelector('.too-spot-sheet__panel')?.focus?.();
 }
 
-function closeSheet() {
-  $('#spotSheet').hidden = true;
+function wireSpotAdminActions(spot) {
+  if (state.user?.role !== 'super_admin') return;
+
+  $('#adminEditAddressBtn')?.addEventListener('click', async () => {
+    const next = prompt('Address', spot.address);
+    if (next == null || !next.trim()) return;
+    try {
+      await api(`/api/admin/spots/${spot.id}`, {
+        method: 'PATCH',
+        body: { address: withAustinDefault(next.trim()) },
+      });
+      toast('Spot updated');
+      await Promise.all([refreshSpots(), refreshMapSpots()]);
+      openSpot(spot.id, { pushUrl: false });
+    } catch (err) {
+      toast(err.message || 'Update failed');
+    }
+  });
+
+  $('#adminMarkTrimmedBtn')?.addEventListener('click', async () => {
+    try {
+      await api(`/api/admin/spots/${spot.id}`, {
+        method: 'PATCH',
+        body: { status: 'trimmed' },
+      });
+      toast('Marked trimmed');
+      await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
+      openSpot(spot.id, { pushUrl: false });
+    } catch (err) {
+      toast(err.message || 'Failed');
+    }
+  });
+
+  $('#adminReopenBtn')?.addEventListener('click', async () => {
+    try {
+      await api(`/api/admin/spots/${spot.id}`, {
+        method: 'PATCH',
+        body: { status: 'needs_trimming' },
+      });
+      toast('Reopened');
+      await Promise.all([refreshSpots(), refreshMapSpots()]);
+      openSpot(spot.id, { pushUrl: false });
+    } catch (err) {
+      toast(err.message || 'Failed');
+    }
+  });
+
+  $('#adminDeleteSpotBtn')?.addEventListener('click', async () => {
+    if (!confirm('Delete this spot and all its photos from R2?')) return;
+    try {
+      await api(`/api/admin/spots/${spot.id}`, { method: 'DELETE' });
+      toast('Spot deleted');
+      closeSheet();
+      await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
+    } catch (err) {
+      toast(err.message || 'Delete failed');
+    }
+  });
+}
+
+function closeSheet({ fromPopstate = false } = {}) {
+  destroyDetailMap();
+  closeLightbox();
+  const sheet = $('#spotSheet');
+  if (sheet) sheet.hidden = true;
+  const wasSpot = state.activeSpotId;
   state.activeSpotId = null;
   state.trimPhoto = null;
+
+  if (fromPopstate || !wasSpot) return;
+  if (location.pathname.startsWith('/spot/')) {
+    state.closingSpotFromUi = true;
+    const fallback = '/#map';
+    if (history.state?.spotId) {
+      history.back();
+      // If back doesn't leave /spot/ (no history), replace shortly
+      setTimeout(() => {
+        if (location.pathname.startsWith('/spot/')) {
+          history.replaceState(null, '', fallback);
+        }
+        state.closingSpotFromUi = false;
+      }, 50);
+    } else {
+      history.replaceState(null, '', fallback);
+      state.closingSpotFromUi = false;
+    }
+  }
+}
+
+function handleSpotRouting() {
+  window.addEventListener('popstate', () => {
+    if (state.closingSpotFromUi) {
+      state.closingSpotFromUi = false;
+      return;
+    }
+    const spotId = parseSpotIdFromLocation();
+    if (spotId) {
+      openSpot(spotId, { pushUrl: false }).catch(() => toast('Could not open that spot'));
+    } else if (state.activeSpotId) {
+      closeSheet({ fromPopstate: true });
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!$('#photoLightbox')?.hidden) {
+        closeLightbox();
+        return;
+      }
+      if (!$('#spotSheet')?.hidden) closeSheet();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close-lightbox]')) closeLightbox();
+    if (e.target === $('#photoLightbox')) closeLightbox();
+  });
 }
 
 async function markTrimmed(spotId) {
   const status = $('#trimStatus');
   const btn = $('#trimBtn');
   try {
-    btn.disabled = true;
-    status.textContent = 'Saving…';
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = 'Saving…';
     let afterPhotoId = null;
     if (state.trimPhoto) {
       afterPhotoId = await uploadPhoto(state.trimPhoto, 'after');
@@ -530,7 +848,7 @@ async function markTrimmed(spotId) {
     closeSheet();
     await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
   } catch (err) {
-    status.textContent = err.message || 'Could not mark trimmed';
+    if (status) status.textContent = err.message || 'Could not mark trimmed';
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -679,6 +997,7 @@ function applyPermissionDeniedUi() {
 async function applyGpsSuccess(pos) {
   const { latitude: lat, longitude: lng } = pos.coords;
   const acc = accuracyLabel(pos.coords);
+  state.userCoords = { lat, lng };
   $('#lat').value = String(lat);
   $('#lng').value = String(lng);
   placeDraftPin(lat, lng);
@@ -916,8 +1235,72 @@ function wireAuth() {
   });
 }
 
+async function geocodeTypedAddress({ force = false } = {}) {
+  const input = $('#address');
+  const status = $('#geoStatus');
+  if (!input || !status) return null;
+  const raw = input.value.trim();
+  if (raw.length < 3) return null;
+
+  const assumed = withAustinDefault(raw);
+  if (assumed !== raw) {
+    status.textContent = `Assuming Austin — searching “${assumed}”…`;
+  } else {
+    status.textContent = 'Looking up that address…';
+  }
+
+  const seq = ++state.addressGeocodeSeq;
+  try {
+    const data = await api(`/api/geocode?q=${encodeURIComponent(raw)}`);
+    if (seq !== state.addressGeocodeSeq) return null;
+    if (data?.lat == null || data?.lng == null) {
+      status.textContent = assumed !== raw
+        ? `No match for “${assumed}”. Try a fuller street address.`
+        : 'No match for that address. Try adding a street number.';
+      return null;
+    }
+    $('#lat').value = String(data.lat);
+    $('#lng').value = String(data.lng);
+    placeDraftPin(data.lat, data.lng);
+    if (force && data.address && input.value.trim() === raw) {
+      input.value = data.address;
+    }
+    status.textContent = isFarFromAustin(data.lat, data.lng)
+      ? `Pinned${data.address ? ` at ${data.address}` : ''} — looks outside the Austin area.`
+      : `Pinned${data.address ? ` near ${data.address}` : ' in Austin'}.`;
+    return data;
+  } catch (err) {
+    if (seq !== state.addressGeocodeSeq) return null;
+    status.textContent = err.message || 'Could not look up that address.';
+    return null;
+  }
+}
+
+function wireAddressGeocode() {
+  const input = $('#address');
+  if (!input) return;
+  let timer;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const raw = input.value.trim();
+    if (raw.length < 3) return;
+    const assumed = withAustinDefault(raw);
+    if (assumed !== raw) {
+      $('#geoStatus').textContent = `Will search as “${assumed}”`;
+    }
+    timer = setTimeout(() => {
+      geocodeTypedAddress();
+    }, 500);
+  });
+  input.addEventListener('change', () => {
+    clearTimeout(timer);
+    geocodeTypedAddress({ force: true });
+  });
+}
+
 function wireSubmit() {
   $('#useLocationBtn').addEventListener('click', useLocation);
+  wireAddressGeocode();
 
   $('#photoInput').addEventListener('change', async (e) => {
     const files = [...(e.target.files || [])];
@@ -953,22 +1336,32 @@ function wireSubmit() {
       return;
     }
 
-    const latVal = $('#lat').value ? Number($('#lat').value) : null;
-    const lngVal = $('#lng').value ? Number($('#lng').value) : null;
-    if (
-      Number.isFinite(latVal) &&
-      Number.isFinite(lngVal) &&
-      isFarFromAustin(latVal, lngVal) &&
-      !window.confirm(
-        'This spot looks pretty far from Austin, TX. TreeOneOne is built for Austin — submit anyway?'
-      )
-    ) {
-      status.textContent = 'Submission cancelled. Adjust the location if needed.';
-      return;
-    }
-
     try {
       btn.disabled = true;
+
+      let latVal = $('#lat').value ? Number($('#lat').value) : null;
+      let lngVal = $('#lng').value ? Number($('#lng').value) : null;
+      if (!Number.isFinite(latVal) || !Number.isFinite(lngVal)) {
+        status.textContent = 'Looking up address…';
+        const geo = await geocodeTypedAddress({ force: true });
+        latVal = geo?.lat ?? null;
+        lngVal = geo?.lng ?? null;
+        if (!Number.isFinite(latVal) || !Number.isFinite(lngVal)) {
+          status.textContent = 'Could not place that address on the map. Check the street and try again.';
+          return;
+        }
+      }
+
+      if (
+        isFarFromAustin(latVal, lngVal) &&
+        !window.confirm(
+          'This spot looks pretty far from Austin, TX. TreeOneOne is built for Austin — submit anyway?'
+        )
+      ) {
+        status.textContent = 'Submission cancelled. Adjust the location if needed.';
+        return;
+      }
+
       status.textContent = 'Uploading photos…';
       const photoIds = [];
       for (const item of state.pendingPhotos) {
@@ -978,11 +1371,11 @@ function wireSubmit() {
       const created = await api('/api/spots', {
         method: 'POST',
         body: {
-          address: $('#address').value.trim(),
+          address: withAustinDefault($('#address').value.trim()),
           description: $('#description').value.trim() || null,
           notifyEmail: $('#notifyEmail').value.trim() || null,
-          lat: $('#lat').value || null,
-          lng: $('#lng').value || null,
+          lat: latVal,
+          lng: lngVal,
           photoIds,
         },
       });
@@ -996,7 +1389,7 @@ function wireSubmit() {
       $('#lat').value = '';
       $('#lng').value = '';
       clearDraftPin();
-      $('#geoStatus').textContent = 'Austin, TX — use your location or type an address.';
+      $('#geoStatus').textContent = 'Austin, TX — use your location or type a street address.';
       status.textContent = '';
       toast('Spot submitted — thank you!');
       await Promise.all([refreshSpots(), refreshMapSpots(), refreshUsage()]);
@@ -1047,15 +1440,17 @@ async function boot() {
   wireListFilters();
   wireAuth();
   wireSubmit();
+  handleSpotRouting();
   initInstallCta({ toast });
   const notifications = initNotifications({ api, toast, $, state });
   initMap();
   registerSw();
   handleAuthQuery();
 
-  const initial = (location.hash || '#map').replace('#', '').split('?')[0];
+  const deepSpotId = parseSpotIdFromLocation();
+  const initial = (location.hash || '#map').replace(/^#/, '').split('?')[0].split('&')[0];
   const allowed = ['map', 'list', 'submit', 'account', 'admin'];
-  setView(allowed.includes(initial) ? initial : 'map');
+  setView(allowed.includes(initial) ? initial : 'map', { updateUrl: !deepSpotId });
 
   try {
     await refreshUser();
@@ -1072,10 +1467,21 @@ async function boot() {
   }
 
   await notifications.refresh();
+  await refreshUserCoordsIfGranted();
 
-  handleNotificationDeepLink({ openSpot, setView, toast });
+  handleNotificationDeepLink({ openSpot, setView, toast, parseSpotIdFromLocation });
 
-  if (initial === 'admin' && admin.isAdminUser(state.user)) {
+  if (deepSpotId) {
+    try {
+      await openSpot(deepSpotId, { pushUrl: false });
+      history.replaceState({ spotId: deepSpotId }, '', spotPath(deepSpotId));
+    } catch {
+      toast('Could not open that spot');
+      history.replaceState(null, '', '/#map');
+    }
+  }
+
+  if (initial === 'admin' && admin.isAdminUser(state.user) && !deepSpotId) {
     setView('admin');
   }
 }

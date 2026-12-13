@@ -103,10 +103,10 @@
               <label for="address">Address</label>
               <button type="button" class="too-linkish" id="useLocationBtn">Use my location</button>
             </div>
-            <input type="text" id="address" name="address" required placeholder="Austin street address" autocomplete="street-address">
+            <input type="text" id="address" name="address" required placeholder="Street address in Austin" autocomplete="street-address">
             <input type="hidden" id="lat" name="lat">
             <input type="hidden" id="lng" name="lng">
-            <p id="geoStatus" class="too-hint" aria-live="polite">Austin, TX — use your location or type an address.</p>
+            <p id="geoStatus" class="too-hint" aria-live="polite">Austin, TX — use your location or type a street address.</p>
             <div id="submitMap" class="too-submit-map" role="img" aria-label="Location preview map"></div>
           </div>
 
@@ -297,14 +297,30 @@
     </section>
   </main>
 
-  <!-- Spot detail / trim sheet -->
-  <div id="spotSheet" class="too-modal" hidden>
+  <!-- Spot detail (mobile full-screen sheet / desktop dialog) -->
+  <div id="spotSheet" class="too-modal too-spot-sheet" hidden>
     <div class="too-modal__backdrop" data-close-sheet></div>
-    <div class="too-modal__panel" role="dialog" aria-modal="true" aria-labelledby="spotSheetTitle">
-      <button type="button" class="too-modal__close" data-close-sheet aria-label="Close">×</button>
-      <h2 id="spotSheetTitle" class="too-title too-title--sm">Spot</h2>
-      <div id="spotSheetBody"></div>
+    <div
+      class="too-modal__panel too-spot-sheet__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="spotSheetTitle"
+      tabindex="-1"
+    >
+      <header class="too-spot-sheet__bar">
+        <button type="button" class="too-spot-sheet__back" data-close-sheet aria-label="Back">
+          ←
+        </button>
+        <h2 id="spotSheetTitle" class="too-title too-title--sm">Spot</h2>
+        <button type="button" class="too-modal__close too-spot-sheet__close" data-close-sheet aria-label="Close">×</button>
+      </header>
+      <div id="spotSheetBody" class="too-spot-sheet__body"></div>
     </div>
+  </div>
+
+  <div id="photoLightbox" class="too-lightbox" hidden>
+    <button type="button" class="too-lightbox__close" data-close-lightbox aria-label="Close photo">×</button>
+    <img id="photoLightboxImg" class="too-lightbox__img" alt="">
   </div>
 
   <!-- Add to Home Screen guide -->

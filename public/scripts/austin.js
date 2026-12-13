@@ -11,7 +11,46 @@ export const AUSTIN = {
    * Submissions beyond this are allowed but warned.
    */
   softRadiusKm: 60,
+  viewbox: '-98.2,30.05,-97.3,30.65',
 };
+
+/**
+ * If the typed address has no city/state/zip, append Austin, TX.
+ * Respects inputs that already name Austin or another place.
+ */
+export function withAustinDefault(address) {
+  const s = String(address || '').trim();
+  if (!s) return s;
+  if (/\bAustin\b/i.test(s)) return s;
+  if (/\b\d{5}(-\d{4})?\b/.test(s)) return s;
+  if (/,\s*[A-Za-z.]{2,}\s*,\s*[A-Z]{2}\b/i.test(s)) return s;
+  if (/,\s*[A-Z]{2}(\s+\d{5})?\s*$/i.test(s)) return s;
+  if (
+    /\b(TX|Texas|CA|California|NY|New York|FL|Florida|WA|Washington|OR|Oregon|CO|Colorado|IL|Illinois|GA|Georgia|NC|SC|AZ|NV|NM|OK|LA|AR|TN|MO|MN|WI|MI|OH|PA|MA|NJ|VA|MD|DC)\b/i.test(
+      s
+    ) &&
+    !/\bAustin\b/i.test(s)
+  ) {
+    return s;
+  }
+  const parts = s.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const last = parts[parts.length - 1];
+    if (!/^(TX|Texas)$/i.test(last) && !/\d/.test(last) && last.length > 2) {
+      return s;
+    }
+  }
+  return `${s}, Austin, TX`;
+}
+
+export function isAustinBiasedQuery(original, normalized) {
+  const o = String(original || '').trim();
+  const n = String(normalized || '').trim();
+  if (/\bAustin\b/i.test(o)) return true;
+  if (n !== o && /,\s*Austin,\s*TX$/i.test(n)) return true;
+  if (!/,\s*[A-Z]{2}\b/i.test(o) && !/\b\d{5}\b/.test(o)) return true;
+  return false;
+}
 
 /** Approximate distance between two WGS84 points (km). */
 export function distanceKm(lat1, lng1, lat2, lng2) {

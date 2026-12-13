@@ -189,7 +189,7 @@ export async function notifySpotTrimmed(env, { spot, actorUserId }) {
     body: spot.address
       ? `Your TreeOneOne spot at ${spot.address} was marked trimmed.`
       : 'Your reported spot was marked trimmed.',
-    url: `/#map?spot=${encodeURIComponent(spot.id)}`,
+    url: `/spot/${encodeURIComponent(spot.id)}`,
     spotId: spot.id,
     type: 'trimmed',
   });
@@ -238,7 +238,7 @@ export async function notifyNewSpot(env, { spot, actorUserId }) {
   return fanOut(env, [...recipients], {
     title: 'New TreeOneOne spot',
     body: spot.address || 'A new branch spot was reported in Austin.',
-    url: `/#map?spot=${encodeURIComponent(spot.id)}`,
+    url: `/spot/${encodeURIComponent(spot.id)}`,
     spotId: spot.id,
     type: 'new_spot',
   });

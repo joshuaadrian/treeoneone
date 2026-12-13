@@ -1,0 +1,2 @@
+# SPA deep links for shareable spot URLs
+/spot/*  /index.html  200

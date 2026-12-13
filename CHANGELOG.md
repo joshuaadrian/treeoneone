@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.8] - 2026-12-13
+
+### Added
+
+- Spot detail view (TOO-9): map pin (trimmed / needs-trimming colors), before/after photos with full-size lightbox, address/notes/status/dates/reporter/trimmer (display name only for non-admins), distance when location already granted, mark-trimmed + super-admin actions
+- Shareable deep links at `/spot/<id>` (`public/_redirects` + service worker); browser Back closes the sheet; push notifications open the same path
+- Forward geocode: `GET /api/geocode?q=` appends `, Austin, TX` when city/state/zip missing, Nominatim viewbox/bounded bias for Austin; submit form looks up typed addresses the same way
+
+### Changed
+
+- Address placeholder “Street address in Austin”; client assumes Austin before geocoding; spot create normalizes address server-side
+- Public spot list/detail omit emails unless the viewer is an admin
+
 ## [2.0.7] - 2026-12-13
 
 ### Changed

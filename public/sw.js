@@ -44,6 +44,8 @@ function isNavigationOrHtml(request, url) {
   if (request.destination === 'document') return true;
   const path = url.pathname;
   if (path === '/' || path === '/index.html') return true;
+  // Shareable spot deep links — treat as SPA shell
+  if (path === '/spot' || path.startsWith('/spot/')) return true;
   const accept = request.headers.get('Accept') || '';
   if (accept.includes('text/html')) return true;
   return false;
@@ -64,8 +66,8 @@ async function networkFirst(request) {
   } catch {
     const cached = await cache.match(request);
     if (cached) return cached;
-    // Offline fallback for navigations
-    if (request.mode === 'navigate') {
+    // Offline fallback for navigations + /spot/* deep links
+    if (request.mode === 'navigate' || isNavigationOrHtml(request, new URL(request.url))) {
       return (await cache.match('/index.html')) || (await cache.match('/'));
     }
     throw new Error('offline');
@@ -142,7 +144,9 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       badge: '/icons/favicon-32x32.png',
       data: {
-        url: data.url || (data.spotId ? `/#map?spot=${encodeURIComponent(data.spotId)}` : '/#map'),
+        url:
+          data.url ||
+          (data.spotId ? `/spot/${encodeURIComponent(data.spotId)}` : '/#map'),
         spotId: data.spotId || null,
         type: data.type || null,
       },
@@ -155,7 +159,7 @@ self.addEventListener('notificationclick', (event) => {
   const target =
     event.notification?.data?.url ||
     (event.notification?.data?.spotId
-      ? `/#map?spot=${encodeURIComponent(event.notification.data.spotId)}`
+      ? `/spot/${encodeURIComponent(event.notification.data.spotId)}`
       : '/#map');
   const abs = new URL(target, self.location.origin).href;
 

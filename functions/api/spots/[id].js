@@ -1,3 +1,4 @@
+import { getSessionUser, isAdminRole } from '../../lib/auth.js';
 import { attachPhotos, SPOT_SELECT } from '../../lib/spots.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../lib/response.js';
 
@@ -16,7 +17,9 @@ export async function onRequestGet(context) {
       return errorResponse(request, env, 'Spot not found', 404);
     }
 
-    const [spot] = await attachPhotos(env, [row]);
+    const user = await getSessionUser(env, request);
+    const includeEmails = isAdminRole(user?.role);
+    const [spot] = await attachPhotos(env, [row], { includeEmails });
     return jsonWithCors(request, env, { spot });
   } catch (error) {
     console.error('get spot error', error);
