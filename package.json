@@ -1,23 +1,17 @@
 {
   "name": "treeoneone",
-  "version": "1.0.0",
-  "description": "Tree maintenance request system",
+  "version": "2.0.0",
+  "private": true,
+  "description": "TreeOneOne — mobile-first branch-trimming map on Cloudflare Pages",
   "scripts": {
-    "dev": "wrangler pages dev .",
-    "deploy": "wrangler pages deploy .",
-    "build": "NODE_ENV=production webpack --progress --config=node_modules/laravel-mix/setup/webpack.config.js"
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler pages dev dist --local --persist-to .wrangler/state",
+    "deploy": "npm run build && wrangler pages deploy dist",
+    "db:migrate:local": "wrangler d1 migrations apply treeoneone_db --local --persist-to .wrangler/state",
+    "db:migrate:remote": "wrangler d1 migrations apply treeoneone_db --remote",
+    "test:smoke": "node scripts/smoke-local.mjs"
   },
   "devDependencies": {
-    "autoprefixer": "^10.4.21",
-    "browser-sync": "^2.29.3",
-    "browser-sync-webpack-plugin": "^2.3.0",
-    "laravel-mix": "^6.0.49",
-    "laravel-mix-polyfill": "^3.0.1",
-    "sass": "^1.86.3",
-    "sass-loader": "^16.0.5",
     "wrangler": "^4.12.0"
-  },
-  "dependencies": {
-    "resend": "^4.6.0"
   }
 }

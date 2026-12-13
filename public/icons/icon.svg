@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TreeOneOne">
+  <rect width="512" height="512" rx="96" fill="#e3faba"/>
+  <g fill="#231f20">
+    <path d="M256 72c18 42 38 74 38 118 0 54-34 94-38 98-4-4-38-44-38-98 0-44 20-76 38-118z"/>
+    <path d="M188 168c-8 28-28 62-52 78 8 6 34 22 58 18 6-28 18-58 28-78-10-8-24-14-34-18z"/>
+    <path d="M324 168c8 28 28 62 52 78-8 6-34 22-58 18-6-28-18-58-28-78 10-8 24-14 34-18z"/>
+    <rect x="236" y="286" width="40" height="120" rx="12" fill="#83c30c"/>
+    <ellipse cx="256" cy="420" rx="92" ry="24" fill="#c6eb83"/>
+  </g>
+  <circle cx="168" cy="360" r="18" fill="#b24d81"/>
+  <circle cx="344" cy="348" r="14" fill="#f7e521"/>
+</svg>
