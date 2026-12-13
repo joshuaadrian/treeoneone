@@ -1,6 +1,6 @@
 {
   "name": "treeoneone",
-  "version": "2.0.22",
+  "version": "2.0.23",
   "private": true,
   "description": "TreeOneOne — mobile-first branch-trimming map on Cloudflare Pages",
   "scripts": {
@@ -13,6 +13,7 @@
     "test:geo": "npm run build && node scripts/test-geolocation.mjs",
     "test:signup-geo": "node scripts/test-signup-geo.mjs",
     "test:auth-pin": "node scripts/test-auth-pin.mjs",
+    "test:map-config": "node scripts/test-map-config.mjs",
     "test:module-cache": "npm run build && node scripts/test-module-cache-upgrade.mjs",
     "test:time": "node scripts/test-time.mjs"
   },

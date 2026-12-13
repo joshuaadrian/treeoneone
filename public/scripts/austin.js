@@ -15,23 +15,93 @@ export const AUSTIN = {
 };
 
 /**
- * Raster basemap for Leaflet (must stay free: no API key / billing).
+ * Raster basemap for Leaflet.
  *
- * NOTE (2026-12): CARTO `*.basemaps.cartocdn.com/light_all/...` now returns
- * HTTP 200 placeholder PNGs that say “API KEY REQUIRED” (carto.com/basemaps/apikey),
- * so Positron is not usable without a paid/registered key. We use OSM raster until
- * a free no-key clean style is wired (e.g. OpenFreeMap / alternate host).
+ * Preferred: CARTO Positron via `/api/map-config` (Pages secret `CARTO_API_KEY`,
+ * free ≤5M non-commercial / ≤1M commercial tile requests per month).
+ * Fallback: OpenStreetMap raster — used when the key is missing or keyed tiles
+ * error (tileerror storm / 401 / 403) so the map never stays blank.
  */
-export const BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors';
+export const OSM_BASEMAP_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const OSM_BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors';
 
-export const BASEMAP_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+/** @deprecated Use OSM_BASEMAP_*; kept for older imports. */
+export const BASEMAP_URL = OSM_BASEMAP_URL;
+export const BASEMAP_ATTRIBUTION = OSM_BASEMAP_ATTRIBUTION;
+
+export const CARTO_POSITRON_URL =
+  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+export const CARTO_BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors, © CARTO';
+
+/** Default config when `/api/map-config` is unavailable. */
+export function defaultMapConfig() {
+  return {
+    provider: 'osm',
+    url: OSM_BASEMAP_URL,
+    attribution: OSM_BASEMAP_ATTRIBUTION,
+    fallbackUrl: OSM_BASEMAP_URL,
+    fallbackAttribution: OSM_BASEMAP_ATTRIBUTION,
+  };
+}
 
 /** Leaflet TileLayer options shared by every map. */
-export function basemapTileOptions() {
+export function basemapTileOptions(extra = {}) {
   return {
-    attribution: BASEMAP_ATTRIBUTION,
+    attribution: OSM_BASEMAP_ATTRIBUTION,
     maxZoom: 19,
+    ...extra,
   };
+}
+
+/**
+ * Add a Leaflet basemap with automatic OSM fallback after repeated tile failures.
+ * @param {import('leaflet').Map} map
+ * @param {{ provider?: string, url?: string, attribution?: string, fallbackUrl?: string, fallbackAttribution?: string }} [config]
+ */
+export function addBasemapLayer(map, config = {}) {
+  const fallbackUrl = config.fallbackUrl || OSM_BASEMAP_URL;
+  const fallbackAttribution = config.fallbackAttribution || OSM_BASEMAP_ATTRIBUTION;
+  const primaryUrl = config.url || fallbackUrl;
+  const primaryAttribution = config.attribution || fallbackAttribution;
+  const alreadyOsm =
+    config.provider === 'osm' ||
+    !primaryUrl ||
+    primaryUrl === fallbackUrl ||
+    primaryUrl.includes('tile.openstreetmap.org');
+
+  let layer = L.tileLayer(
+    primaryUrl,
+    basemapTileOptions({ attribution: primaryAttribution })
+  );
+  layer.addTo(map);
+  if (alreadyOsm) return layer;
+
+  let errorCount = 0;
+  let switched = false;
+  const THRESHOLD = 4;
+
+  const switchToOsm = () => {
+    if (switched) return;
+    switched = true;
+    try {
+      map.removeLayer(layer);
+    } catch {
+      /* ignore */
+    }
+    layer = L.tileLayer(
+      fallbackUrl,
+      basemapTileOptions({ attribution: fallbackAttribution })
+    );
+    layer.addTo(map);
+  };
+
+  // Leaflet fires `tileerror` for failed tile image loads (network / 401 / 403).
+  layer.on('tileerror', () => {
+    errorCount += 1;
+    if (errorCount >= THRESHOLD) switchToOsm();
+  });
+
+  return layer;
 }
 
 /**

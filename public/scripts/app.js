@@ -1,8 +1,8 @@
 import {
   AUSTIN,
-  BASEMAP_URL,
   HOME_ZOOM,
-  basemapTileOptions,
+  addBasemapLayer,
+  defaultMapConfig,
   distanceKm,
   isFarFromAustin,
   isWithinHomeBounds,
@@ -41,6 +41,27 @@ const earlyMapSpotsPromise = fetch('/api/spots?fields=map&status=needs_trimming'
 })
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null);
+
+/** Basemap config (CARTO key via Pages Function — never baked into static JS). */
+const earlyMapConfigPromise = fetch('/api/map-config', { credentials: 'same-origin' })
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
+
+let cachedMapConfig = null;
+
+async function ensureMapConfig() {
+  if (cachedMapConfig) return cachedMapConfig;
+  const remote = await earlyMapConfigPromise;
+  cachedMapConfig =
+    remote && typeof remote.url === 'string' && remote.url
+      ? remote
+      : defaultMapConfig();
+  return cachedMapConfig;
+}
+
+function addConfiguredBasemap(map) {
+  return addBasemapLayer(map, cachedMapConfig || defaultMapConfig());
+}
 
 let earlyMapSpotsConsumed = false;
 
@@ -598,7 +619,7 @@ function ensureHomeMap() {
       zoomControl: false,
       attributionControl: true,
     }).setView([start.lat, start.lng], HOME_ZOOM);
-    L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(state.homeMap);
+    addConfiguredBasemap(state.homeMap);
     state.homeMarker = L.marker([start.lat, start.lng], {
       draggable: true,
       icon: homePinIcon(),
@@ -834,7 +855,7 @@ function initMap() {
   L.control.zoom({ position: 'bottomright' }).addTo(state.map);
   addMapLegend(state.map);
 
-  L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(state.map);
+  addConfiguredBasemap(state.map);
 
   state.markers = L.layerGroup().addTo(state.map);
 
@@ -1113,7 +1134,7 @@ function initDetailMap(spot) {
     dragging: !window.matchMedia('(pointer: coarse)').matches,
     scrollWheelZoom: false,
   }).setView([spot.lat, spot.lng], 16);
-  L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(map);
+  addConfiguredBasemap(map);
   const marker = L.marker([spot.lat, spot.lng], { icon: pinIcon(spot.status) }).addTo(map);
   state.detailMap = map;
   state.detailMarker = marker;
@@ -1502,7 +1523,7 @@ function ensureSubmitMap() {
     zoomControl: false,
     attributionControl: true,
   }).setView([center.lat, center.lng], center.zoom);
-  L.tileLayer(BASEMAP_URL, basemapTileOptions()).addTo(state.submitMap);
+  addConfiguredBasemap(state.submitMap);
   requestAnimationFrame(() => state.submitMap?.invalidateSize());
   return state.submitMap;
 }
@@ -2421,6 +2442,7 @@ async function boot() {
   });
   initInstallCta({ toast });
   const notifications = initNotifications({ api, toast, $, state });
+  await ensureMapConfig();
   initMap();
   registerSw();
   handleAuthQuery();

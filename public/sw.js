@@ -147,7 +147,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Same-origin only. Map tiles (*.tile.openstreetmap.org) are cross-origin and
+  // Same-origin only. Map tiles (*.basemaps.cartocdn.com / OSM) are cross-origin and
   // intentionally not SW-cached — avoids filling the cache with tile pyramids;
   // the browser HTTP cache still applies.
   if (url.origin !== self.location.origin) return;

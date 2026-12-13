@@ -22,7 +22,7 @@ binding = "REQUESTS"
 id = "a7f93f42e9d04cfb8866c26aeca6c7f7"
 
 # Non-secret configuration (secrets stay dashboard-only:
-# RESEND_API_KEY, MIGRATE_SECRET, VAPID_PRIVATE_KEY)
+# RESEND_API_KEY, MIGRATE_SECRET, VAPID_PRIVATE_KEY, CARTO_API_KEY)
 [vars]
 APP_URL = "https://treeoneone.org"
 ALLOWED_ORIGINS = "https://treeoneone.org,https://treeoneone.pages.dev"
