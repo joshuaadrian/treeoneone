@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.33] - 2026-12-13
+
+### Fixed
+
+- Avatar “Edit photo” no longer uses `capture`, so iPhone can pick from the Photo Library. Report/trim photo pickers likewise offer library or camera. HEIC decode tries JPEG fallbacks and shows an on-screen error if it still fails.
+
 ## [2.0.32] - 2026-12-13
 
 ### Fixed

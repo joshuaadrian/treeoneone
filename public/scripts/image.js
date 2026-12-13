@@ -12,14 +12,27 @@ const HEIC_HINT =
  * @param {Blob} file
  * @returns {Promise<ImageBitmap|HTMLCanvasElement|HTMLImageElement>}
  */
+function looksLikeHeic(file) {
+  const type = String(file?.type || '').toLowerCase();
+  const name = String(file?.name || '').toLowerCase();
+  return type.includes('heic') || type.includes('heif') || /\.hei[cf]$/.test(name);
+}
+
+function decodeErrorFor(file) {
+  return looksLikeHeic(file)
+    ? HEIC_HINT
+    : 'Could not read that photo. Try another image, or take a new one.';
+}
+
+/**
+ * @param {Blob} file
+ * @returns {Promise<ImageBitmap|HTMLCanvasElement|HTMLImageElement>}
+ */
 export async function loadImageSource(file) {
   if (!file) throw new Error('No photo selected');
 
-  const type = String(file.type || '').toLowerCase();
-  if (type.includes('heic') || type.includes('heif')) {
-    throw new Error(HEIC_HINT);
-  }
-
+  // iOS often labels library photos image/heic but still hands over a
+  // JPEG-decodable blob — try decode first, only then surface HEIC help.
   if (typeof createImageBitmap === 'function') {
     try {
       return await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -32,22 +45,44 @@ export async function loadImageSource(file) {
     }
   }
 
-  return loadViaImgElement(file);
+  try {
+    return await loadViaImgElement(file);
+  } catch {
+    try {
+      return await loadViaDataUrl(file);
+    } catch {
+      throw new Error(decodeErrorFor(file));
+    }
+  }
 }
 
 async function loadViaImgElement(file) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error(HEIC_HINT));
-      el.src = url;
-    });
-    return img;
+    return await decodeHtmlImage(url);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+async function loadViaDataUrl(file) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error(decodeErrorFor(file)));
+    reader.readAsDataURL(file);
+  });
+  if (!dataUrl) throw new Error(decodeErrorFor(file));
+  return decodeHtmlImage(dataUrl);
+}
+
+function decodeHtmlImage(src) {
+  return new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Could not decode photo'));
+    el.src = src;
+  });
 }
 
 export function sourceSize(source) {

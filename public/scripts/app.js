@@ -1761,7 +1761,7 @@ function trimActionsHtml(spot) {
     <div class="too-field">
       <span class="too-label">After photo <span class="optional">(encouraged)</span></span>
       <label class="too-photo-add">
-        <input type="file" id="trimPhotoInput" accept="image/*" capture="environment">
+        <input type="file" id="trimPhotoInput" accept="image/*">
         <span>+ Add after photo</span>
       </label>
       <div id="trimPhotoPreview" class="too-photo-previews"></div>
@@ -2839,6 +2839,7 @@ function wireAvatar() {
 
   async function handleFile(input) {
     const file = input.files?.[0];
+    // Reset so choosing the same library photo again still fires change.
     input.value = '';
     if (!file) return;
     if (!state.user) {
@@ -2847,9 +2848,14 @@ function wireAvatar() {
     }
     if (status) status.textContent = 'Cropping…';
     try {
-      let cropped = await openAvatarCropper(file, { toast });
+      let cropped = await openAvatarCropper(file, {
+        toast: (m) => {
+          if (status) status.textContent = m;
+          toast(m);
+        },
+      });
       if (!cropped) {
-        if (status) status.textContent = '';
+        if (status && status.textContent === 'Cropping…') status.textContent = '';
         return;
       }
       if (status) status.textContent = 'Uploading…';
