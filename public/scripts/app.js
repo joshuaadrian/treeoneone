@@ -1,5 +1,6 @@
 import { createAdminController } from './admin.js';
 import { AUSTIN, distanceKm, isFarFromAustin, withAustinDefault } from './austin.js';
+import { initialsFromUser, openAvatarCropper } from './avatar.js';
 import {
   GEO_DENIED_HINT,
   GEO_UNAVAILABLE_HINT,
@@ -129,13 +130,56 @@ function setView(name, { updateUrl = true } = {}) {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
-function syncAuthUi() {
+function renderAuthChip() {
   const chip = $('#authChip');
+  if (!chip) return;
+  const user = state.user;
+  if (!user) {
+    chip.classList.remove('is-signed-in', 'too-chip--avatar');
+    chip.textContent = 'Sign in';
+    chip.setAttribute('aria-label', 'Sign in');
+    return;
+  }
+  const label = user.name || user.email.split('@')[0];
+  chip.classList.add('is-signed-in');
+  chip.setAttribute('aria-label', `Account: ${label}`);
+  if (user.avatarUrl) {
+    chip.classList.add('too-chip--avatar');
+    chip.innerHTML = `<img class="too-chip__avatar" src="${escapeHtml(user.avatarUrl)}" alt="">`;
+  } else {
+    chip.classList.remove('too-chip--avatar');
+    chip.innerHTML = `<span class="too-chip__initials" aria-hidden="true">${escapeHtml(
+      initialsFromUser(user)
+    )}</span>`;
+  }
+}
+
+function syncAvatarPanel() {
+  const img = $('#avatarPreviewImg');
+  const initials = $('#avatarPreviewInitials');
+  const removeBtn = $('#avatarRemoveBtn');
+  if (!img || !initials) return;
+  const user = state.user;
+  if (!user) return;
+  if (user.avatarUrl) {
+    img.src = user.avatarUrl;
+    img.hidden = false;
+    initials.hidden = true;
+    if (removeBtn) removeBtn.hidden = false;
+  } else {
+    img.removeAttribute('src');
+    img.hidden = true;
+    initials.hidden = false;
+    initials.textContent = initialsFromUser(user);
+    if (removeBtn) removeBtn.hidden = true;
+  }
+}
+
+function syncAuthUi() {
   const signedOut = $('#accountSignedOut');
   const signedIn = $('#accountSignedIn');
   if (state.user) {
-    chip.textContent = state.user.name || state.user.email.split('@')[0];
-    chip.classList.add('is-signed-in');
+    renderAuthChip();
     signedOut.hidden = true;
     signedIn.hidden = false;
     $('#accountEmail').textContent = state.user.email;
@@ -143,9 +187,9 @@ function syncAuthUi() {
     $('#accountLede').textContent =
       'Submit Austin spots, mark them trimmed, keep faces branch-free.';
     hideLoginCodePanel();
+    syncAvatarPanel();
   } else {
-    chip.textContent = 'Sign in';
-    chip.classList.remove('is-signed-in');
+    renderAuthChip();
     signedOut.hidden = false;
     signedIn.hidden = true;
     $('#accountTitle').textContent = 'Sign in';
@@ -465,6 +509,14 @@ function personLabel(person) {
   return person.displayName || person.name || 'A TreeOneOne neighbor';
 }
 
+function personWithAvatarHtml(person) {
+  const label = escapeHtml(personLabel(person));
+  if (!person?.avatarUrl) return label;
+  return `<span class="too-person"><img class="too-person__avatar" src="${escapeHtml(
+    person.avatarUrl
+  )}" alt=""><span>${label}</span></span>`;
+}
+
 function formatDistanceAway(spot) {
   const coords = state.userCoords;
   if (!coords || spot.lat == null || spot.lng == null) return null;
@@ -631,12 +683,12 @@ async function openSpot(id, { pushUrl = true } = {}) {
     ['Address', escapeHtml(spot.address || '—')],
     ['Status', escapeHtml(statusLabel)],
     ['Reported', escapeHtml(formatDate(spot.createdAt) || '—')],
-    ['Reported by', escapeHtml(personLabel(spot.createdBy))],
+    ['Reported by', personWithAvatarHtml(spot.createdBy)],
   ];
   if (spot.description) rows.push(['Notes', escapeHtml(spot.description)]);
   if (spot.status === 'trimmed') {
     rows.push(['Trimmed', escapeHtml(formatDate(spot.trimmedAt) || '—')]);
-    rows.push(['Trimmed by', escapeHtml(personLabel(spot.trimmedBy))]);
+    rows.push(['Trimmed by', personWithAvatarHtml(spot.trimmedBy)]);
   }
   if (distance) rows.push(['Distance', escapeHtml(distance)]);
   if (state.user?.role === 'super_admin' && spot.notifyEmail) {
@@ -1430,6 +1482,7 @@ function wireAuth() {
   });
 
   wireDeleteAccount();
+  wireAvatar();
 
   $('#logoutBtn').addEventListener('click', async () => {
     stopPendingLoginPoll();
@@ -1438,6 +1491,65 @@ function wireAuth() {
     state.user = null;
     syncAuthUi();
     toast('Signed out');
+  });
+}
+
+function wireAvatar() {
+  const take = $('#avatarTakeInput');
+  const choose = $('#avatarChooseInput');
+  const removeBtn = $('#avatarRemoveBtn');
+  const status = $('#avatarStatus');
+
+  async function handleFile(input) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!state.user) {
+      setView('account');
+      return;
+    }
+    if (status) status.textContent = 'Cropping…';
+    try {
+      const cropped = await openAvatarCropper(file, { toast });
+      if (!cropped) {
+        if (status) status.textContent = '';
+        return;
+      }
+      if (status) status.textContent = 'Uploading…';
+      const form = new FormData();
+      form.append('file', cropped);
+      const data = await api('/api/avatar', { method: 'POST', body: form });
+      if (state.user) {
+        state.user.avatarUrl = data.avatarUrl;
+        state.user.avatarUpdatedAt = data.avatarUpdatedAt;
+      }
+      syncAuthUi();
+      if (status) status.textContent = 'Photo updated.';
+      toast('Profile photo saved');
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not update photo';
+    }
+  }
+
+  take?.addEventListener('change', () => handleFile(take));
+  choose?.addEventListener('change', () => handleFile(choose));
+
+  removeBtn?.addEventListener('click', async () => {
+    if (!state.user?.avatarUrl) return;
+    if (!confirm('Remove your profile photo?')) return;
+    if (status) status.textContent = 'Removing…';
+    try {
+      await api('/api/avatar', { method: 'DELETE' });
+      if (state.user) {
+        state.user.avatarUrl = null;
+        state.user.avatarUpdatedAt = null;
+      }
+      syncAuthUi();
+      if (status) status.textContent = 'Photo removed.';
+      toast('Profile photo removed');
+    } catch (err) {
+      if (status) status.textContent = err.message || 'Could not remove photo';
+    }
   });
 }
 

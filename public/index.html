@@ -186,6 +186,32 @@
 
         <div id="accountSignedIn" hidden>
           <p class="too-account-email" id="accountEmail"></p>
+
+          <div class="too-avatar-panel" id="avatarPanel">
+            <div class="too-avatar-panel__preview" aria-hidden="true">
+              <img id="avatarPreviewImg" class="too-avatar-panel__img" alt="" hidden>
+              <span id="avatarPreviewInitials" class="too-avatar-panel__initials">??</span>
+            </div>
+            <div class="too-avatar-panel__copy">
+              <p class="too-avatar-panel__title">Profile photo</p>
+              <p class="too-hint">Optional. Shown in the header and on spots you report or trim.</p>
+            </div>
+            <div class="too-avatar-panel__actions">
+              <label class="too-btn too-btn--outline too-btn--block too-avatar-file">
+                <input type="file" id="avatarTakeInput" accept="image/*" capture="user">
+                <span>Take photo</span>
+              </label>
+              <label class="too-btn too-btn--outline too-btn--block too-avatar-file">
+                <input type="file" id="avatarChooseInput" accept="image/*">
+                <span>Choose photo</span>
+              </label>
+              <button type="button" class="too-btn too-btn--outline too-btn--block" id="avatarRemoveBtn" hidden>
+                Remove photo
+              </button>
+            </div>
+            <p id="avatarStatus" class="too-hint" aria-live="polite"></p>
+          </div>
+
           <button type="button" class="too-btn too-btn--outline too-btn--block" id="logoutBtn">Sign out</button>
           <p class="too-hint">Logged-in folks can submit spots and mark them trimmed.</p>
         </div>

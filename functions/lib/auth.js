@@ -1,3 +1,4 @@
+import { avatarFields } from './avatar.js';
 import { addDays, isExpired, randomId, randomToken, sha256, toIso } from './crypto.js';
 
 export const SESSION_COOKIE = 'too_session';
@@ -70,6 +71,7 @@ export function isAdminRole(role) {
 
 export function serializeUser(row) {
   if (!row) return null;
+  const av = avatarFields(row);
   return {
     id: row.id,
     email: row.email,
@@ -78,6 +80,8 @@ export function serializeUser(row) {
     status: row.status || STATUSES.ACTIVE,
     lastActiveAt: row.last_active_at || null,
     createdAt: row.created_at || null,
+    avatarUrl: av.avatarUrl,
+    avatarUpdatedAt: av.avatarUpdatedAt,
   };
 }
 
@@ -111,7 +115,8 @@ export async function getSessionUser(env, request) {
   const tokenHash = await sha256(token);
   const row = await env.DB.prepare(
     `SELECT s.id AS session_id, s.expires_at,
-            u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at
+            u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
+            u.avatar_key, u.avatar_updated_at
      FROM sessions s
      JOIN app_users u ON u.id = s.user_id
      WHERE s.token_hash = ?`
@@ -204,7 +209,8 @@ export async function findOrCreateUser(env, email, name = null) {
     }
     await applySuperAdminEmail(env, existing.id, existing.email);
     const refreshed = await env.DB.prepare(
-      `SELECT id, email, name, role, status, last_active_at, created_at FROM app_users WHERE id = ?`
+      `SELECT id, email, name, role, status, last_active_at, created_at, avatar_key, avatar_updated_at
+       FROM app_users WHERE id = ?`
     )
       .bind(existing.id)
       .first();

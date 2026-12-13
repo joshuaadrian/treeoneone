@@ -147,11 +147,39 @@ a {
   letter-spacing: 0.04em;
   background: var(--white);
   color: var(--gray-500);
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 36px;
 }
 
 .too-chip.is-signed-in {
   background: var(--green-400);
   color: var(--white);
+}
+
+.too-chip--avatar {
+  padding: 2px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  background: var(--white);
+  overflow: hidden;
+}
+
+.too-chip__avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.too-chip__initials {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
 .too-chip:hover,
@@ -861,6 +889,18 @@ a {
 .too-admin-item__title {
   font-weight: 800;
   word-break: break-word;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.too-admin-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--green-200);
+  flex: 0 0 auto;
 }
 
 .too-admin-item__meta {
@@ -1023,6 +1063,132 @@ a {
   display: grid;
   gap: 10px;
   margin-top: 16px;
+}
+
+/* Profile avatar (You page + header) */
+.too-avatar-panel {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 20px;
+  padding: 16px;
+  border: 3px solid var(--green-200);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.too-avatar-panel__preview {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid var(--green-400);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--green-100);
+  margin-inline: auto;
+}
+
+.too-avatar-panel__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.too-avatar-panel__initials {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: var(--green-300);
+  line-height: 1;
+}
+
+.too-avatar-panel__title {
+  margin: 0;
+  font-weight: 800;
+  text-align: center;
+}
+
+.too-avatar-panel__copy {
+  text-align: center;
+}
+
+.too-avatar-panel__actions {
+  display: grid;
+  gap: 8px;
+}
+
+.too-avatar-file {
+  position: relative;
+  cursor: pointer;
+}
+
+.too-avatar-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.too-avatar-crop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 30);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(12, 27, 46, 0.55);
+}
+
+.too-avatar-crop__panel {
+  width: min(360px, 100%);
+  background: linear-gradient(180deg, var(--green-100), var(--white) 40%);
+  border: 3px solid var(--green-200);
+  border-radius: 24px;
+  padding: 18px 16px 16px;
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 10px;
+}
+
+.too-avatar-crop__stage {
+  touch-action: none;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 3px solid var(--green-200);
+  cursor: grab;
+  justify-self: center;
+}
+
+.too-avatar-crop__stage:active {
+  cursor: grabbing;
+}
+
+.too-avatar-crop__canvas {
+  display: block;
+  width: 280px;
+  height: 280px;
+  max-width: 100%;
+  background: #0c1b2e;
+}
+
+.too-avatar-crop__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.too-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.too-person__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--green-200);
+  background: var(--gray-100);
 }
 
 /* Sign-in code (iOS PWA / Safari split storage) */

@@ -5,6 +5,7 @@ import {
   STATUSES,
 } from '../../../lib/auth.js';
 import { writeAudit } from '../../../lib/audit.js';
+import { clearUserAvatar } from '../../../lib/avatar.js';
 import { deletePhotoRecord } from '../../../lib/r2.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../../../lib/response.js';
 
@@ -48,6 +49,10 @@ export async function onRequestDelete(context) {
       .all();
     for (const photo of pending || []) {
       await deletePhotoRecord(env, photo);
+    }
+
+    if (target.avatar_key) {
+      await clearUserAvatar(env, target);
     }
 
     // Keep spots; orphan authorship
@@ -158,14 +163,26 @@ export async function onRequestPatch(context) {
       detail.name = body.name;
     }
 
-    if (!updates.length) {
+    if (body.removeAvatar === true) {
+      if (actor.role !== ROLES.SUPER_ADMIN) {
+        return errorResponse(request, env, 'Only a super admin can remove avatars', 403);
+      }
+      if (target.avatar_key) {
+        await clearUserAvatar(env, target);
+        detail.removeAvatar = true;
+      }
+    }
+
+    if (!updates.length && !detail.removeAvatar) {
       return errorResponse(request, env, 'No changes', 400);
     }
 
-    binds.push(target.id);
-    await env.DB.prepare(`UPDATE app_users SET ${updates.join(', ')} WHERE id = ?`)
-      .bind(...binds)
-      .run();
+    if (updates.length) {
+      binds.push(target.id);
+      await env.DB.prepare(`UPDATE app_users SET ${updates.join(', ')} WHERE id = ?`)
+        .bind(...binds)
+        .run();
+    }
 
     await writeAudit(env, {
       actorId: actor.id,

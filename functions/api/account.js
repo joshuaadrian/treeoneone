@@ -5,6 +5,7 @@ import {
   ROLES,
 } from '../lib/auth.js';
 import { writeAudit } from '../lib/audit.js';
+import { clearUserAvatar } from '../lib/avatar.js';
 import { deletePhotoRecord, deleteSpotCascade } from '../lib/r2.js';
 import { assertSameOrigin } from '../lib/same-origin.js';
 import { errorResponse, jsonWithCors, optionsResponse } from '../lib/response.js';
@@ -53,6 +54,15 @@ export async function onRequestDelete(context) {
     }
 
     const userId = user.id;
+
+    const avatarRow = await env.DB.prepare(
+      `SELECT id, avatar_key, avatar_updated_at FROM app_users WHERE id = ?`
+    )
+      .bind(userId)
+      .first();
+    if (avatarRow?.avatar_key) {
+      await clearUserAvatar(env, avatarRow);
+    }
 
     // Spots this user submitted (cascade photos + R2)
     const { results: ownedSpots } = await env.DB.prepare(

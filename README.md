@@ -2,7 +2,7 @@
 
 **[treeoneone.org](https://treeoneone.org)** is a mobile-first web app for **Austin, Texas** — getting overhanging branches out of people’s faces.
 
-Anyone can browse. To participate you sign in with an **emailed magic link** (no passwords). The same email also includes a **6-digit code** you can type in the app (important on iPhone, where Safari and the home-screen app don’t share cookies). Opening the link in one browser can hand off a session to the app that requested the email via a short-lived pending-login poll. Logged-in people can:
+Anyone can browse. To participate you sign in with an **emailed magic link** (no passwords). The same email also includes a **6-digit code** you can type in the app (important on iPhone, where Safari and the home-screen app don’t share cookies). Opening the link in one browser can hand off a session to the app that requested the email via a short-lived pending-login poll. Logged-in people can set an optional **profile photo** (You page → take/choose; shown in the header and on spots). Logged-in people can:
 
 - **Report a spot** that needs trimming — one or more photos (phone camera / file picker), address from GPS or a typed Austin street address, plus an optional “notify me” email
 - **See every spot** on a map and a filterable list (needs trimming vs trimmed); tap a spot for a **detail view** (map pin, photos, notes, status, who reported / trimmed) with a shareable `/spot/<id>` URL
@@ -199,7 +199,9 @@ Mutations require a session. CORS for writes is same-origin / `ALLOWED_ORIGINS` 
 | GET | `/api/auth/poll?id=` | no | Pending-login status; once `approved`, issues session cookie to the original context |
 | POST | `/api/auth/logout` | session | Clear session |
 | GET | `/api/auth/me` | cookie | Current user |
-| DELETE | `/api/account` | session | Self-delete account + posts (confirm: `"delete"`) |
+| DELETE | `/api/account` | session | Self-delete account + posts + avatar (confirm: `"delete"`) |
+| POST / DELETE | `/api/avatar` | session | Upload / remove own profile photo (WebP/JPEG/PNG ≤200KB; 10/day) |
+| GET | `/api/avatars/:userId` | no | Serve avatar (`?v=` cache-bust); long `Cache-Control` |
 | POST | `/api/auth/dev-login` | `DEV_AUTH_SECRET` | Local only |
 | GET | `/api/spots` | no | List / filter / paginate (`?fields=map` lean) |
 | POST | `/api/spots` | yes | Create spot |

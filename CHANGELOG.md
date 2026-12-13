@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.10] - 2026-12-13
+
+### Added
+
+- Profile photo on You: take/choose/remove, drag-to-position square crop, client 256² WebP (~40KB), EXIF orientation via `createImageBitmap`
+- Avatars in R2 (`avatars/<userId>-<version>.*`) with D1 `avatar_key` / `avatar_updated_at`; `POST|DELETE /api/avatar`, public `GET /api/avatars/:userId?v=`; 200KB server max; 10 changes/day; long cache + versioned URLs
+- Round avatar (or initials) in the header chip; optional avatars beside reporter/trimmer on spot detail; account wipe and admin delete clear R2; super admin can remove any user’s avatar
+
 ## [2.0.9] - 2026-12-13
 
 ### Added

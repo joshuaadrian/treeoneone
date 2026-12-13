@@ -36,7 +36,11 @@ export function createAdminController({ api, toast, formatDate, escapeHtml, stat
         user.role !== 'super_admin' &&
         (state.user?.role === 'super_admin' || user.role === 'user');
       li.innerHTML = `
-        <div class="too-admin-item__title">${escapeHtml(user.email)}</div>
+        <div class="too-admin-item__title">${
+          user.avatarUrl
+            ? `<img class="too-admin-avatar" src="${escapeHtml(user.avatarUrl)}" alt="">`
+            : ''
+        }${escapeHtml(user.email)}</div>
         <div class="too-admin-item__meta">
           ${escapeHtml(user.role)} · ${escapeHtml(user.status)}
           · ${user.spotsCreated} posts · last ${formatDate(user.lastActiveAt) || '—'}
@@ -44,6 +48,24 @@ export function createAdminController({ api, toast, formatDate, escapeHtml, stat
         <div class="too-admin-actions"></div>
       `;
       const actions = li.querySelector('.too-admin-actions');
+
+      if (state.user?.role === 'super_admin' && user.avatarUrl) {
+        actions.append(
+          actionBtn('Remove avatar', async () => {
+            if (!confirm(`Remove avatar for ${user.email}?`)) return;
+            try {
+              await api(`/api/admin/users/${user.id}`, {
+                method: 'PATCH',
+                body: { removeAvatar: true },
+              });
+              toast('Avatar removed');
+              await loadUsers();
+            } catch (err) {
+              toast(err.message || 'Failed');
+            }
+          }, true)
+        );
+      }
 
       if (canStatus) {
         if (user.status === 'active') {

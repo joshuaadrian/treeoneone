@@ -31,12 +31,18 @@ export async function attachPhotos(env, spots, { includeEmails = false } = {}) {
 }
 
 export function serializeSpot(row, { includeEmails = false } = {}) {
-  const person = (id, email, name) => {
+  const person = (id, email, name, avatarKey, avatarUpdatedAt) => {
     if (!id) return null;
     const out = { id, name: name || null };
     if (includeEmails) out.email = email || null;
     // Public display label — never email for non-admins
     out.displayName = name || (includeEmails && email ? email : 'A TreeOneOne neighbor');
+    if (avatarKey) {
+      const v = encodeURIComponent(String(avatarUpdatedAt || avatarKey));
+      out.avatarUrl = `/api/avatars/${encodeURIComponent(id)}?v=${v}`;
+    } else {
+      out.avatarUrl = null;
+    }
     return out;
   };
   return {
@@ -48,9 +54,21 @@ export function serializeSpot(row, { includeEmails = false } = {}) {
     notifyEmail: includeEmails ? row.notify_email || null : undefined,
     status: row.status,
     createdAt: row.created_at,
-    createdBy: person(row.created_by, row.creator_email, row.creator_name),
+    createdBy: person(
+      row.created_by,
+      row.creator_email,
+      row.creator_name,
+      row.creator_avatar_key,
+      row.creator_avatar_updated_at
+    ),
     trimmedAt: row.trimmed_at || null,
-    trimmedBy: person(row.trimmed_by, row.trimmer_email, row.trimmer_name),
+    trimmedBy: person(
+      row.trimmed_by,
+      row.trimmer_email,
+      row.trimmer_name,
+      row.trimmer_avatar_key,
+      row.trimmer_avatar_updated_at
+    ),
   };
 }
 
@@ -59,8 +77,12 @@ export const SPOT_SELECT = `
     s.*,
     cu.email AS creator_email,
     cu.name AS creator_name,
+    cu.avatar_key AS creator_avatar_key,
+    cu.avatar_updated_at AS creator_avatar_updated_at,
     tu.email AS trimmer_email,
-    tu.name AS trimmer_name
+    tu.name AS trimmer_name,
+    tu.avatar_key AS trimmer_avatar_key,
+    tu.avatar_updated_at AS trimmer_avatar_updated_at
   FROM spots s
   LEFT JOIN app_users cu ON cu.id = s.created_by
   LEFT JOIN app_users tu ON tu.id = s.trimmed_by
