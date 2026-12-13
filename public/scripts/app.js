@@ -166,6 +166,9 @@ function toast(message, ms = 2800) {
 }
 
 function setView(name, { updateUrl = true } = {}) {
+  if (name === 'account') {
+    mountTurnstile().catch(() => {});
+  }
   if (name === 'admin') {
     const isAdmin =
       state.user?.role === 'admin' || state.user?.role === 'super_admin';
@@ -1680,26 +1683,41 @@ function startPendingLoginPoll() {
 }
 
 let turnstileWidgetId = null;
+let turnstileScriptPromise = null;
 
-function mountTurnstile() {
+function loadTurnstileScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileScriptPromise) return turnstileScriptPromise;
+  turnstileScriptPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Turnstile failed to load'));
+    document.head.appendChild(s);
+  });
+  return turnstileScriptPromise;
+}
+
+async function mountTurnstile() {
   const host = $('#turnstileHost');
   if (!host || turnstileWidgetId != null) return;
   const sitekey =
     window.__TURNSTILE_SITE_KEY ||
     document.querySelector('meta[name="turnstile-sitekey"]')?.content ||
     '0x4AAAAAAGtGwachHxxw8qly';
-  const tryRender = () => {
-    if (!window.turnstile) {
-      setTimeout(tryRender, 200);
-      return;
-    }
-    turnstileWidgetId = window.turnstile.render(host, {
-      sitekey,
-      theme: 'light',
-      appearance: 'interaction-only',
-    });
-  };
-  tryRender();
+  try {
+    await loadTurnstileScript();
+  } catch (err) {
+    console.warn(err);
+    return;
+  }
+  if (!window.turnstile || turnstileWidgetId != null) return;
+  turnstileWidgetId = window.turnstile.render(host, {
+    sitekey,
+    theme: 'light',
+    appearance: 'interaction-only',
+  });
 }
 
 function getTurnstileToken() {
@@ -1721,7 +1739,6 @@ function resetTurnstile() {
 }
 
 function wireAuth() {
-  mountTurnstile();
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const status = $('#loginStatus');
@@ -1730,9 +1747,16 @@ function wireAuth() {
     status.textContent = 'Sending link…';
     stopPendingLoginPoll();
     try {
+      await mountTurnstile();
+      let token = getTurnstileToken();
+      if (!token && window.turnstile && turnstileWidgetId != null) {
+        // Give managed widget a moment if still solving
+        await new Promise((r) => setTimeout(r, 400));
+        token = getTurnstileToken();
+      }
       const data = await api('/api/auth/request-link', {
         method: 'POST',
-        body: { email, name: name || null, turnstileToken: getTurnstileToken() },
+        body: { email, name: name || null, turnstileToken: token },
       });
       status.textContent =
         'Check your email — open the link and enter the 2-digit number below, or type the 6-digit code.';
