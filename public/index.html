@@ -68,7 +68,7 @@
       <button type="button" class="too-desk-nav__link" data-nav="admin" id="adminDeskNav" hidden>Admin</button>
     </nav>
     <div class="too-header__actions">
-      <button type="button" class="too-chip" id="authChip" data-nav="account">Sign in</button>
+      <button type="button" class="too-chip" id="authChip" data-nav="account">Log in / Sign up</button>
     </div>
   </header>
 
@@ -248,16 +248,20 @@
     <section id="view-account" class="too-view" data-view="account" hidden aria-label="Account">
       <div class="too-sheet">
         <img class="too-sheet__tree" src="/images/tree-two.webp" alt="" width="360" height="515" loading="lazy" decoding="async" style="height:auto">
-        <h1 class="too-title" id="accountTitle">Sign in</h1>
+        <h1 class="too-title" id="accountTitle">Log in</h1>
         <p class="too-lede too-lede--tight" id="accountLede">We’ll email a 4-digit PIN. Enter it here — no links to tap.</p>
 
         <div id="accountSignedOut">
+          <div class="too-auth-toggle" id="authModeToggle" role="tablist" aria-label="Account mode">
+            <button type="button" class="too-auth-toggle__btn is-active" role="tab" id="authModeLogin" aria-selected="true" data-auth-mode="login">Log in</button>
+            <button type="button" class="too-auth-toggle__btn" role="tab" id="authModeSignup" aria-selected="false" data-auth-mode="signup">Sign up</button>
+          </div>
           <form id="loginForm" class="too-form" novalidate>
             <div class="too-field">
               <label for="loginEmail">Email</label>
               <input type="email" id="loginEmail" name="email" required placeholder="you@example.com" autocomplete="email">
             </div>
-            <div class="too-field">
+            <div class="too-field" id="loginNameField" hidden>
               <label for="loginName">Name <span class="optional">(optional)</span></label>
               <input type="text" id="loginName" name="name" placeholder="What should we call you?" autocomplete="nickname" maxlength="80">
             </div>
@@ -287,7 +291,7 @@
                 </div>
                 <input type="hidden" id="loginCode" name="code" value="">
               </div>
-              <button type="submit" class="too-btn too-btn--primary too-btn--block" id="loginPinSubmit">Sign in</button>
+              <button type="submit" class="too-btn too-btn--primary too-btn--block" id="loginPinSubmit">Log in</button>
               <button type="button" class="too-btn too-btn--outline too-btn--block" id="loginPinResend" disabled>Resend PIN</button>
               <p id="loginCodeStatus" class="too-hint" aria-live="polite"></p>
             </form>

@@ -2157,6 +2157,75 @@ a {
   padding-left: 4px;
 }
 
+.too-a2hs__detect {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--gray-500);
+}
+
+.too-a2hs__others {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--gray-200, #e5e7eb);
+}
+
+.too-a2hs__others > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.too-a2hs__other-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.too-a2hs__other-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-200, #e5e7eb);
+  border-radius: 10px;
+  background: var(--white);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.too-a2hs__other-btn.is-active {
+  font-weight: 700;
+}
+
+.too-auth-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 16px;
+  background: var(--green-100, #e8f5d8);
+  border-radius: 999px;
+}
+
+.too-auth-toggle__btn {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+
+.too-auth-toggle__btn.is-active {
+  background: var(--white);
+  color: var(--gray-900, #111);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
 .too-a2hs__inline-icon {
   display: inline-flex;
   vertical-align: middle;

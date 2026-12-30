@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.35] - 2026-12-30
+
+### Changed
+
+- Add to Home Screen how-to matches the real browser/OS (UA + `userAgentData` + iPadOS desktop-UA). Covers iOS Safari Share vs ••• by major version, other iOS browsers, in-app browsers, Android Chrome BIP + menus, Samsung/Firefox/Edge/Opera, and desktop Chrome/Edge/Safari/Firefox. Shows detected browser/OS with steps for other browsers.
+- Signed-out header CTA reads **Log in / Sign up**.
+- Auth form has Log in and Sign up modes; optional name field only in Sign up. Turnstile + PIN flow unchanged.
+
 ## [2.0.34] - 2026-12-13
 
 ### Fixed

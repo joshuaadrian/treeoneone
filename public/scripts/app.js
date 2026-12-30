@@ -322,14 +322,46 @@ function setView(name, { updateUrl = true } = {}) {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
+/** @type {'login' | 'signup'} */
+let authMode = 'login';
+
+function applyAuthMode(mode = authMode) {
+  authMode = mode === 'signup' ? 'signup' : 'login';
+  const isSignup = authMode === 'signup';
+  const nameField = $('#loginNameField');
+  if (nameField) nameField.hidden = !isSignup;
+  if (!isSignup) {
+    const nameInput = $('#loginName');
+    if (nameInput) nameInput.value = '';
+  }
+  document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+    const active = btn.getAttribute('data-auth-mode') === authMode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const pinSubmit = $('#loginPinSubmit');
+  if (pinSubmit) pinSubmit.textContent = isSignup ? 'Create account' : 'Log in';
+  // Only rewrite title/lede when signed out (signed-in copy lives in syncAuthUi)
+  if (!state.user) {
+    const title = $('#accountTitle');
+    const lede = $('#accountLede');
+    if (title) title.textContent = isSignup ? 'Sign up' : 'Log in';
+    if (lede) {
+      lede.textContent = isSignup
+        ? 'Create an account with your email. We’ll send a 4-digit PIN — no links to tap.'
+        : 'We’ll email a 4-digit PIN. Enter it here — no links to tap.';
+    }
+  }
+}
+
 function renderAuthChip() {
   const chip = $('#authChip');
   if (!chip) return;
   const user = state.user;
   if (!user) {
     chip.classList.remove('is-signed-in', 'too-chip--avatar');
-    chip.textContent = 'Sign in';
-    chip.setAttribute('aria-label', 'Sign in');
+    chip.textContent = 'Log in / Sign up';
+    chip.setAttribute('aria-label', 'Log in or sign up');
     return;
   }
   const label = user.name || user.email.split('@')[0];
@@ -477,9 +509,7 @@ function syncAuthUi() {
     signedIn.hidden = true;
     if (sheetTree) sheetTree.hidden = false;
     closeYouSubpanels();
-    $('#accountTitle').textContent = 'Sign in';
-    $('#accountLede').textContent =
-      'We’ll email a 4-digit PIN. Enter it here — no links to tap.';
+    applyAuthMode(authMode);
     const rankLine = $('#accountRankLine');
     if (rankLine) rankLine.textContent = '';
     ['#statReported', '#statTrimmed', '#statBadges'].forEach((sel) => {
@@ -2709,7 +2739,8 @@ async function requestLoginPin({ statusEl } = {}) {
   const status = statusEl || $('#loginStatus');
   const submit = $('#loginSubmitBtn');
   const email = $('#loginEmail').value.trim();
-  const name = $('#loginName').value.trim();
+  const name =
+    authMode === 'signup' ? ($('#loginName').value.trim() || null) : null;
   const website = $('#loginWebsite')?.value || '';
   if (submit) submit.disabled = true;
   try {
@@ -2731,7 +2762,7 @@ async function requestLoginPin({ statusEl } = {}) {
       method: 'POST',
       body: {
         email,
-        name: name || null,
+        name,
         turnstileToken: token,
         website,
       },
@@ -2755,6 +2786,13 @@ async function requestLoginPin({ statusEl } = {}) {
 
 function wireAuth() {
   wirePinInputs();
+  applyAuthMode('login');
+
+  $('#authModeToggle')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-auth-mode]');
+    if (!btn) return;
+    applyAuthMode(btn.getAttribute('data-auth-mode'));
+  });
 
   $('#turnstileRetryBtn')?.addEventListener('click', () => {
     const btn = $('#turnstileRetryBtn');

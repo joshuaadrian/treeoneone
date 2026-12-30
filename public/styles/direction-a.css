@@ -687,6 +687,98 @@ body.has-map-preview .too-a2hs-banner {
   box-shadow: var(--shadow-card);
 }
 
+/* Auth Log in / Sign up toggle (Direction A) */
+.too-auth-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 16px;
+  background: var(--green-100);
+  border-radius: var(--radius-pill);
+}
+
+.too-auth-toggle__btn {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.too-auth-toggle__btn.is-active {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+
+.too-a2hs__detect {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.too-a2hs__others {
+  margin: 16px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.too-a2hs__others > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+}
+
+.too-a2hs__others > summary::-webkit-details-marker {
+  display: none;
+}
+
+.too-a2hs__others > summary::after {
+  content: ' ▾';
+  color: var(--text-muted);
+}
+
+.too-a2hs__others[open] > summary::after {
+  content: ' ▴';
+}
+
+.too-a2hs__other-list {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.too-a2hs__other-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.too-a2hs__other-btn.is-active {
+  border-color: var(--ink);
+  font-weight: 700;
+}
+
+.too-a2hs__reset {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
 .too-rank-banner {
   margin: 0 16px 14px;
   padding: 14px 16px;
