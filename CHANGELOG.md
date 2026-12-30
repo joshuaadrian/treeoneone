@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.36] - 2026-12-30
+
+### Changed
+
+- “I’ve already added it” now dismisses the Add to Home Screen tip for the signed-in **account** (`a2hs_dismissed` in D1), not only the current browser. The flag is returned on `/api/auth/me`, synced from localStorage on sign-in, and never auto-shows the tip in standalone. The You-tab how-to row still opens manually.
+
 ## [2.0.35] - 2026-12-30
 
 ### Changed

@@ -547,6 +547,7 @@ async function refreshUser() {
   const { user } = await api('/api/auth/me');
   state.user = user;
   syncAuthUi();
+  window.dispatchEvent(new CustomEvent('too:auth-changed', { detail: { user } }));
 }
 
 function canViewUsage() {
@@ -2870,6 +2871,7 @@ function wireAuth() {
     await api('/api/auth/logout', { method: 'POST' });
     state.user = null;
     syncAuthUi();
+    window.dispatchEvent(new CustomEvent('too:auth-changed', { detail: { user: null } }));
     toast('Signed out');
   });
 }
@@ -3216,7 +3218,16 @@ async function boot() {
       setView('leaderboard', { updateUrl: false });
     }
   });
-  initInstallCta({ toast });
+  initInstallCta({
+    toast,
+    api,
+    getUser: () => state.user,
+  });
+  window.addEventListener('too:user-patch', (e) => {
+    const next = e.detail?.user;
+    if (!next) return;
+    state.user = { ...(state.user || {}), ...next };
+  });
   notificationsCtl = initNotifications({ api, toast, $, state });
   await ensureMapConfig();
   initMap();
@@ -3240,6 +3251,7 @@ async function boot() {
   } catch {
     state.user = null;
     syncAuthUi();
+    window.dispatchEvent(new CustomEvent('too:auth-changed', { detail: { user: null } }));
   }
 
   const deepSpotPending = Boolean(parseSpotIdFromLocation());

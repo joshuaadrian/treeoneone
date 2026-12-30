@@ -461,7 +461,7 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   };
 }
 
-function isNeverShow() {
+function isLocalNeverShow() {
   try {
     return localStorage.getItem(NEVER_KEY) === '1';
   } catch {
@@ -469,8 +469,8 @@ function isNeverShow() {
   }
 }
 
-function isDismissedRecently() {
-  if (isNeverShow()) return true;
+function isLocalDismissed() {
+  if (isLocalNeverShow()) return true;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return false;
@@ -484,7 +484,7 @@ function isDismissedRecently() {
   }
 }
 
-function rememberDismiss({ permanent = true } = {}) {
+function rememberLocalDismiss({ permanent = true } = {}) {
   try {
     if (permanent) {
       localStorage.setItem(NEVER_KEY, '1');
@@ -527,10 +527,16 @@ function trapFocus(panel, event) {
 }
 
 /**
- * @param {{ toast?: (msg: string) => void }} opts
+ * @param {{
+ *   toast?: (msg: string) => void,
+ *   api?: (path: string, options?: object) => Promise<any>,
+ *   getUser?: () => object | null | undefined,
+ * }} opts
  */
 export function initInstallCta(opts = {}) {
   const toast = opts.toast || (() => {});
+  const api = typeof opts.api === 'function' ? opts.api : null;
+  const getUser = typeof opts.getUser === 'function' ? opts.getUser : () => null;
   const banner = document.getElementById('a2hsBanner');
   const sheet = document.getElementById('a2hsSheet');
   const panel = sheet?.querySelector('.too-modal__panel');
@@ -547,6 +553,8 @@ export function initInstallCta(opts = {}) {
   let lastFocus = null;
   let relatedInstalled = false;
   let overrideGuideId = null;
+  let accountDismissed = Boolean(getUser()?.a2hsDismissed);
+  let syncInFlight = null;
   const client = detectClient();
 
   function hideBanner() {
@@ -557,8 +565,18 @@ export function initInstallCta(opts = {}) {
     return (location.hash || '#map').replace('#', '') || 'map';
   }
 
+  /** Auto tip/banner should never show when dismissed (local or account) or standalone. */
+  function isAutoTipSuppressed() {
+    if (isStandalone() || relatedInstalled) return true;
+    if (accountDismissed) return true;
+    if (getUser()?.a2hsDismissed) return true;
+    if (isLocalDismissed()) return true;
+    if (isAuthLanding()) return true;
+    return false;
+  }
+
   function showBannerIfEligible() {
-    if (isStandalone() || isDismissedRecently() || relatedInstalled || isAuthLanding()) {
+    if (isAutoTipSuppressed()) {
       hideBanner();
       return;
     }
@@ -570,28 +588,81 @@ export function initInstallCta(opts = {}) {
     banner.hidden = !(view === 'map' || view === 'list');
   }
 
+  /**
+   * You-tab row stays available for a manual how-to open even after dismiss.
+   * Only hide when the app is already installed / standalone.
+   */
   function syncAccountEntry() {
     if (isStandalone() || relatedInstalled) {
-      accountBtn.hidden = true;
+      accountBtn.hidden = false;
       if (accountHint) {
         accountHint.hidden = false;
         accountHint.textContent = 'TreeOneOne is installed on this device.';
       }
       return;
     }
-    if (isNeverShow()) {
-      accountBtn.hidden = true;
-      if (accountHint) {
-        accountHint.hidden = false;
-        accountHint.textContent = 'Home screen tip hidden. Clear site data to see it again.';
-      }
-      return;
-    }
     accountBtn.hidden = false;
     if (accountHint) {
       accountHint.hidden = false;
-      accountHint.textContent = 'Install the app';
+      accountHint.textContent =
+        accountDismissed || getUser()?.a2hsDismissed || isLocalDismissed()
+          ? 'How to install (tip hidden)'
+          : 'Install the app';
     }
+  }
+
+  async function persistDismissToAccount() {
+    if (!api) return null;
+    const user = getUser();
+    if (!user) return null;
+    if (user.a2hsDismissed && accountDismissed) return user;
+    if (syncInFlight) return syncInFlight;
+    syncInFlight = (async () => {
+      try {
+        const data = await api('/api/account/a2hs', {
+          method: 'PUT',
+          body: { dismissed: true },
+        });
+        if (data?.user) {
+          accountDismissed = Boolean(data.user.a2hsDismissed);
+          window.dispatchEvent(
+            new CustomEvent('too:user-patch', { detail: { user: data.user } })
+          );
+          return data.user;
+        }
+        accountDismissed = true;
+        return null;
+      } catch {
+        /* keep local dismiss; retry on next auth sync */
+        return null;
+      } finally {
+        syncInFlight = null;
+      }
+    })();
+    return syncInFlight;
+  }
+
+  async function dismissAutoTip({ permanent = true } = {}) {
+    rememberLocalDismiss({ permanent });
+    accountDismissed = true;
+    hideBanner();
+    syncAccountEntry();
+    await persistDismissToAccount();
+  }
+
+  /**
+   * After sign-in: honor account flag; push any local-only dismiss up to the account.
+   */
+  async function syncAuthDismissState() {
+    const user = getUser();
+    accountDismissed = Boolean(user?.a2hsDismissed);
+    if (user?.a2hsDismissed) {
+      rememberLocalDismiss({ permanent: true });
+    } else if (user && isLocalDismissed()) {
+      await persistDismissToAccount();
+    }
+    showBannerIfEligible();
+    syncAccountEntry();
   }
 
   function wireCopyButtons(root) {
@@ -643,7 +714,7 @@ export function initInstallCta(opts = {}) {
       <button type="button" class="too-btn too-btn--outline too-btn--block" id="a2hsAlreadyAdded">
         I've already added it
       </button>
-      <p class="too-hint">That permanently hides this tip in this browser.</p>
+      <p class="too-hint">That permanently hides this tip for your account.</p>
     `;
 
     const detectLine =
@@ -677,11 +748,9 @@ export function initInstallCta(opts = {}) {
       ${client.isStandalone ? '' : others}
     `;
 
-    body.querySelector('#a2hsAlreadyAdded')?.addEventListener('click', () => {
-      rememberDismiss({ permanent: true });
-      hideBanner();
+    body.querySelector('#a2hsAlreadyAdded')?.addEventListener('click', async () => {
+      await dismissAutoTip({ permanent: true });
       closeSheet();
-      syncAccountEntry();
       toast('Got it — tip won’t show again');
     });
 
@@ -728,9 +797,7 @@ export function initInstallCta(opts = {}) {
 
   banner.querySelector('[data-a2hs-open]')?.addEventListener('click', () => openSheet());
   banner.querySelector('[data-a2hs-dismiss]')?.addEventListener('click', () => {
-    rememberDismiss({ permanent: true });
-    hideBanner();
-    syncAccountEntry();
+    dismissAutoTip({ permanent: true });
   });
   accountBtn.addEventListener('click', () => openSheet());
 
@@ -758,10 +825,8 @@ export function initInstallCta(opts = {}) {
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     relatedInstalled = true;
-    rememberDismiss({ permanent: true });
-    hideBanner();
+    dismissAutoTip({ permanent: true });
     closeSheet();
-    syncAccountEntry();
     toast('TreeOneOne installed');
   });
 
@@ -777,16 +842,23 @@ export function initInstallCta(opts = {}) {
   window.addEventListener('hashchange', () => showBannerIfEligible());
   window.addEventListener('too:auth-landing', () => showBannerIfEligible());
   window.addEventListener('too:map-preview', () => showBannerIfEligible());
+  window.addEventListener('too:auth-changed', () => {
+    syncAuthDismissState();
+  });
 
   isInstalledRelatedApp().then((installed) => {
     relatedInstalled = installed;
-    if (installed) rememberDismiss({ permanent: true });
-    showBannerIfEligible();
-    syncAccountEntry();
+    if (installed) dismissAutoTip({ permanent: true });
+    else {
+      showBannerIfEligible();
+      syncAccountEntry();
+    }
   });
 
   showBannerIfEligible();
   syncAccountEntry();
+  // In case auth finished before this listener attached
+  syncAuthDismissState();
 }
 
 function escapeHtml(str = '') {
