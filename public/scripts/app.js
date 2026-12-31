@@ -3858,14 +3858,7 @@ function registerSw() {
   });
   window.addEventListener('online', onVisibleOrOnline);
 
-  if (!('serviceWorker' in navigator)) {
-    // Still probe version.json so browser tabs without SW get a refresh offer.
-    checkForAppUpdate({ via: 'load' });
-    startUpdatePolling();
-    return;
-  }
-
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
+  navigator.serviceWorker?.addEventListener('controllerchange', () => {
     if (!updateUi.refreshing) {
       // New controller without our Refresh tap — probe again; never force-reload mid-flow.
       checkForAppUpdate({ via: 'controllerchange' });
@@ -3874,26 +3867,37 @@ function registerSw() {
     location.reload();
   });
 
-  window.addEventListener('load', async () => {
-    try {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      updateUi.registration = reg;
-      if (reg.waiting) offerUpdate({ waitingWorker: reg.waiting });
-      reg.addEventListener('updatefound', () => {
-        const installing = reg.installing;
-        if (!installing) return;
-        installing.addEventListener('statechange', () => {
-          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            offerUpdate({ waitingWorker: reg.waiting || installing });
-          }
+  // boot() awaits network before registerSw(), so `load` often already fired.
+  const start = async () => {
+    if ('serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.register('/sw.js');
+        updateUi.registration = reg;
+        if (reg.waiting) offerUpdate({ waitingWorker: reg.waiting });
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              offerUpdate({ waitingWorker: reg.waiting || installing });
+            }
+          });
         });
-      });
-    } catch (err) {
-      console.warn('SW registration failed', err);
+      } catch (err) {
+        console.warn('SW registration failed', err);
+      }
     }
     await checkForAppUpdate({ via: 'load' });
     startUpdatePolling();
-  });
+  };
+
+  if (document.readyState === 'complete') {
+    start();
+  } else {
+    window.addEventListener('load', () => {
+      start();
+    });
+  }
 }
 
 async function boot() {
