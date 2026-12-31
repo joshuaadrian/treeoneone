@@ -3181,7 +3181,7 @@ function wireSubmit() {
     const status = $('#submitStatus');
     const btn = $('#submitBtn');
     if (!state.user) {
-      setView('account');
+      openAuthForReport('login');
       return;
     }
     if (!state.pendingPhotos.length) {
