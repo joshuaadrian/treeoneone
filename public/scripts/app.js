@@ -325,7 +325,18 @@ function setView(name, { updateUrl = true } = {}) {
     view.hidden = !active;
   });
   $$('.too-tab').forEach((tab) => {
-    tab.classList.toggle('is-active', tab.dataset.nav === name);
+    const active = tab.dataset.nav === name;
+    tab.classList.toggle('is-active', active);
+    const glyph = tab.querySelector('.too-tab__glyph');
+    if (!glyph?.dataset?.icon) return;
+    const key = glyph.dataset.icon;
+    if (key === 'report') {
+      glyph.src = '/images/icons/m3/report-plus.svg';
+      return;
+    }
+    glyph.src = active
+      ? `/images/icons/m3/${key}-active.svg`
+      : `/images/icons/m3/${key}.svg`;
   });
   $$('.too-desk-nav__link').forEach((tab) => {
     tab.classList.toggle('is-active', tab.dataset.nav === name);
@@ -413,11 +424,11 @@ function applyAuthMode(mode = authMode) {
   });
   const pinSubmit = $('#loginPinSubmit');
   if (pinSubmit) pinSubmit.textContent = isSignup ? 'Verify' : 'Log in';
-  // Only rewrite title/lede when signed out on the email step
+  // Brand wordmark stays; only the lede flips with mode (Figma M7a/M7b).
   if (!state.user && authStep === 'email') {
     const title = $('#accountTitle');
     const lede = $('#accountLede');
-    if (title) title.textContent = isSignup ? 'Sign up' : 'Log in';
+    if (title) title.textContent = 'Tree One One';
     if (lede) {
       lede.textContent = isSignup
         ? 'Create an account to flag low branches and track trims.'
