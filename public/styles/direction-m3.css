@@ -1093,6 +1093,42 @@ md-text-button {
   margin-top: 20px;
 }
 
+/* Signed-out Report gate */
+.too-auth-gate {
+  margin: 8px 0 24px;
+}
+
+.too-auth-gate__card {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  box-shadow: none;
+}
+
+.too-auth-gate__lede {
+  margin: 0;
+  font-family: var(--md-sys-typescale-title-medium-font);
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+  color: var(--md-sys-color-on-surface);
+}
+
+.too-auth-gate__actions {
+  display: grid;
+  gap: 10px;
+}
+
+.too-gate {
+  background: var(--md-sys-color-secondary-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-secondary-container);
+  border-radius: 16px;
+}
+
 .too-theme-panel {
   display: grid;
   gap: 12px;

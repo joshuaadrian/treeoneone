@@ -245,6 +245,8 @@ const state = {
   leaderboard: null,
   leaderboardPeriod: 'all',
   champions: null,
+  /** After sign-in, navigate here (e.g. 'submit' from Report gate). */
+  pendingAuthReturn: null,
 };
 
 let admin;
@@ -632,8 +634,30 @@ function syncAuthUi() {
 
 function syncSubmitGate() {
   const loggedIn = Boolean(state.user);
-  $('#submitGate').hidden = loggedIn;
-  $('#submitForm').hidden = !loggedIn;
+  const gate = $('#submitGate');
+  const form = $('#submitForm');
+  if (gate) gate.hidden = loggedIn;
+  if (form) form.hidden = !loggedIn;
+}
+
+/** Open You/auth in login or signup mode, then return to Report after success. */
+function openAuthForReport(mode = 'login') {
+  state.pendingAuthReturn = 'submit';
+  applyAuthMode(mode);
+  setView('account');
+  requestAnimationFrame(() => {
+    $('#loginEmail')?.focus();
+  });
+}
+
+function consumePendingAuthReturn() {
+  const next = state.pendingAuthReturn;
+  state.pendingAuthReturn = null;
+  if (next === 'submit') {
+    setView('submit');
+    return true;
+  }
+  return false;
 }
 
 async function refreshUser() {
@@ -2954,7 +2978,7 @@ function wireAuth() {
       toast('Signed in — welcome');
       applyHomeMapView({ force: true });
       maybePromptHomePoint();
-      setView('map');
+      if (!consumePendingAuthReturn()) setView('map');
     } catch (err) {
       if (status) status.textContent = err.message || 'Could not verify PIN';
       clearPinDigits();
@@ -3126,6 +3150,8 @@ function wireAddressGeocode() {
 }
 
 function wireSubmit() {
+  $('#submitGateLogin')?.addEventListener('click', () => openAuthForReport('login'));
+  $('#submitGateSignup')?.addEventListener('click', () => openAuthForReport('signup'));
   $('#useLocationBtn').addEventListener('click', useLocation);
   wireAddressGeocode();
 

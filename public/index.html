@@ -223,9 +223,18 @@
       <div class="too-sheet">
         <h1 class="too-title">Get that branch outta my face</h1>
 
-        <div id="submitGate" class="too-gate" hidden>
-          <p>Sign in with an email PIN to report a spot.</p>
-          <button type="button" class="too-btn too-btn--primary" data-nav="account">Sign in</button>
+        <div id="submitGate" class="too-auth-gate" hidden>
+          <div class="too-auth-gate__card">
+            <p class="too-auth-gate__lede">Log in or sign up to report a spot</p>
+            <div class="too-auth-gate__actions">
+              <button type="button" class="too-btn too-btn--primary too-btn--block" id="submitGateLogin">
+                Log in
+              </button>
+              <button type="button" class="too-btn too-btn--tonal too-btn--block" id="submitGateSignup">
+                Sign up
+              </button>
+            </div>
+          </div>
         </div>
 
         <form id="submitForm" class="too-form" novalidate>

@@ -13,6 +13,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - Display/Headline L+M use self-hosted AG Snax Display Regular (400) with Barlow Condensed (OFL) fallback; Zilla Slab removed. New typescale sizes (weight 400, tracking 0) with narrow-viewport clamp; woff2 preloaded.
 - Desktop Map sidebar uses surface tokens, clean M3 header, stacked spot cards, ~360–400px width; Report is a tertiary-container + button; content pages max-width centered.
 - Appearance setting on You (signed-in and signed-out): Light (default), Dark, or Match system. Remembers in localStorage, persists to D1 when signed in, FOUC-free head script, live theme-color + CARTO basemap swap. No header theme toggle; OS scheme is not followed unless Match system is chosen.
+- Signed-out Report shows an M3 gate card with Log in / Sign up; each opens You auth in the matching mode and returns to Report after sign-in.
 
 ## [2.0.37] - 2026-12-31
 
