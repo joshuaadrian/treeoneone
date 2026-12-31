@@ -46,31 +46,31 @@
   --t11-map-road: #ffffff;
 
   /* —— Typescale (families from --app-font-display / --app-font-body) —— */
-  /* Display L/M/S + Headline L/M: AG Snax / Barlow Condensed Bold, tracking 0 */
+  /* Display L/M/S + Headline L/M: AG Snax Regular (400) — no synthetic bold */
   --md-sys-typescale-display-large-font: var(--app-font-display);
   --md-sys-typescale-display-large-size: 52px;
   --md-sys-typescale-display-large-line-height: 58px;
-  --md-sys-typescale-display-large-weight: 700;
+  --md-sys-typescale-display-large-weight: 400;
   --md-sys-typescale-display-large-tracking: 0px;
   --md-sys-typescale-display-medium-font: var(--app-font-display);
   --md-sys-typescale-display-medium-size: 42px;
   --md-sys-typescale-display-medium-line-height: 48px;
-  --md-sys-typescale-display-medium-weight: 700;
+  --md-sys-typescale-display-medium-weight: 400;
   --md-sys-typescale-display-medium-tracking: 0px;
   --md-sys-typescale-display-small-font: var(--app-font-display);
   --md-sys-typescale-display-small-size: 34px;
   --md-sys-typescale-display-small-line-height: 38px;
-  --md-sys-typescale-display-small-weight: 700;
+  --md-sys-typescale-display-small-weight: 400;
   --md-sys-typescale-display-small-tracking: 0px;
   --md-sys-typescale-headline-large-font: var(--app-font-display);
   --md-sys-typescale-headline-large-size: 28px;
   --md-sys-typescale-headline-large-line-height: 32px;
-  --md-sys-typescale-headline-large-weight: 700;
+  --md-sys-typescale-headline-large-weight: 400;
   --md-sys-typescale-headline-large-tracking: 0px;
   --md-sys-typescale-headline-medium-font: var(--app-font-display);
   --md-sys-typescale-headline-medium-size: 24px;
   --md-sys-typescale-headline-medium-line-height: 28px;
-  --md-sys-typescale-headline-medium-weight: 700;
+  --md-sys-typescale-headline-medium-weight: 400;
   --md-sys-typescale-headline-medium-tracking: 0px;
   --md-sys-typescale-headline-small-font: var(--app-font-body);
   --md-sys-typescale-headline-small-size: 24px;
@@ -236,6 +236,20 @@ a {
   background-color: var(--md-sys-color-on-surface);
   -webkit-mask: url('/images/logo.svg') left center / contain no-repeat;
   mask: url('/images/logo.svg') left center / contain no-repeat;
+}
+
+.too-title,
+.too-map-sidebar__title,
+.too-leaderboard__title,
+.too-usage__title,
+.too-brand__logo-fallback,
+.too-spot__address,
+.too-stat__value,
+.too-you-stat__n,
+.too-list-hero .too-title,
+.too-list-banner .too-title,
+.too-panel--hero .too-title {
+  font-synthesis: none;
 }
 
 .too-title,
@@ -788,7 +802,7 @@ md-text-button {
 .too-spot__address {
   font-family: var(--md-sys-typescale-headline-medium-font);
   font-size: var(--md-sys-typescale-title-medium-size);
-  font-weight: 700;
+  font-weight: var(--md-sys-typescale-headline-medium-weight);
   line-height: var(--md-sys-typescale-title-medium-line-height);
   color: var(--md-sys-color-on-surface);
 }
