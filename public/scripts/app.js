@@ -248,6 +248,11 @@ const state = {
   champions: null,
   /** After sign-in, navigate here (e.g. 'submit' from Report gate). */
   pendingAuthReturn: null,
+  /** Report opens as an overlay sheet — not a routed tab page. */
+  reportSheetOpen: false,
+  reportSheetClosing: false,
+  reportFocusEl: null,
+  reportDragY: 0,
 };
 
 let admin;
@@ -352,13 +357,6 @@ function setView(name, { updateUrl = true } = {}) {
   }
   if (name === 'map' && state.map) {
     setTimeout(() => state.map.invalidateSize(), 80);
-  }
-  if (name === 'submit') {
-    syncSubmitGate();
-    ensureSubmitMap();
-    maybeSeedSubmitFromHome();
-    setTimeout(() => state.submitMap?.invalidateSize(), 50);
-    refreshGeoPermissionHint();
   }
   if (name === 'admin') admin?.onEnterAdmin();
   if (name === 'leaderboard') {
@@ -734,9 +732,191 @@ function syncSubmitGate() {
   if (form) form.hidden = !loggedIn;
 }
 
+function syncReportTabActive(open) {
+  $$('.too-tab--report, .too-desk-nav__link--cta').forEach((el) => {
+    el.classList.toggle('is-report-open', open);
+    /* Report uses tertiary border when the sheet is open; do not steal sage pills. */
+    el.classList.toggle('is-active', open);
+    el.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+}
+
+function openReportSheet({ pushHistory = true, focusReturn } = {}) {
+  const sheet = $('#reportSheet');
+  const panel = sheet?.querySelector('.too-report-sheet__panel');
+  if (!sheet || !panel || state.reportSheetOpen) {
+    if (state.reportSheetOpen) {
+      syncSubmitGate();
+      return;
+    }
+    return;
+  }
+
+  state.reportFocusEl =
+    focusReturn ||
+    document.activeElement?.closest?.('[data-nav="submit"]') ||
+    $('.too-tab--report') ||
+    $('.too-desk-nav__link--cta');
+  state.reportSheetOpen = true;
+  state.reportSheetClosing = false;
+  state.reportDragY = 0;
+
+  sheet.hidden = false;
+  sheet.classList.remove('is-closing');
+  panel.style.transform = '';
+  document.body.classList.add('too-report-open');
+  syncReportTabActive(true);
+  syncSubmitGate();
+  ensureSubmitMap();
+  maybeSeedSubmitFromHome();
+  refreshGeoPermissionHint();
+
+  requestAnimationFrame(() => {
+    sheet.classList.add('is-open');
+    panel.focus?.({ preventScroll: true });
+  });
+
+  const settleMs = prefersReducedMotion() ? 20 : 420;
+  setTimeout(() => {
+    state.submitMap?.invalidateSize();
+  }, settleMs);
+
+  if (pushHistory) {
+    const cur = (location.hash || '#map').replace(/^#/, '').split('?')[0];
+    if (cur !== 'report' && cur !== 'submit') {
+      history.pushState({ reportSheet: true }, '', '#report');
+    } else {
+      history.replaceState({ reportSheet: true }, '', '#report');
+    }
+  }
+}
+
+function closeReportSheet({ fromPopstate = false, skipFocus = false } = {}) {
+  const sheet = $('#reportSheet');
+  const panel = sheet?.querySelector('.too-report-sheet__panel');
+  if (!sheet || !state.reportSheetOpen || state.reportSheetClosing) {
+    if (!state.reportSheetOpen && history.state?.reportSheet && !fromPopstate) {
+      history.back();
+    }
+    return;
+  }
+
+  state.reportSheetClosing = true;
+  sheet.classList.add('is-closing');
+  sheet.classList.remove('is-open');
+  if (panel) panel.style.transform = '';
+
+  const finish = () => {
+    sheet.hidden = true;
+    sheet.classList.remove('is-closing', 'is-open');
+    document.body.classList.remove('too-report-open');
+    state.reportSheetOpen = false;
+    state.reportSheetClosing = false;
+    state.reportDragY = 0;
+    syncReportTabActive(false);
+    if (!skipFocus) {
+      state.reportFocusEl?.focus?.({ preventScroll: true });
+    }
+    state.reportFocusEl = null;
+    if (!fromPopstate && history.state?.reportSheet) {
+      history.back();
+    } else if (!fromPopstate && (location.hash === '#report' || location.hash === '#submit')) {
+      const fallback =
+        document.querySelector('.too-view.is-active')?.dataset?.view || 'map';
+      history.replaceState(null, '', `/#${fallback}`);
+    }
+  };
+
+  const outMs = prefersReducedMotion() ? 20 : 260;
+  setTimeout(finish, outMs);
+}
+
+function wireReportSheet() {
+  const sheet = $('#reportSheet');
+  const panel = sheet?.querySelector('.too-report-sheet__panel');
+  const grab = sheet?.querySelector('[data-report-drag]');
+  const body = sheet?.querySelector('.too-report-sheet__body');
+  if (!sheet || !panel) return;
+
+  sheet.querySelectorAll('[data-close-report]').forEach((el) => {
+    el.addEventListener('click', () => closeReportSheet());
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.reportSheetOpen) {
+      e.preventDefault();
+      closeReportSheet();
+    }
+  });
+
+  let dragging = false;
+  let startY = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let velocity = 0;
+
+  const onPointerDown = (e) => {
+    if (!state.reportSheetOpen || state.reportSheetClosing) return;
+    if (window.matchMedia('(min-width: 900px)').matches) return;
+    const fromGrab = Boolean(e.target.closest('[data-report-drag]'));
+    const fromBody = Boolean(e.target.closest('.too-report-sheet__body'));
+    if (!fromGrab && !fromBody) return;
+    if (fromBody && body && body.scrollTop > 0) return;
+    dragging = true;
+    startY = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+    lastY = startY;
+    lastT = performance.now();
+    velocity = 0;
+    panel.style.transition = 'none';
+    grab?.setPointerCapture?.(e.pointerId);
+  };
+
+  const onPointerMove = (e) => {
+    if (!dragging) return;
+    const y = e.clientY ?? e.touches?.[0]?.clientY ?? lastY;
+    const now = performance.now();
+    const dy = Math.max(0, y - startY);
+    const dt = Math.max(1, now - lastT);
+    velocity = ((y - lastY) / dt) * 1000;
+    lastY = y;
+    lastT = now;
+    state.reportDragY = dy;
+    panel.style.transform = `translate3d(0, ${dy}px, 0)`;
+  };
+
+  const onPointerUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    panel.style.transition = '';
+    const height = panel.getBoundingClientRect().height || window.innerHeight * 0.92;
+    const dy = state.reportDragY || 0;
+    const shouldDismiss = dy > height * 0.3 || velocity > 900;
+    state.reportDragY = 0;
+    if (shouldDismiss) {
+      closeReportSheet();
+      return;
+    }
+    panel.style.transform = '';
+  };
+
+  const pointerOpts = { passive: true };
+  grab?.addEventListener('pointerdown', onPointerDown);
+  body?.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove, pointerOpts);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+}
+
 /** Open You/auth in login or signup mode, then return to Report after success. */
 function openAuthForReport(mode = 'login') {
   state.pendingAuthReturn = 'submit';
+  if (state.reportSheetOpen) {
+    closeReportSheet({ skipFocus: true });
+  }
   applyAuthMode(mode);
   setView('account');
   requestAnimationFrame(() => {
@@ -748,7 +928,7 @@ function consumePendingAuthReturn() {
   const next = state.pendingAuthReturn;
   state.pendingAuthReturn = null;
   if (next === 'submit') {
-    setView('submit');
+    openReportSheet();
     return true;
   }
   return false;
@@ -988,14 +1168,28 @@ function escapeHtml(str = '') {
     .replaceAll('"', '&quot;');
 }
 
-function pinIcon(status) {
+function pinIcon(status, { selected = false } = {}) {
+  const size = selected ? 30 : 22;
+  const tone = status === 'trimmed' ? 'trimmed' : 'needs';
+  const selectedClass = selected ? ' too-pin--selected' : '';
   return L.divIcon({
-    className: '',
-    html: `<div class="too-pin too-pin--${status === 'trimmed' ? 'trimmed' : 'needs'}"></div>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-    popupAnchor: [0, -12],
+    className: 'too-pin-wrap',
+    html: `<div class="too-pin too-pin--${tone}${selectedClass}"></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -Math.round(size / 2)],
   });
+}
+
+function syncSelectedMapPin(spotId) {
+  if (!state.markerById) return;
+  for (const [id, marker] of state.markerById) {
+    const selected = Boolean(spotId) && id === spotId;
+    const status = marker.options?.spotStatus === 'trimmed' ? 'trimmed' : 'needs_trimming';
+    marker.setIcon(pinIcon(status, { selected }));
+    if (selected && marker.setZIndexOffset) marker.setZIndexOffset(600);
+    else if (marker.setZIndexOffset) marker.setZIndexOffset(0);
+  }
 }
 
 /** Cluster bubble: count + magenta / green / split ring by child mix. */
@@ -1536,22 +1730,25 @@ function syncMapPreviewChrome() {
 
 function hideMapPreview() {
   state.mapPreviewSpotId = null;
+  syncSelectedMapPin(null);
   const card = $('#mapPreviewCard');
   if (card) card.hidden = true;
   syncMapPreviewChrome();
 }
 
-function firstSpotPhotoUrl(spot) {
-  const photos = spot?.photos;
-  if (!Array.isArray(photos) || !photos.length) return null;
-  const before = photos.find((p) => p.kind === 'before') || photos[0];
-  return before?.url || null;
+function formatTappedPinMeta(spot) {
+  const dist =
+    spot?.distanceM != null
+      ? formatListDistanceMi(spot.distanceM)
+      : formatDistanceAway(spot)?.replace(/\s+away$/, '') || null;
+  return dist ? `Tapped pin · ${dist} away` : 'Tapped pin';
 }
 
 async function showMapPreview(spotId, mapSpot = null) {
   const card = $('#mapPreviewCard');
   if (!card || !state.map) return;
   state.mapPreviewSpotId = spotId;
+  syncSelectedMapPin(spotId);
   card.hidden = false;
   syncMapPreviewChrome();
 
@@ -1571,7 +1768,6 @@ async function showMapPreview(spotId, mapSpot = null) {
   const addrEl = $('#mapPreviewAddress');
   const descEl = $('#mapPreviewDesc');
   const metaEl = $('#mapPreviewMeta');
-  const thumbEl = $('#mapPreviewThumb');
   const trimmed = spot.status === 'trimmed';
   if (statusEl) {
     statusEl.textContent = trimmed ? 'Trimmed' : 'Needs trim';
@@ -1583,51 +1779,45 @@ async function showMapPreview(spotId, mapSpot = null) {
     descEl.textContent = desc;
     descEl.hidden = !desc;
   }
-  if (metaEl) {
-    const parts = [formatDate(spot.createdAt)];
-    const dist =
-      spot.distanceM != null
-        ? formatListDistanceMi(spot.distanceM)
-        : formatDistanceAway(spot);
-    if (dist) parts.push(dist.replace(/\s+away$/, ''));
-    metaEl.textContent = parts.filter(Boolean).join(' · ');
-  }
-  if (thumbEl) {
-    const url = firstSpotPhotoUrl(spot);
-    if (url) {
-      thumbEl.innerHTML = `<img src="${escapeHtml(url)}" alt="">`;
-    } else {
-      thumbEl.innerHTML =
-        '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M20 5h-3.2l-1.2-1.6A2 2 0 0 0 14 2H10a2 2 0 0 0-1.6.8L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>';
-    }
-  }
+  if (metaEl) metaEl.textContent = formatTappedPinMeta(spot);
 }
 
 function wireMapChrome() {
   $('#mapZoomInBtn')?.addEventListener('click', (e) => {
     e.preventDefault();
-    state.map?.zoomIn(0.5);
+    state.map?.zoomIn();
   });
   $('#mapZoomOutBtn')?.addEventListener('click', (e) => {
     e.preventDefault();
-    state.map?.zoomOut(0.5);
+    state.map?.zoomOut();
   });
   $('#mapLocateBtn')?.addEventListener('click', async (e) => {
     e.preventDefault();
     if (!state.map) return;
-    const consent = await ensureLocationConsent({ context: 'nearby' });
-    if (consent === 'denied') {
-      toast(GEO_DENIED_HINT);
-      return;
-    }
-    if (consent === 'skip') return;
+    const btn = e.currentTarget;
+    btn?.classList.add('is-locating');
     try {
+      const home = userHomePoint(state.user);
+      if (home?.lat != null && home?.lng != null) {
+        state.map.setView([home.lat, home.lng], Math.max(state.map.getZoom(), 15), {
+          animate: true,
+        });
+        return;
+      }
+      const consent = await ensureLocationConsent({ context: 'nearby' });
+      if (consent === 'denied') {
+        toast(GEO_DENIED_HINT);
+        return;
+      }
+      if (consent === 'skip') return;
       const pos = await getCurrentPositionWithRetry();
       const { latitude: lat, longitude: lng } = pos.coords;
       state.userCoords = { lat, lng };
       state.map.setView([lat, lng], Math.max(state.map.getZoom(), 15), { animate: true });
     } catch (err) {
       toast(err?.code === 1 ? GEO_DENIED_HINT : 'Could not find your location');
+    } finally {
+      btn?.classList.remove('is-locating');
     }
   });
   $('#mapPreviewCard')?.addEventListener('click', () => {
@@ -2513,7 +2703,16 @@ function wireNav() {
     const nav = e.target.closest('[data-nav]');
     if (nav?.dataset.nav) {
       e.preventDefault();
-      setView(nav.dataset.nav);
+      const name = nav.dataset.nav;
+      if (name === 'submit') {
+        if (state.reportSheetOpen) closeReportSheet();
+        else openReportSheet({ focusReturn: nav });
+        return;
+      }
+      if (state.reportSheetOpen) {
+        closeReportSheet({ skipFocus: true });
+      }
+      setView(name);
     }
     if (e.target.closest('[data-close-sheet]')) {
       closeSheet();
@@ -3508,7 +3707,17 @@ async function boot() {
   wireHomePoint();
   wireSubmit();
   handleSpotRouting();
+  wireReportSheet();
   window.addEventListener('popstate', () => {
+    if (state.reportSheetOpen) {
+      closeReportSheet({ fromPopstate: true });
+      return;
+    }
+    const hash = (location.hash || '').replace(/^#/, '').split('?')[0];
+    if (hash === 'report' || hash === 'submit') {
+      openReportSheet({ pushHistory: false });
+      return;
+    }
     const loc = parseLeaderboardLocation();
     if (loc.active) {
       state.leaderboardPeriod = loc.period || 'all';
@@ -3538,10 +3747,16 @@ async function boot() {
     initial = 'leaderboard';
     state.leaderboardPeriod = lbLoc.period || 'all';
   }
-  const allowed = ['map', 'list', 'leaderboard', 'submit', 'account', 'admin'];
+  const openReportOnBoot = initial === 'report' || initial === 'submit';
+  if (openReportOnBoot) initial = 'map';
+  const allowed = ['map', 'list', 'leaderboard', 'account', 'admin'];
   setView(allowed.includes(initial) ? initial : 'map', {
-    updateUrl: !deepSpotId && !lbLoc.active,
+    updateUrl: !deepSpotId && !lbLoc.active && !openReportOnBoot,
   });
+  if (openReportOnBoot && !deepSpotId) {
+    openReportSheet({ pushHistory: false });
+    history.replaceState({ reportSheet: true }, '', '#report');
+  }
 
   try {
     await refreshUser();

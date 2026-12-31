@@ -94,7 +94,7 @@
         </span>
         List
       </button>
-      <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">
+      <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit" aria-haspopup="dialog" aria-controls="reportSheet" aria-expanded="false">
         <span class="too-desk-nav__icon too-desk-nav__report-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
         </span>
@@ -143,26 +143,24 @@
         <p id="mapListEmpty" class="too-empty" hidden>No spots on the map for this filter.</p>
       </aside>
       <div id="map" class="too-map" role="presentation">
-        <div class="too-map-controls" id="mapControls">
-          <button type="button" class="too-map-controls__locate" id="mapLocateBtn" aria-label="Use my location" title="Use my location">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg>
+        <div class="too-map-controls" id="mapControls" role="group" aria-label="Map controls">
+          <button type="button" class="too-map-controls__btn" id="mapZoomInBtn" aria-label="Zoom in" title="Zoom in">
+            <span aria-hidden="true">+</span>
           </button>
-          <div class="too-map-controls__group" role="group" aria-label="Zoom">
-            <button type="button" class="too-map-controls__btn" id="mapZoomInBtn" aria-label="Zoom in">+</button>
-            <button type="button" class="too-map-controls__btn" id="mapZoomOutBtn" aria-label="Zoom out">−</button>
-          </div>
+          <button type="button" class="too-map-controls__btn" id="mapZoomOutBtn" aria-label="Zoom out" title="Zoom out">
+            <span aria-hidden="true">−</span>
+          </button>
+          <button type="button" class="too-map-controls__btn too-map-controls__locate" id="mapLocateBtn" aria-label="Use my location" title="Use my location">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg>
+          </button>
         </div>
         <button type="button" class="too-map-preview" id="mapPreviewCard" hidden aria-live="polite">
-          <span class="too-map-preview__thumb" id="mapPreviewThumb" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28"><path fill="currentColor" d="M20 5h-3.2l-1.2-1.6A2 2 0 0 0 14 2H10a2 2 0 0 0-1.6.8L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
-          </span>
-          <span class="too-map-preview__body">
+          <span class="too-map-preview__top">
             <span class="too-map-preview__status" id="mapPreviewStatus">Needs trim</span>
-            <span class="too-map-preview__addr" id="mapPreviewAddress">Spot</span>
-            <span class="too-map-preview__desc" id="mapPreviewDesc" hidden></span>
             <span class="too-map-preview__meta" id="mapPreviewMeta"></span>
           </span>
-          <span class="too-map-preview__chev" aria-hidden="true">›</span>
+          <span class="too-map-preview__addr" id="mapPreviewAddress">Spot</span>
+          <span class="too-map-preview__desc" id="mapPreviewDesc" hidden></span>
         </button>
       </div>
     </section>
@@ -244,68 +242,6 @@
         </section>
       </div>
       <p class="too-hint" style="text-align:center;padding:8px 16px 24px">Counts use calendar periods in Central Time.</p>
-    </section>
-
-    <!-- REPORT (submit) -->
-    <section id="view-submit" class="too-view" data-view="submit" hidden aria-label="Report a spot">
-      <div class="too-sheet">
-        <h1 class="too-title too-title--sm">Get that branch outta my face</h1>
-
-        <div id="submitGate" class="too-auth-gate" hidden>
-          <div class="too-auth-gate__card">
-            <p class="too-auth-gate__lede">Log in or sign up to report a spot</p>
-            <div class="too-auth-gate__actions">
-              <button type="button" class="too-btn too-btn--primary too-btn--block" id="submitGateLogin">
-                Log in
-              </button>
-              <button type="button" class="too-btn too-btn--tonal too-btn--block" id="submitGateSignup">
-                Sign up
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <form id="submitForm" class="too-form" novalidate>
-          <div class="too-field">
-            <label class="too-label" for="address">Where is it?</label>
-            <input type="text" id="address" name="address" required placeholder="1100 S Lamar Blvd, Austin" autocomplete="street-address">
-            <input type="hidden" id="lat" name="lat">
-            <input type="hidden" id="lng" name="lng">
-            <button type="button" class="too-linkish" id="useLocationBtn">Use my location</button>
-            <p id="geoStatus" class="too-hint" aria-live="polite">Austin, TX — use your location or type a street address.</p>
-            <div id="submitMap" class="too-submit-map" role="img" aria-label="Location preview map"></div>
-            <p class="too-hint">Drag pin to adjust</p>
-          </div>
-
-          <div class="too-field">
-            <span class="too-label">Photos</span>
-            <p class="too-hint">1 photo required, up to 4. Phone camera works great.</p>
-            <div class="too-photo-picker">
-              <label class="too-photo-add">
-                <input type="file" id="photoInput" accept="image/*" multiple>
-                <span>Add photos (1 required, up to 4)</span>
-              </label>
-              <div id="photoPreviews" class="too-photo-previews"></div>
-            </div>
-          </div>
-
-          <div class="too-field">
-            <label class="too-label" for="description">What’s the deal? <span class="optional">(optional)</span></label>
-            <textarea id="description" name="description" rows="3" placeholder="e.g. low limb at head height over the bike lane"></textarea>
-          </div>
-
-          <div class="too-switch-row">
-            <span id="notifyOnTrimLabel">Email me when it’s trimmed</span>
-            <label class="too-switch">
-              <input type="checkbox" id="notifyOnTrim" name="notifyOnTrim" aria-labelledby="notifyOnTrimLabel">
-              <span class="too-switch__track" aria-hidden="true"></span>
-            </label>
-          </div>
-
-          <button type="submit" class="too-btn too-btn--primary too-btn--block" id="submitBtn">Submit spot</button>
-          <p id="submitStatus" class="too-hint" aria-live="polite"></p>
-        </form>
-      </div>
     </section>
 
     <!-- ACCOUNT -->
@@ -659,6 +595,80 @@
   </main>
 
   <!-- Spot detail (mobile full-screen sheet / desktop dialog) -->
+  <!-- REPORT bottom sheet (overlays current view; not a tab page) -->
+  <div id="reportSheet" class="too-modal too-report-sheet" hidden>
+    <div class="too-modal__backdrop" data-close-report></div>
+    <div
+      class="too-modal__panel too-report-sheet__panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reportSheetTitle"
+      tabindex="-1"
+    >
+      <div class="too-report-sheet__grab" data-report-drag>
+        <span class="too-report-sheet__handle" aria-hidden="true"></span>
+      </div>
+      <div class="too-report-sheet__body">
+        <h1 id="reportSheetTitle" class="too-title too-title--sm">Get that branch outta my face</h1>
+
+        <div id="submitGate" class="too-auth-gate" hidden>
+          <div class="too-auth-gate__card">
+            <p class="too-auth-gate__lede">Log in or sign up to report a spot</p>
+            <div class="too-auth-gate__actions">
+              <button type="button" class="too-btn too-btn--primary too-btn--block" id="submitGateLogin">
+                Log in
+              </button>
+              <button type="button" class="too-btn too-btn--tonal too-btn--block" id="submitGateSignup">
+                Sign up
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <form id="submitForm" class="too-form" novalidate>
+          <div class="too-field">
+            <label class="too-label" for="address">Where is it?</label>
+            <input type="text" id="address" name="address" required placeholder="1100 S Lamar Blvd, Austin" autocomplete="street-address">
+            <input type="hidden" id="lat" name="lat">
+            <input type="hidden" id="lng" name="lng">
+            <button type="button" class="too-linkish" id="useLocationBtn">Use my location</button>
+            <p id="geoStatus" class="too-hint" aria-live="polite">Austin, TX — use your location or type a street address.</p>
+            <div id="submitMap" class="too-submit-map" role="img" aria-label="Location preview map"></div>
+            <p class="too-hint">Drag pin to adjust</p>
+          </div>
+
+          <div class="too-field">
+            <span class="too-label">Photos</span>
+            <p class="too-hint">1 photo required, up to 4. Phone camera works great.</p>
+            <div class="too-photo-picker">
+              <label class="too-photo-add">
+                <input type="file" id="photoInput" accept="image/*" multiple>
+                <span>Add photos (1 required, up to 4)</span>
+              </label>
+              <div id="photoPreviews" class="too-photo-previews"></div>
+            </div>
+          </div>
+
+          <div class="too-field">
+            <label class="too-label" for="description">What’s the deal? <span class="optional">(optional)</span></label>
+            <textarea id="description" name="description" rows="3" placeholder="e.g. low limb at head height over the bike lane"></textarea>
+          </div>
+
+          <div class="too-switch-row">
+            <span id="notifyOnTrimLabel">Email me when it’s trimmed</span>
+            <label class="too-switch">
+              <input type="checkbox" id="notifyOnTrim" name="notifyOnTrim" aria-labelledby="notifyOnTrimLabel">
+              <span class="too-switch__track" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <button type="submit" class="too-btn too-btn--primary too-btn--block" id="submitBtn">Submit spot</button>
+          <p id="submitStatus" class="too-hint" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <div id="spotSheet" class="too-modal too-spot-sheet" hidden>
     <div class="too-modal__backdrop" data-close-sheet></div>
     <div
@@ -838,11 +848,11 @@
       </span>
       <span>List</span>
     </button>
-    <button type="button" class="too-tab too-tab--cta too-tab--report" data-nav="submit" aria-label="Report">
+    <button type="button" class="too-tab too-tab--cta too-tab--report" data-nav="submit" aria-label="Report" aria-haspopup="dialog" aria-controls="reportSheet" aria-expanded="false">
       <span class="too-tab__icon" aria-hidden="true">
         <img class="too-tab__glyph" src="/images/icons/m3/report-plus.svg" alt="" width="24" height="24" data-icon="report" decoding="async">
       </span>
-      <span>Report</span>
+      <span class="too-tab__label">Report</span>
     </button>
     <button type="button" class="too-tab" data-nav="leaderboard" title="Top">
       <span class="too-tab__icon" aria-hidden="true">

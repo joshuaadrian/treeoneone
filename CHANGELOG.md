@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.41] - 2026-12-31
+
+### Fixed
+
+- Map M1 chrome: legend chips float with no wrapper ring/background (8px gap, check + secondary-container selected, opaque outlined unselected); custom 42×110 zoom/locate stack at top-right wired to Leaflet `zoomIn`/`zoomOut` + locate (stock Leaflet zoom hidden); tapped-pin preview card matches Figma (status + “Tapped pin · …” row, Title Medium address, Body Medium note, radius 16); pins are 22px circles (berry / primary) with a 30px selected state.
+- Report opens as an M3 bottom sheet over the current view (`#report`), not a tab page; Report nav no longer shows a green rectangular outline (tap-highlight off, focus-visible on the squircle only).
+
 ## [2.0.40] - 2026-12-31
 
 ### Changed
