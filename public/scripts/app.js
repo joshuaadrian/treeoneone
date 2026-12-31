@@ -741,10 +741,6 @@ function syncReportTabActive(open) {
   });
 }
 
-function prefersReducedMotion() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-}
-
 function openReportSheet({ pushHistory = true, focusReturn } = {}) {
   const sheet = $('#reportSheet');
   const panel = sheet?.querySelector('.too-report-sheet__panel');
