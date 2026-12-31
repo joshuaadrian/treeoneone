@@ -386,22 +386,48 @@ a {
 .too-field input,
 .too-field textarea,
 .too-field select,
-.too-search input {
+.too-search input,
+.too-field input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
+.too-field textarea {
   min-height: var(--tap);
-  border-radius: var(--radius-field);
-  border: 1px solid var(--md-sys-color-outline);
-  background: var(--md-sys-color-surface-container-lowest);
-  color: var(--md-sys-color-on-surface);
+  border-radius: var(--radius-field) !important;
+  border: 1px solid var(--md-sys-color-outline) !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
+  color: var(--md-sys-color-on-surface) !important;
   padding: 12px 16px;
+  box-shadow: none !important;
 }
 
 .too-field input:focus,
 .too-field textarea:focus,
 .too-field select:focus,
-.too-search input:focus {
-  outline: 2px solid var(--md-sys-color-primary);
+.too-search input:focus,
+.too-field input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):focus {
+  outline: 2px solid var(--md-sys-color-primary) !important;
   outline-offset: 0;
-  border-color: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary) !important;
+}
+
+.too-filters .too-filter,
+.too-filter {
+  border: 1px solid var(--md-sys-color-outline) !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+
+.too-filter.is-active,
+.too-filters .too-filter.is-active,
+md-filter-chip.too-filter[selected],
+.too-filters md-filter-chip[selected] {
+  background: var(--md-sys-color-secondary-container) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+  border-color: transparent !important;
+  --md-filter-chip-selected-container-color: var(--md-sys-color-secondary-container);
+  --md-filter-chip-selected-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-hover-container-color: var(--md-sys-color-secondary-container);
+  --md-filter-chip-selected-pressed-container-color: var(--md-sys-color-secondary-container);
+  --md-filter-chip-with-icon-selected-container-color: var(--md-sys-color-secondary-container);
+  --md-filter-chip-selected-leading-icon-color: var(--md-sys-color-on-secondary-container);
 }
 
 /* Material Web host bridge */
@@ -919,7 +945,8 @@ md-text-button {
   grid-template-columns: repeat(5, 1fr);
 }
 
-.too-tab {
+.too-tab,
+.too-tab.is-active {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -928,13 +955,14 @@ md-text-button {
   min-height: 56px;
   padding: 4px 2px 0;
   border: 0;
-  background: transparent;
+  background: transparent !important;
   color: var(--md-sys-color-on-surface-variant);
   font-family: var(--md-sys-typescale-label-medium-font);
   font-size: var(--md-sys-typescale-label-medium-size);
   font-weight: var(--md-sys-typescale-label-medium-weight);
   letter-spacing: var(--md-sys-typescale-label-medium-tracking);
-  text-transform: none;
+  text-transform: none !important;
+  border-radius: 0;
 }
 
 .too-tab__icon {
@@ -975,16 +1003,28 @@ md-text-button {
 
 .too-tab--cta.is-active,
 .too-tab--report.is-active {
-  color: var(--md-sys-color-tertiary);
+  color: var(--md-sys-color-tertiary) !important;
   font-weight: 700;
+  background: transparent !important;
+}
+
+.too-tab--cta .too-tab__icon,
+.too-tab--report .too-tab__icon,
+.too-tab--cta.is-active .too-tab__icon,
+.too-tab--report.is-active .too-tab__icon {
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 16px !important;
+  background: var(--md-sys-color-tertiary-container) !important;
+  color: var(--md-sys-color-on-tertiary-container) !important;
+  box-shadow: var(--shadow-report);
+  margin-top: -12px;
 }
 
 .too-tab--cta.is-active .too-tab__icon,
 .too-tab--report.is-active .too-tab__icon {
   outline: 3px solid var(--md-sys-color-tertiary);
   outline-offset: 0;
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
 }
 
 .too-tab--cta span:last-child,
