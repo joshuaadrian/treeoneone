@@ -32,6 +32,9 @@ export const BASEMAP_ATTRIBUTION = OSM_BASEMAP_ATTRIBUTION;
 
 export const CARTO_VOYAGER_URL =
   'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png';
+/** CARTO Dark Matter (dark_all) for prefers-color-scheme: dark. */
+export const CARTO_DARK_MATTER_URL =
+  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 /** @deprecated Prefer CARTO_VOYAGER_URL. */
 export const CARTO_POSITRON_URL = CARTO_VOYAGER_URL;
 export const CARTO_BASEMAP_ATTRIBUTION = '© OpenStreetMap contributors, © CARTO';
@@ -41,10 +44,28 @@ export function defaultMapConfig() {
   return {
     provider: 'osm',
     url: OSM_BASEMAP_URL,
+    darkUrl: OSM_BASEMAP_URL,
     attribution: OSM_BASEMAP_ATTRIBUTION,
     fallbackUrl: OSM_BASEMAP_URL,
     fallbackAttribution: OSM_BASEMAP_ATTRIBUTION,
   };
+}
+
+/** Prefer darkUrl when the OS/browser color scheme is dark. */
+export function prefersDarkBasemap() {
+  try {
+    return Boolean(
+      typeof matchMedia !== 'undefined' &&
+        matchMedia('(prefers-color-scheme: dark)').matches
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function basemapUrlForScheme(config = {}, dark = prefersDarkBasemap()) {
+  if (dark && config.darkUrl) return config.darkUrl;
+  return config.url || config.fallbackUrl || OSM_BASEMAP_URL;
 }
 
 /** Leaflet TileLayer options shared by every map. */
@@ -64,7 +85,7 @@ export function basemapTileOptions(extra = {}) {
 export function addBasemapLayer(map, config = {}) {
   const fallbackUrl = config.fallbackUrl || OSM_BASEMAP_URL;
   const fallbackAttribution = config.fallbackAttribution || OSM_BASEMAP_ATTRIBUTION;
-  const primaryUrl = config.url || fallbackUrl;
+  const primaryUrl = basemapUrlForScheme(config) || fallbackUrl;
   const primaryAttribution = config.attribution || fallbackAttribution;
   const alreadyOsm =
     config.provider === 'osm' ||
@@ -77,6 +98,8 @@ export function addBasemapLayer(map, config = {}) {
     basemapTileOptions({ attribution: primaryAttribution })
   );
   layer.addTo(map);
+  layer._tooConfig = config;
+  layer._tooFallback = { url: fallbackUrl, attribution: fallbackAttribution };
   if (alreadyOsm) return layer;
 
   let errorCount = 0;
@@ -96,6 +119,9 @@ export function addBasemapLayer(map, config = {}) {
       basemapTileOptions({ attribution: fallbackAttribution })
     );
     layer.addTo(map);
+    layer._tooConfig = config;
+    layer._tooFallback = { url: fallbackUrl, attribution: fallbackAttribution };
+    layer._tooSwitchedToOsm = true;
   };
 
   // Leaflet fires `tileerror` for failed tile image loads (network / 401 / 403).
@@ -105,6 +131,30 @@ export function addBasemapLayer(map, config = {}) {
   });
 
   return layer;
+}
+
+/**
+ * Live-switch the basemap when prefers-color-scheme changes (Voyager ↔ Dark Matter).
+ * No-ops if already on OSM fallback.
+ */
+export function syncBasemapToColorScheme(map, layer, config = {}) {
+  if (!map || !layer || layer._tooSwitchedToOsm) return layer;
+  const cfg = config || layer._tooConfig || {};
+  const nextUrl = basemapUrlForScheme(cfg);
+  if (!nextUrl || layer._url === nextUrl) return layer;
+  try {
+    map.removeLayer(layer);
+  } catch {
+    /* ignore */
+  }
+  const next = L.tileLayer(
+    nextUrl,
+    basemapTileOptions({ attribution: cfg.attribution || OSM_BASEMAP_ATTRIBUTION })
+  );
+  next.addTo(map);
+  next._tooConfig = cfg;
+  next._tooFallback = layer._tooFallback;
+  return next;
 }
 
 /**

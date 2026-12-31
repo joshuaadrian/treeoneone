@@ -8,6 +8,7 @@ import {
   isFarFromAustin,
   isWithinHomeBounds,
   normalizePriorityRadiusM,
+  syncBasemapToColorScheme,
   userHomePoint,
   userPriorityRadiusM,
   withAustinDefault,
@@ -63,8 +64,29 @@ async function ensureMapConfig() {
   return cachedMapConfig;
 }
 
+let basemapLayer = null;
+
 function addConfiguredBasemap(map) {
-  return addBasemapLayer(map, cachedMapConfig || defaultMapConfig());
+  basemapLayer = addBasemapLayer(map, cachedMapConfig || defaultMapConfig());
+  return basemapLayer;
+}
+
+function wireBasemapColorScheme() {
+  try {
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => {
+      if (!state.map || !basemapLayer) return;
+      basemapLayer = syncBasemapToColorScheme(
+        state.map,
+        basemapLayer,
+        cachedMapConfig || defaultMapConfig()
+      );
+    };
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', sync);
+    else if (typeof mq.addListener === 'function') mq.addListener(sync);
+  } catch {
+    /* ignore */
+  }
 }
 
 let earlyMapSpotsConsumed = false;
@@ -781,9 +803,9 @@ function pinIcon(status) {
   return L.divIcon({
     className: '',
     html: `<div class="too-pin too-pin--${status === 'trimmed' ? 'trimmed' : 'needs'}"></div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 28],
-    popupAnchor: [0, -24],
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    popupAnchor: [0, -12],
   });
 }
 
@@ -854,16 +876,26 @@ function milesLabel(m) {
   return '2 mi';
 }
 
+function cssToken(name, fallback) {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function priorityCircleStyle() {
-  // Light gray wash + soft stroke — reads on warm Voyager labels-under tiles.
+  // M3 primary wash — readable on Voyager and Dark Matter.
+  const primary = cssToken('--md-sys-color-primary', '#3f6900');
   return {
-    color: '#6b7280',
+    color: primary,
     weight: 1.5,
-    opacity: 0.55,
-    fillColor: '#9ca3af',
-    fillOpacity: 0.22,
+    opacity: 0.45,
+    fillColor: primary,
+    fillOpacity: 0.12,
     interactive: false,
-    className: 'too-home-radius-circle',
+    className: 'too-home-radius-circle too-priority-circle',
   };
 }
 
@@ -1440,6 +1472,7 @@ function initMap() {
   wireMapChrome();
 
   addConfiguredBasemap(state.map);
+  wireBasemapColorScheme();
 
   state.markers = createSpotClusterGroup().addTo(state.map);
 

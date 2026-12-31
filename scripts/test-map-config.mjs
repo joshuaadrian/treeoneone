@@ -31,16 +31,19 @@ await check('without key returns OSM + fallback', async () => {
   const body = await getJson({});
   assert.equal(body.provider, 'osm');
   assert.match(body.url, /tile\.openstreetmap\.org/);
+  assert.match(body.darkUrl, /tile\.openstreetmap\.org/);
   assert.match(body.fallbackUrl, /tile\.openstreetmap\.org/);
   assert.ok(!String(body.url).includes('key='));
 });
 
-await check('with key returns keyed Voyager labels_under + OSM fallback', async () => {
+await check('with key returns keyed Voyager + Dark Matter + OSM fallback', async () => {
   const body = await getJson({ CARTO_API_KEY: 'test-key-value' });
   assert.equal(body.provider, 'carto');
   assert.match(body.url, /basemaps\.cartocdn\.com\/rastertiles\/voyager_labels_under\//);
   assert.match(body.url, /\{r\}\.png/);
   assert.match(body.url, /[?&]key=test-key-value/);
+  assert.match(body.darkUrl, /basemaps\.cartocdn\.com\/dark_all\//);
+  assert.match(body.darkUrl, /[?&]key=test-key-value/);
   assert.match(body.attribution, /CARTO/);
   assert.match(body.fallbackUrl, /tile\.openstreetmap\.org/);
 });
