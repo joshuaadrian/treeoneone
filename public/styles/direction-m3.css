@@ -1524,6 +1524,17 @@ md-text-button {
   box-shadow: none;
 }
 
+/* Selected legend chip: Figma checkmark instead of status-color dot */
+.too-map__legend .legend.is-active::before {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M3.3 8.3l3 3 6.3-6.3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M3.3 8.3l3 3 6.3-6.3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 .too-map-sidebar__head {
   display: grid;
   gap: 10px;
