@@ -37,7 +37,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  // Do not skipWaiting here — wait for the user to tap "Update ready".
+  // Do not skipWaiting here — wait for the user to tap Refresh on the update snackbar.
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
 });
 
@@ -164,6 +164,12 @@ self.addEventListener('fetch', (event) => {
   // intentionally not SW-cached — avoids filling the cache with tile pyramids;
   // the browser HTTP cache still applies.
   if (url.origin !== self.location.origin) return;
+
+  // Always hit the network for the deploy probe — never serve from SW cache.
+  if (url.pathname === '/version.json') {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
 
   // API: network-first; cache last /api/spots list for offline
   if (url.pathname.startsWith('/api/')) {

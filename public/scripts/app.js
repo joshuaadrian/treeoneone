@@ -66,6 +66,12 @@ async function saveThemePreference(theme) {
 const prefersReducedMotion = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Stamped at build time (scripts/build.mjs) — must match /version.json. */
+const APP_BUILD = '__ASSET_V__';
+const UPDATE_DISMISS_KEY = 'too-update-dismissed-version';
+const UPDATE_RELOAD_GUARD = 'too-update-reloading';
+const UPDATE_POLL_MS = 5 * 60 * 1000;
+
 /** Start map payload fetch ASAP (parallel with module graph). */
 const earlyMapSpotsPromise = fetch('/api/spots?fields=map&status=needs_trimming', {
   credentials: 'same-origin',
@@ -825,6 +831,7 @@ function closeReportSheet({ fromPopstate = false, skipFocus = false } = {}) {
         document.querySelector('.too-view.is-active')?.dataset?.view || 'map';
       history.replaceState(null, '', `/#${fallback}`);
     }
+    flushDeferredUpdateSnackbar();
   };
 
   const outMs = prefersReducedMotion() ? 20 : 260;
@@ -3647,44 +3654,245 @@ function handleAuthQuery() {
   }
 }
 
-function registerSw() {
-  if (!('serviceWorker' in navigator)) return;
+function reportHasUnsavedInput() {
+  if (!state.reportSheetOpen) return false;
+  const address = String($('#address')?.value || '').trim();
+  const description = String($('#description')?.value || '').trim();
+  const lat = String($('#lat')?.value || '').trim();
+  const photos = Array.isArray(state.pendingPhotos) && state.pendingPhotos.length > 0;
+  return Boolean(address || description || lat || photos);
+}
 
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
-    refreshing = true;
-    location.reload();
+function readDismissedUpdateVersion() {
+  try {
+    return localStorage.getItem(UPDATE_DISMISS_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeDismissedUpdateVersion(version) {
+  try {
+    if (version) localStorage.setItem(UPDATE_DISMISS_KEY, version);
+    else localStorage.removeItem(UPDATE_DISMISS_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function stripRefreshQueryParam() {
+  try {
+    const url = new URL(location.href);
+    if (!url.searchParams.has('too_refresh')) return;
+    url.searchParams.delete('too_refresh');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  } catch {
+    /* ignore */
+  }
+}
+
+const updateUi = {
+  registration: null,
+  remoteVersion: null,
+  waitingWorker: null,
+  deferred: false,
+  pollTimer: null,
+  refreshing: false,
+  wired: false,
+};
+
+function hideUpdateSnackbar() {
+  const bar = $('#updateSnackbar');
+  if (bar) bar.hidden = true;
+}
+
+function showUpdateSnackbar() {
+  const bar = $('#updateSnackbar');
+  if (!bar) return;
+  bar.hidden = false;
+}
+
+function offerUpdate({ remoteVersion = null, waitingWorker = null } = {}) {
+  if (remoteVersion) updateUi.remoteVersion = remoteVersion;
+  if (waitingWorker) updateUi.waitingWorker = waitingWorker;
+
+  const versionKey = updateUi.remoteVersion || updateUi.waitingWorker?.scriptURL || 'waiting';
+  if (versionKey && versionKey === readDismissedUpdateVersion()) return;
+
+  if (reportHasUnsavedInput()) {
+    updateUi.deferred = true;
+    return;
+  }
+
+  updateUi.deferred = false;
+  showUpdateSnackbar();
+}
+
+function flushDeferredUpdateSnackbar() {
+  if (!updateUi.deferred) return;
+  if (reportHasUnsavedInput()) return;
+  offerUpdate({
+    remoteVersion: updateUi.remoteVersion,
+    waitingWorker: updateUi.waitingWorker,
+  });
+}
+
+function hardReloadForUpdate(version) {
+  if (updateUi.refreshing) return;
+  updateUi.refreshing = true;
+  try {
+    sessionStorage.setItem(UPDATE_RELOAD_GUARD, '1');
+  } catch {
+    /* ignore */
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('too_refresh', version || String(Date.now()));
+  location.replace(url.pathname + url.search + url.hash);
+}
+
+function activateWaitingWorkerAndReload(worker) {
+  if (updateUi.refreshing) return;
+  updateUi.refreshing = true;
+  try {
+    sessionStorage.setItem(UPDATE_RELOAD_GUARD, '1');
+  } catch {
+    /* ignore */
+  }
+  const target = worker || updateUi.waitingWorker || updateUi.registration?.waiting;
+  if (target) {
+    target.postMessage({ type: 'too:skipWaiting' });
+    // controllerchange handler reloads once; fallback if it never fires
+    setTimeout(() => {
+      if (updateUi.refreshing) location.reload();
+    }, 2500);
+    return;
+  }
+  hardReloadForUpdate(updateUi.remoteVersion);
+}
+
+async function fetchRemoteVersion() {
+  const res = await fetch(`/version.json?t=${Date.now()}`, {
+    cache: 'no-store',
+    credentials: 'same-origin',
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const version = typeof data?.version === 'string' ? data.version.trim() : '';
+  return version || null;
+}
+
+async function checkForAppUpdate({ via = 'poll' } = {}) {
+  void via;
+  try {
+    if (updateUi.registration) {
+      try {
+        await updateUi.registration.update();
+      } catch {
+        /* ignore update() failures (offline / unsupported) */
+      }
+      if (updateUi.registration.waiting) {
+        offerUpdate({ waitingWorker: updateUi.registration.waiting });
+      }
+    }
+
+    const remote = await fetchRemoteVersion();
+    if (!remote) return;
+    if (remote === APP_BUILD) {
+      // Same build as this page — clear a stale dismiss for older builds only when equal
+      return;
+    }
+    offerUpdate({ remoteVersion: remote });
+  } catch {
+    /* offline / parse errors — ignore */
+  }
+}
+
+function wireUpdateSnackbarOnce() {
+  if (updateUi.wired) return;
+  updateUi.wired = true;
+
+  $('#updateRefreshBtn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    hideUpdateSnackbar();
+    activateWaitingWorkerAndReload(updateUi.waitingWorker);
   });
 
-  function showUpdateBar(worker) {
-    const bar = $('#swUpdateBar');
-    const btn = $('#swUpdateBtn');
-    if (!bar || !btn) return;
-    bar.hidden = false;
-    btn.onclick = () => {
-      worker?.postMessage?.({ type: 'too:skipWaiting' });
-      // If already waiting was claimed somehow, just reload
-      if (!worker) location.reload();
-    };
+  $('#updateDismissBtn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    const key = updateUi.remoteVersion || updateUi.waitingWorker?.scriptURL || 'waiting';
+    writeDismissedUpdateVersion(key);
+    updateUi.deferred = false;
+    hideUpdateSnackbar();
+  });
+}
+
+function startUpdatePolling() {
+  if (updateUi.pollTimer) return;
+  updateUi.pollTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      checkForAppUpdate({ via: 'interval' });
+    }
+  }, UPDATE_POLL_MS);
+}
+
+function registerSw() {
+  stripRefreshQueryParam();
+  wireUpdateSnackbarOnce();
+
+  try {
+    if (sessionStorage.getItem(UPDATE_RELOAD_GUARD)) {
+      sessionStorage.removeItem(UPDATE_RELOAD_GUARD);
+      updateUi.refreshing = false;
+    }
+  } catch {
+    /* ignore */
   }
+
+  const onVisibleOrOnline = () => {
+    if (document.visibilityState !== 'visible') return;
+    checkForAppUpdate({ via: 'lifecycle' });
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') onVisibleOrOnline();
+  });
+  window.addEventListener('online', onVisibleOrOnline);
+
+  if (!('serviceWorker' in navigator)) {
+    // Still probe version.json so browser tabs without SW get a refresh offer.
+    checkForAppUpdate({ via: 'load' });
+    startUpdatePolling();
+    return;
+  }
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updateUi.refreshing) {
+      // New controller without our Refresh tap — probe again; never force-reload mid-flow.
+      checkForAppUpdate({ via: 'controllerchange' });
+      return;
+    }
+    location.reload();
+  });
 
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('/sw.js');
-      if (reg.waiting) showUpdateBar(reg.waiting);
+      updateUi.registration = reg;
+      if (reg.waiting) offerUpdate({ waitingWorker: reg.waiting });
       reg.addEventListener('updatefound', () => {
         const installing = reg.installing;
         if (!installing) return;
         installing.addEventListener('statechange', () => {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            showUpdateBar(reg.waiting || installing);
+            offerUpdate({ waitingWorker: reg.waiting || installing });
           }
         });
       });
     } catch (err) {
       console.warn('SW registration failed', err);
     }
+    await checkForAppUpdate({ via: 'load' });
+    startUpdatePolling();
   });
 }
 

@@ -2375,9 +2375,101 @@ body.too-report-open {
   border-radius: var(--radius-pill);
 }
 
+/* M3 update snackbar — inverse surface, above nav + safe area */
+.too-update-snackbar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 8px 12px 16px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  font-family: var(--md-sys-typescale-body-medium-font);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  font-weight: var(--md-sys-typescale-body-medium-weight);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}
+
+.too-update-snackbar[hidden] {
+  display: none !important;
+}
+
+.too-update-snackbar__msg {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.too-update-snackbar__action {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--md-sys-color-inverse-primary);
+  font-family: var(--md-sys-typescale-label-large-font);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 500;
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  text-transform: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.too-update-snackbar__action:hover,
+.too-update-snackbar__action:focus-visible {
+  background: color-mix(in srgb, var(--md-sys-color-inverse-on-surface) 12%, transparent);
+  outline: none;
+}
+
+.too-update-snackbar__dismiss {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--md-sys-color-inverse-on-surface);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.too-update-snackbar__dismiss:hover,
+.too-update-snackbar__dismiss:focus-visible {
+  background: color-mix(in srgb, var(--md-sys-color-inverse-on-surface) 12%, transparent);
+  outline: none;
+}
+
+@media (min-width: 900px) {
+  .too-update-snackbar {
+    left: 50%;
+    right: auto;
+    bottom: 24px;
+    width: min(560px, calc(100vw - 48px));
+    transform: translateX(-50%);
+  }
+}
+
+/* Legacy banner removed — keep rule inert if old HTML is cached briefly */
 .too-sw-update {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  display: none !important;
 }
 
 /* —— Leaderboard / admin —— */

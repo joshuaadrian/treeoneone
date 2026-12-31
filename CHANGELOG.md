@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.42] - 2026-12-31
+
+### Added
+
+- Reliable new-version detection: uncached `/version.json` stamped at build time; client polls on load, when the tab becomes visible, on `online`, and every 5 minutes while visible (also calls `registration.update()`). An M3 inverse-surface snackbar (“A new version of TreeOneOne is ready” / Refresh) replaces the old “Update ready” banner; Refresh activates a waiting service worker or cache-busts reload. Deferred while Report has unsaved input; dismiss hides until a newer build.
+
 ## [2.0.41] - 2026-12-31
 
 ### Fixed

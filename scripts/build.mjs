@@ -115,18 +115,26 @@ rewrite('sw.js', (text) =>
   text.replaceAll('__BUILD_CACHE__', cacheName).replaceAll('__ASSET_V__', assetV)
 );
 
+// 1b) Tiny uncached version probe for client update checks
+writeFileSync(
+  join(dest, 'version.json'),
+  `${JSON.stringify({ version: buildId }, null, 0)}\n`
+);
+
 // 2) Version every relative ES module import/export under dist/scripts
 const scriptsDir = join(dest, 'scripts');
 if (existsSync(scriptsDir)) {
   for (const file of listJsFiles(scriptsDir)) {
     const before = readFileSync(file, 'utf8');
     let next = rewriteModuleSpecifiers(before, assetV);
-    // Also stamp SW register query on app.js
+    // Also stamp SW register query + APP_BUILD on app.js
     if (file.replace(/\\/g, '/').endsWith('/scripts/app.js')) {
-      next = next.replace(
-        /navigator\.serviceWorker\.register\(['"]\/sw\.js(?:\?[^'"]*)?['"]\)/,
-        `navigator.serviceWorker.register('/sw.js?v=${assetV}')`
-      );
+      next = next
+        .replaceAll('__ASSET_V__', assetV)
+        .replace(
+          /navigator\.serviceWorker\.register\(['"]\/sw\.js(?:\?[^'"]*)?['"]\)/,
+          `navigator.serviceWorker.register('/sw.js?v=${assetV}')`
+        );
     }
     writeFileSync(file, next);
   }

@@ -886,9 +886,12 @@
   </div>
 
   <div id="toast" class="too-toast" hidden role="status" aria-live="polite"></div>
-  <div id="swUpdateBar" class="too-sw-update" hidden role="status">
-    <span>Update ready</span>
-    <button type="button" class="too-btn too-btn--primary too-btn--sm" id="swUpdateBtn">Tap to reload</button>
+  <div id="updateSnackbar" class="too-update-snackbar" hidden role="status" aria-live="polite">
+    <span class="too-update-snackbar__msg">A new version of TreeOneOne is ready</span>
+    <button type="button" class="too-update-snackbar__action" id="updateRefreshBtn">Refresh</button>
+    <button type="button" class="too-update-snackbar__dismiss" id="updateDismissBtn" aria-label="Dismiss">
+      <span aria-hidden="true">×</span>
+    </button>
   </div>
 
   <script src="/vendor/leaflet/leaflet.js?v=__ASSET_V__"></script>

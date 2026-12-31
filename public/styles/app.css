@@ -2522,21 +2522,9 @@ a {
   overflow-wrap: anywhere;
 }
 
+/* Replaced by .too-update-snackbar in direction-m3.css (2.0.42+) */
 .too-sw-update {
-  position: fixed;
-  left: 50%;
-  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: 999px;
-  background: #1a2e05;
-  color: #e3faba;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-  font-size: 0.9rem;
+  display: none !important;
 }
 
 .too-btn--sm {
