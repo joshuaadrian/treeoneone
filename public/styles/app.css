@@ -1,42 +1,5 @@
-@font-face {
-  font-family: "Stint Ultra Condensed";
-  src: url("/fonts/stint-ultra-condensed.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Barlow";
-  src: url("/fonts/barlow-400.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Barlow";
-  src: url("/fonts/barlow-500.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Barlow";
-  src: url("/fonts/barlow-600.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Barlow";
-  src: url("/fonts/barlow-700.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* Typefaces live in fonts.css (--app-font-display / --app-font-body).
+   Color + typescale tokens live in direction-m3.css. */
 
 :root {
   --white: #ffffff;
@@ -61,17 +24,17 @@
   --pink-400: #b24d81;
   --pink-700: #8a2f5f;
   --danger: #9a1840;
-  --font-display: "Stint Ultra Condensed", "Barlow", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-body: "Barlow", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --radius: 22px;
-  --radius-field: 16px;
+  --font-display: var(--app-font-display);
+  --font-body: var(--app-font-body);
+  --radius: 16px;
+  --radius-field: 12px;
   --radius-pill: 999px;
   /* Header row + iOS notch/safe-area so map height math matches rendered chrome */
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --header-pad-y: 8px;
   --header-h: calc(44px + var(--header-pad-y) + max(var(--header-pad-y), var(--safe-t)));
-  --tabbar-h: 72px;
+  --tabbar-h: 80px;
   --shadow: 0 8px 24px rgba(26, 46, 5, 0.1);
   --shadow-card: 0 6px 18px rgba(26, 46, 5, 0.08);
   /* Above Leaflet panes/controls (Leaflet uses ~400–1000) */
@@ -79,7 +42,7 @@
   --z-chrome: 1200;
   --z-modal: 1300;
   --z-toast: 1400;
-  --tap: 44px;
+  --tap: 48px;
 }
 
 *,
@@ -99,12 +62,9 @@ body {
   font-family: var(--font-body);
   font-size: 17px;
   line-height: 1.45;
-  color: var(--gray-500);
-  background:
-    radial-gradient(120% 80% at 10% -10%, rgba(247, 229, 33, 0.35), transparent 55%),
-    radial-gradient(90% 60% at 100% 0%, rgba(198, 235, 131, 0.55), transparent 50%),
-    linear-gradient(180deg, var(--green-100) 0%, #f7fff0 42%, var(--white) 100%);
-  background-attachment: fixed;
+  color: var(--md-sys-color-on-surface, var(--gray-500));
+  background: var(--md-sys-color-surface, #f7f9fc);
+  background-attachment: scroll;
   -webkit-font-smoothing: antialiased;
 }
 

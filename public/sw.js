@@ -4,8 +4,10 @@ const ASSET_V = '__ASSET_V__';
 const SHELL = [
   '/',
   '/index.html',
+  `/styles/fonts.css?v=${ASSET_V}`,
   `/styles/app.css?v=${ASSET_V}`,
-  `/styles/direction-a.css?v=${ASSET_V}`,
+  `/styles/direction-m3.css?v=${ASSET_V}`,
+  `/vendor/material/material-web.js?v=${ASSET_V}`,
   `/scripts/app.js?v=${ASSET_V}`,
   `/scripts/austin.js?v=${ASSET_V}`,
   `/scripts/avatar.js?v=${ASSET_V}`,

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.37] - 2026-12-31
+
+### Changed
+
+- Direction M3 redesign: Material 3 tokens (light/dark via `prefers-color-scheme`), self-hosted Roboto + display face via `--app-font-display` in `fonts.css`, vendored `@material/web` ESM bundle, M3 nav with raised berry Report squircle, CARTO Dark Matter basemap in dark mode. Replaces Direction A.
+
 ## [2.0.36] - 2026-12-30
 
 ### Changed

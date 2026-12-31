@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#83c30c">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fc">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1420">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -37,8 +39,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=__ASSET_V__">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css?v=__ASSET_V__">
   <link rel="stylesheet" href="/vendor/leaflet.markercluster/MarkerCluster.css?v=__ASSET_V__">
+  <link rel="stylesheet" href="/styles/fonts.css?v=__ASSET_V__">
   <link rel="stylesheet" href="/styles/app.css?v=__ASSET_V__">
-  <link rel="stylesheet" href="/styles/direction-a.css?v=__ASSET_V__">
+  <link rel="stylesheet" href="/styles/direction-m3.css?v=__ASSET_V__">
+  <link rel="modulepreload" href="/vendor/material/material-web.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/app.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/austin.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/avatar.js?v=__ASSET_V__">
@@ -712,7 +716,7 @@
       </span>
       <span>List</span>
     </button>
-    <button type="button" class="too-tab too-tab--cta" data-nav="submit" aria-label="Report">
+    <button type="button" class="too-tab too-tab--cta too-tab--report" data-nav="submit" aria-label="Report">
       <span class="too-tab__icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
       </span>
@@ -757,6 +761,7 @@
 
   <script src="/vendor/leaflet/leaflet.js?v=__ASSET_V__"></script>
   <script src="/vendor/leaflet.markercluster/leaflet.markercluster.js?v=__ASSET_V__"></script>
+  <script type="module" src="/vendor/material/material-web.js?v=__ASSET_V__"></script>
   <script type="module" src="/scripts/app.js?v=__ASSET_V__"></script>
 </body>
 </html>
