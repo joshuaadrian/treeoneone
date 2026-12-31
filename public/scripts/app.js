@@ -932,8 +932,6 @@ function filteredSpots() {
   return state.spots;
 }
 
-const LIST_THUMB_PLACEHOLDER = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M20 5h-3.2l-1.2-1.6A2 2 0 0 0 14 2H10a2 2 0 0 0-1.6.8L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>`;
-
 function renderList() {
   const list = $('#spotList');
   const empty = $('#listEmpty');
@@ -958,17 +956,18 @@ function renderList() {
       spot.distanceM != null ? formatListDistanceMi(spot.distanceM) : null;
     const metaParts = [formatDate(spot.createdAt)];
     if (dist) metaParts.push(dist);
+    // Figma M2 spot card: status + meta row, Title Medium address, Body Medium desc
     btn.innerHTML = `
-      <span class="too-spot__thumb" aria-hidden="true">${LIST_THUMB_PLACEHOLDER}</span>
-      <span>
-        <span class="too-spot__status ${statusTrimmed ? 'is-trimmed' : ''}">
-          ${statusTrimmed ? 'Trimmed' : 'Needs trim'}
+      <span class="too-spot__body">
+        <span class="too-spot__row">
+          <span class="too-spot__status ${statusTrimmed ? 'is-trimmed' : ''}">
+            ${statusTrimmed ? 'Trimmed' : 'Needs trim'}
+          </span>
+          <span class="too-spot__meta">${escapeHtml(metaParts.join(' · '))}</span>
         </span>
         <div class="too-spot__address">${escapeHtml(spot.address)}</div>
         ${spot.description ? `<div class="too-spot__desc">${escapeHtml(spot.description)}</div>` : ''}
-        <div class="too-spot__meta">${escapeHtml(metaParts.join(' · '))}</div>
       </span>
-      <span class="too-spot__chev" aria-hidden="true">›</span>
     `;
     btn.addEventListener('click', () => openSpot(spot.id));
     li.appendChild(btn);
