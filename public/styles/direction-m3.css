@@ -727,20 +727,23 @@ md-text-button {
 }
 
 .too-list-hero,
-.too-list-banner {
+.too-list-banner,
+.too-panel--hero {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 12px;
   align-items: center;
   padding: 16px;
-  margin: 0 0 16px;
+  margin: 0 16px 16px;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   border-radius: 20px;
+  border: 0;
 }
 
 .too-list-hero .too-title,
-.too-list-banner .too-title {
+.too-list-banner .too-title,
+.too-panel--hero .too-title {
   color: var(--md-sys-color-on-primary-container);
   font-family: var(--md-sys-typescale-headline-large-font);
   font-size: var(--md-sys-typescale-headline-large-size);
@@ -750,10 +753,16 @@ md-text-button {
 }
 
 .too-list-hero .too-lede,
-.too-list-banner .too-lede {
+.too-list-banner .too-lede,
+.too-panel--hero .too-lede {
   color: var(--md-sys-color-on-primary-container);
   margin: 0;
   opacity: 0.9;
+}
+
+.too-panel--hero .too-panel__tree {
+  width: 56px;
+  height: auto;
 }
 
 .too-filters {
