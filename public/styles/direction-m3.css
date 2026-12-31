@@ -1083,52 +1083,70 @@ md-text-button {
   margin: 0;
 }
 
-.too-theme-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-
-.too-theme-toggle:hover,
-.too-theme-toggle:focus-visible {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  outline: none;
-}
-
-.too-theme-toggle:focus-visible {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 2px;
-}
-
-.too-theme-toggle__icon {
-  display: none;
-  width: 24px;
-  height: 24px;
-}
-
-html[data-theme="light"] .too-theme-toggle__icon--moon,
-html:not([data-theme]) .too-theme-toggle__icon--moon {
-  display: block;
-}
-
-html[data-theme="dark"] .too-theme-toggle__icon--sun {
-  display: block;
-}
-
 .too-header__actions {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.too-settings--guest {
+  margin-top: 20px;
+}
+
+.too-theme-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.too-theme-choices {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.too-theme-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  min-height: 64px;
+  border: 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  cursor: pointer;
+  color: var(--md-sys-color-on-surface);
+}
+
+.too-theme-choice:last-child {
+  border-bottom: 0;
+}
+
+.too-theme-choice input {
+  margin-top: 4px;
+  accent-color: var(--md-sys-color-primary);
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.too-theme-choice__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.too-theme-choice__title {
+  font-family: var(--md-sys-typescale-title-medium-font);
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+}
+
+.too-theme-choice__meta {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
 }
 
 .too-map-controls,

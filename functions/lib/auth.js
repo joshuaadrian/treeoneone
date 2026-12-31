@@ -99,7 +99,9 @@ export function serializeUser(row, { includeHome = false } = {}) {
     avatarUpdatedAt: toUtcIso(av.avatarUpdatedAt) || av.avatarUpdatedAt,
     a2hsDismissed: Boolean(Number(row.a2hs_dismissed) || 0),
     themePreference:
-      row.theme_preference === 'light' || row.theme_preference === 'dark'
+      row.theme_preference === 'light' ||
+      row.theme_preference === 'dark' ||
+      row.theme_preference === 'system'
         ? row.theme_preference
         : null,
   };

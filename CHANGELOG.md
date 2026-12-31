@@ -12,7 +12,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - Direction M3 polish: dark wordmark via on-surface mask; filter chips sentence case on one scrolling row with secondary-container selection (no Material Web purple); list head count + sort on one padded row; status/date sentence case; map Material Web `--md-*` tokens to the app palette.
 - Display/Headline L+M use self-hosted AG Snax Display Regular (400) with Barlow Condensed (OFL) fallback; Zilla Slab removed. New typescale sizes (weight 400, tracking 0) with narrow-viewport clamp; woff2 preloaded.
 - Desktop Map sidebar uses surface tokens, clean M3 header, stacked spot cards, ~360–400px width; Report is a tertiary-container + button; content pages max-width centered.
-- Header light/dark toggle (48px, sun/moon): defaults to system, remembers in localStorage, persists to D1 for signed-in users, FOUC-free head script, live theme-color + CARTO basemap swap.
+- Appearance setting on You (signed-in and signed-out): Light (default), Dark, or Match system. Remembers in localStorage, persists to D1 when signed in, FOUC-free head script, live theme-color + CARTO basemap swap. No header theme toggle; OS scheme is not followed unless Match system is chosen.
 
 ## [2.0.37] - 2026-12-31
 

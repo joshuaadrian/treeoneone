@@ -35,8 +35,11 @@ import {
 import { badgeHtmlForUser } from './badges.js';
 import { clearAppUnreadBadge, syncBadgeFromSpots } from './app-badge.js';
 import {
-  applyTheme,
-  initThemeToggle,
+  applyResolvedTheme,
+  getPreference,
+  initAppearanceSettings,
+  setPreference,
+  syncAppearanceUi,
   syncThemeWithUser,
 } from './theme.js';
 
@@ -107,12 +110,9 @@ function wireBasemapColorScheme() {
     window.addEventListener('too:themechange', syncBasemapToTheme);
     const mq = matchMedia('(prefers-color-scheme: dark)');
     const sync = () => {
-      // Only follow OS when the user has not chosen a theme.
-      try {
-        if (localStorage.getItem('too:theme')) return;
-      } catch {
-        /* ignore */
-      }
+      // Basemap follows OS only when Appearance is "Match system".
+      if (getPreference() !== 'system') return;
+      applyResolvedTheme();
       syncBasemapToTheme();
     };
     if (typeof mq.addEventListener === 'function') mq.addEventListener('change', sync);
@@ -494,27 +494,61 @@ function syncYouSettingsMeta() {
   }
 }
 
+function setGuestAuthChromeHidden(hidden) {
+  const guest = $('#youSettingsGuest');
+  if (state.user) {
+    if (guest) guest.hidden = true;
+    return;
+  }
+  const toggle = $('#authModeToggle');
+  const form = $('#loginForm');
+  const code = $('#loginCodePanel');
+  if (toggle) toggle.hidden = hidden;
+  if (guest) guest.hidden = hidden;
+  if (hidden) {
+    if (form) form.hidden = true;
+    if (code) code.hidden = true;
+  }
+}
+
 function closeYouSubpanels() {
   const home = $('#homePanel');
   const notify = $('#notifyPanel');
   const privacy = $('#privacyPanel');
+  const theme = $('#themePanel');
   const settings = $('#youSettings');
   if (home) home.hidden = true;
   if (notify) notify.hidden = true;
   if (privacy) privacy.hidden = true;
-  if (settings) settings.hidden = false;
+  if (theme) theme.hidden = true;
+  if (settings) settings.hidden = !state.user;
+  setGuestAuthChromeHidden(false);
+  if (!state.user) applyAuthMode(authMode);
+  syncAppearanceUi(getPreference());
 }
 
 function openYouSubpanel(name) {
-  if (!state.user) return;
+  if (name !== 'theme' && !state.user) return;
+
   const settings = $('#youSettings');
   const home = $('#homePanel');
   const notify = $('#notifyPanel');
   const privacy = $('#privacyPanel');
+  const theme = $('#themePanel');
+
   if (settings) settings.hidden = true;
   if (home) home.hidden = name !== 'home';
   if (notify) notify.hidden = name !== 'notify';
   if (privacy) privacy.hidden = name !== 'privacy';
+  if (theme) theme.hidden = name !== 'theme';
+
+  if (name === 'theme') {
+    setGuestAuthChromeHidden(true);
+    syncAppearanceUi(getPreference());
+    return;
+  }
+
+  setGuestAuthChromeHidden(false);
   if (name === 'home') {
     ensureHomeMap();
     requestAnimationFrame(() => state.homeMap?.invalidateSize());
@@ -543,6 +577,8 @@ function syncAuthUi() {
     renderAuthChip();
     signedOut.hidden = true;
     signedIn.hidden = false;
+    const guestSettings = $('#youSettingsGuest');
+    if (guestSettings) guestSettings.hidden = true;
     if (sheetTree) sheetTree.hidden = true;
     const nameEl = $('#accountName');
     if (nameEl) {
@@ -563,6 +599,8 @@ function syncAuthUi() {
     signedOut.hidden = false;
     signedIn.hidden = true;
     if (sheetTree) sheetTree.hidden = false;
+    const guestSettings = $('#youSettingsGuest');
+    if (guestSettings) guestSettings.hidden = false;
     closeYouSubpanels();
     applyAuthMode(authMode);
     const rankLine = $('#accountRankLine');
@@ -3275,12 +3313,9 @@ async function boot() {
   leaderboard = createLeaderboardController({ api, toast, state, $, $$ });
   leaderboard.wire();
 
-  // Re-apply in case the FOUC script ran; keep toggle UI in sync.
-  applyTheme(
-    document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
-    { persist: false }
-  );
-  initThemeToggle({ onPersist: saveThemePreference });
+  // Re-apply from preference (default Light); wire Appearance settings.
+  setPreference(getPreference(), { persist: false });
+  initAppearanceSettings({ onPersist: saveThemePreference });
 
   wireNav();
   wireListFilters();

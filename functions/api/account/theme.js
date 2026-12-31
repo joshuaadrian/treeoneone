@@ -7,8 +7,8 @@ export async function onRequestOptions(context) {
 }
 
 /**
- * Persist light/dark theme on the signed-in user.
- * Body: { theme: 'light' | 'dark' }
+ * Persist appearance preference on the signed-in user.
+ * Body: { theme: 'light' | 'dark' | 'system' }
  */
 export async function onRequestPut(context) {
   const { request, env } = context;
@@ -16,12 +16,19 @@ export async function onRequestPut(context) {
     assertSameOrigin(request, env);
     const user = await requireUser(env, request);
     const body = await request.json().catch(() => ({}));
-    const theme = body.theme === 'dark' ? 'dark' : body.theme === 'light' ? 'light' : null;
+    const theme =
+      body.theme === 'dark' || body.theme === 'light' || body.theme === 'system'
+        ? body.theme
+        : null;
 
     if (!theme) {
-      return errorResponse(request, env, 'theme must be "light" or "dark".', 400, {
-        code: 'theme_invalid',
-      });
+      return errorResponse(
+        request,
+        env,
+        'theme must be "light", "dark", or "system".',
+        400,
+        { code: 'theme_invalid' }
+      );
     }
 
     await env.DB.prepare(`UPDATE app_users SET theme_preference = ? WHERE id = ?`)
