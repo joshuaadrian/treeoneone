@@ -315,47 +315,56 @@
         <p class="too-lede too-lede--tight" id="accountLede">We’ll email a 4-digit PIN. Enter it here — no links to tap.</p>
 
         <div id="accountSignedOut">
-          <div class="too-auth-toggle" id="authModeToggle" role="tablist" aria-label="Account mode">
-            <button type="button" class="too-auth-toggle__btn is-active" role="tab" id="authModeLogin" aria-selected="true" data-auth-mode="login">Log in</button>
-            <button type="button" class="too-auth-toggle__btn" role="tab" id="authModeSignup" aria-selected="false" data-auth-mode="signup">Sign up</button>
-          </div>
-          <form id="loginForm" class="too-form" novalidate>
-            <div class="too-field">
-              <label for="loginEmail">Email</label>
-              <input type="email" id="loginEmail" name="email" required placeholder="you@example.com" autocomplete="email">
+          <div id="authStepEmail" class="too-auth-step">
+            <div class="too-auth-toggle" id="authModeToggle" role="tablist" aria-label="Account mode">
+              <button type="button" class="too-auth-toggle__btn is-active" role="tab" id="authModeLogin" aria-selected="true" data-auth-mode="login">Log in</button>
+              <button type="button" class="too-auth-toggle__btn" role="tab" id="authModeSignup" aria-selected="false" data-auth-mode="signup">Sign up</button>
             </div>
-            <div class="too-field" id="loginNameField" hidden>
-              <label for="loginName">Name <span class="optional">(optional)</span></label>
-              <input type="text" id="loginName" name="name" placeholder="What should we call you?" autocomplete="nickname" maxlength="80">
-            </div>
-            <!-- Honeypot for bots; visually hidden, not in tab order -->
-            <div class="too-hp" aria-hidden="true">
-              <label for="loginWebsite">Company website</label>
-              <input type="text" id="loginWebsite" name="website" tabindex="-1" autocomplete="off">
-            </div>
-            <div id="turnstileHost" class="too-turnstile" aria-label="Security check"></div>
-            <button type="button" class="too-btn too-btn--outline too-btn--block" id="turnstileRetryBtn" hidden>
-              Try verification again
-            </button>
-            <button type="submit" class="too-btn too-btn--primary too-btn--block" id="loginSubmitBtn">Email me a PIN</button>
-            <p id="loginStatus" class="too-hint" aria-live="polite"></p>
-          </form>
-
-          <div id="loginCodePanel" class="too-login-code" hidden>
-            <p class="too-lede too-lede--tight">Check your email for a <strong>4-digit PIN</strong>, then enter it below.</p>
-            <form id="loginCodeForm" class="too-form" novalidate>
+            <form id="loginForm" class="too-form too-auth-card" novalidate>
               <div class="too-field">
-                <label id="loginPinLabel" for="loginPin0">Enter your PIN</label>
-                <div class="too-otp" role="group" aria-labelledby="loginPinLabel">
-                  <input class="too-otp__digit" id="loginPin0" name="pin0" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 1" required>
-                  <input class="too-otp__digit" id="loginPin1" name="pin1" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 2" required>
-                  <input class="too-otp__digit" id="loginPin2" name="pin2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 3" required>
-                  <input class="too-otp__digit" id="loginPin3" name="pin3" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]*" aria-label="Digit 4" required>
-                </div>
-                <input type="hidden" id="loginCode" name="code" value="">
+                <label for="loginEmail">Email</label>
+                <input type="email" id="loginEmail" name="email" required placeholder="you@example.com" autocomplete="email">
               </div>
+              <div class="too-field" id="loginNameField" hidden>
+                <label for="loginName">Your name <span class="optional">(optional)</span></label>
+                <input type="text" id="loginName" name="name" placeholder="e.g. Joshua A." autocomplete="nickname" maxlength="80">
+              </div>
+              <!-- Honeypot for bots; visually hidden, not in tab order -->
+              <div class="too-hp" aria-hidden="true">
+                <label for="loginWebsite">Company website</label>
+                <input type="text" id="loginWebsite" name="website" tabindex="-1" autocomplete="off">
+              </div>
+              <!-- Stable Turnstile mount — not inside a re-rendered field list -->
+              <div id="turnstileSlot" class="too-turnstile-slot">
+                <div id="turnstileHost" class="too-turnstile" aria-label="Security check"></div>
+                <button type="button" class="too-btn too-btn--outline too-btn--block" id="turnstileRetryBtn" hidden>
+                  Try verification again
+                </button>
+              </div>
+              <button type="submit" class="too-btn too-btn--primary too-btn--block" id="loginSubmitBtn">Email me a PIN</button>
+              <p id="loginStatus" class="too-hint" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <div id="authStepPin" class="too-auth-step" hidden>
+            <form id="loginCodeForm" class="too-form too-auth-card" novalidate>
+              <p class="too-auth-pin-sent" id="loginPinSent" aria-live="polite">We sent a PIN to your email.</p>
+              <md-outlined-text-field
+                id="loginPin"
+                class="too-auth-pin-field"
+                label="4-digit PIN"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="4"
+                pattern="[0-9]*"
+                required
+              ></md-outlined-text-field>
               <button type="submit" class="too-btn too-btn--primary too-btn--block" id="loginPinSubmit">Log in</button>
-              <button type="button" class="too-btn too-btn--outline too-btn--block" id="loginPinResend" disabled>Resend PIN</button>
+              <div class="too-auth-pin-actions">
+                <button type="button" class="too-btn too-btn--text" id="loginPinDifferentEmail">Use a different email</button>
+                <button type="button" class="too-btn too-btn--text" id="loginPinResend" disabled>Resend PIN</button>
+              </div>
               <p id="loginCodeStatus" class="too-hint" aria-live="polite"></p>
             </form>
           </div>

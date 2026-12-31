@@ -14,6 +14,8 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - Map overlay filter chips: drop the outer outlined ring; chips sit on a subtle surface-container strip.
 - Mobile List `md-filter-chip` row: remove host double border; keep All fully visible on the scrolling chip row.
 - CSP: allow the FOUC theme inline script via its sha256 in both enforced and report-only `script-src` (no `unsafe-inline`). Build stamps hashes into `dist/_headers`; `npm run test:csp` fails if any public HTML inline script lacks a matching hash or if inline event handlers appear.
+- Turnstile: render exactly one managed widget per auth email-step visit (tracked widget id + `remove` on leave / PIN step). Never call `execute()` on focus/input; no repeated `render()`. Reset only after error, expiry, timeout, or a consumed token. Theme is set once at first render from Appearance.
+- Auth is a two-step UI: after “Email me a PIN”, hide email / name / mode switch / Turnstile and show the PIN step (M3 outlined field, masked email line, Log in/Verify, Use a different email, Resend with 30s cooldown). Step state survives `syncAuthUi` so the email form cannot bounce back.
 
 ## [2.0.38] - 2026-12-31
 

@@ -38,6 +38,7 @@ import {
   applyResolvedTheme,
   getPreference,
   initAppearanceSettings,
+  resolveTheme,
   setPreference,
   syncAppearanceUi,
   syncThemeWithUser,
@@ -381,6 +382,20 @@ function setView(name, { updateUrl = true } = {}) {
 
 /** @type {'login' | 'signup'} */
 let authMode = 'login';
+/** @type {'email' | 'pin'} */
+let authStep = 'email';
+/** Email waiting for PIN verification (survives syncAuthUi re-renders). */
+let authPinEmail = '';
+
+function maskEmail(email) {
+  const raw = String(email || '').trim();
+  const at = raw.indexOf('@');
+  if (at <= 0) return raw || 'your email';
+  const local = raw.slice(0, at);
+  const domain = raw.slice(at + 1);
+  const head = local.slice(0, 1) || '•';
+  return `${head}•••@${domain}`;
+}
 
 function applyAuthMode(mode = authMode) {
   authMode = mode === 'signup' ? 'signup' : 'login';
@@ -397,18 +412,82 @@ function applyAuthMode(mode = authMode) {
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   const pinSubmit = $('#loginPinSubmit');
-  if (pinSubmit) pinSubmit.textContent = isSignup ? 'Create account' : 'Log in';
-  // Only rewrite title/lede when signed out (signed-in copy lives in syncAuthUi)
-  if (!state.user) {
+  if (pinSubmit) pinSubmit.textContent = isSignup ? 'Verify' : 'Log in';
+  // Only rewrite title/lede when signed out on the email step
+  if (!state.user && authStep === 'email') {
     const title = $('#accountTitle');
     const lede = $('#accountLede');
     if (title) title.textContent = isSignup ? 'Sign up' : 'Log in';
     if (lede) {
       lede.textContent = isSignup
-        ? 'Create an account with your email. We’ll send a 4-digit PIN — no links to tap.'
-        : 'We’ll email a 4-digit PIN. Enter it here — no links to tap.';
+        ? 'Create an account to flag low branches and track trims.'
+        : 'Welcome back. Sign in to report spots and log trims.';
     }
   }
+}
+
+function syncAuthStepUi() {
+  const emailStep = $('#authStepEmail');
+  const pinStep = $('#authStepPin');
+  const guest = $('#youSettingsGuest');
+  const onPin = !state.user && authStep === 'pin' && Boolean(authPinEmail);
+
+  if (emailStep) emailStep.hidden = onPin;
+  if (pinStep) pinStep.hidden = !onPin;
+
+  if (onPin) {
+    const sent = $('#loginPinSent');
+    if (sent) sent.textContent = `We sent a PIN to ${maskEmail(authPinEmail)}`;
+    const title = $('#accountTitle');
+    const lede = $('#accountLede');
+    if (title) title.textContent = authMode === 'signup' ? 'Check your email' : 'Enter your PIN';
+    if (lede) {
+      lede.textContent =
+        'Enter the 4-digit PIN we emailed — no links to tap.';
+    }
+    if (guest) guest.hidden = true;
+    // Turnstile lives in step 1; leave it mounted until we return or leave Account.
+  } else if (!state.user) {
+    if (guest) guest.hidden = false;
+    applyAuthMode(authMode);
+  }
+}
+
+function goAuthEmailStep({ keepEmail = true } = {}) {
+  const kept = keepEmail ? authPinEmail || $('#loginEmail')?.value || '' : '';
+  authStep = 'email';
+  if (!keepEmail) authPinEmail = '';
+  clearPinValue();
+  stopResendCooldown();
+  const status = $('#loginCodeStatus');
+  if (status) status.textContent = '';
+  const loginStatus = $('#loginStatus');
+  if (loginStatus) loginStatus.textContent = '';
+  if (kept) {
+    const emailInput = $('#loginEmail');
+    if (emailInput) emailInput.value = kept;
+  }
+  syncAuthStepUi();
+  // Fresh Turnstile when returning from PIN (prior token was consumed on send).
+  destroyTurnstile();
+  requestAnimationFrame(() => {
+    syncTurnstileMount();
+    $('#loginEmail')?.focus();
+  });
+}
+
+function goAuthPinStep(email) {
+  authPinEmail = String(email || '').trim();
+  authStep = 'pin';
+  clearPinValue();
+  const status = $('#loginCodeStatus');
+  if (status) status.textContent = '';
+  const emailStep = $('#authStepEmail');
+  if (emailStep) emailStep.classList.remove('too-auth-step--turnstile-only');
+  syncAuthStepUi();
+  // Token was consumed for the send — remove the widget until email step returns.
+  destroyTurnstile();
+  requestAnimationFrame(() => focusPinField());
 }
 
 function renderAuthChip() {
@@ -502,15 +581,16 @@ function setGuestAuthChromeHidden(hidden) {
     if (guest) guest.hidden = true;
     return;
   }
-  const toggle = $('#authModeToggle');
-  const form = $('#loginForm');
-  const code = $('#loginCodePanel');
-  if (toggle) toggle.hidden = hidden;
-  if (guest) guest.hidden = hidden;
+  const emailStep = $('#authStepEmail');
+  const pinStep = $('#authStepPin');
   if (hidden) {
-    if (form) form.hidden = true;
-    if (code) code.hidden = true;
+    if (emailStep) emailStep.hidden = true;
+    if (pinStep) pinStep.hidden = true;
+    if (guest) guest.hidden = true;
+    return;
   }
+  if (guest) guest.hidden = authStep === 'pin';
+  syncAuthStepUi();
 }
 
 function closeYouSubpanels() {
@@ -591,7 +671,11 @@ function syncAuthUi() {
     $('#accountTitle').textContent = 'You’re in';
     $('#accountLede').textContent =
       'Submit Austin spots, mark them trimmed, keep faces branch-free.';
-    hideLoginCodePanel();
+    authStep = 'email';
+    authPinEmail = '';
+    clearPinValue();
+    stopResendCooldown();
+    destroyTurnstile();
     syncAvatarPanel();
     syncAccountBadges();
     syncYouSettingsMeta();
@@ -601,10 +685,9 @@ function syncAuthUi() {
     signedOut.hidden = false;
     signedIn.hidden = true;
     if (sheetTree) sheetTree.hidden = false;
-    const guestSettings = $('#youSettingsGuest');
-    if (guestSettings) guestSettings.hidden = false;
     closeYouSubpanels();
-    applyAuthMode(authMode);
+    // Preserve PIN step across syncAuthUi so a re-render can't bounce to email.
+    syncAuthStepUi();
     const rankLine = $('#accountRankLine');
     if (rankLine) rankLine.textContent = '';
     ['#statReported', '#statTrimmed', '#statBadges'].forEach((sel) => {
@@ -2565,48 +2648,30 @@ function wireDeleteAccount() {
   });
 }
 
-function showLoginCodePanel(email) {
-  const panel = $('#loginCodePanel');
-  if (!panel) return;
-  panel.hidden = false;
-  if (email) {
-    const emailInput = $('#loginEmail');
-    if (emailInput && !emailInput.value.trim()) emailInput.value = email;
-  }
-  clearPinDigits();
-  startResendCooldown();
-  requestAnimationFrame(() => $('#loginPin0')?.focus());
+function pinField() {
+  return $('#loginPin');
 }
 
-function hideLoginCodePanel() {
-  const panel = $('#loginCodePanel');
-  if (panel) panel.hidden = true;
-  clearPinDigits();
-  stopResendCooldown();
-}
-
-function pinDigitInputs() {
-  return [0, 1, 2, 3].map((i) => $(`#loginPin${i}`)).filter(Boolean);
-}
-
-function readPinDigits() {
-  return pinDigitInputs()
-    .map((el) => (el.value || '').replace(/\D/g, '').slice(0, 1))
-    .join('')
+function readPinValue() {
+  const el = pinField();
+  return String(el?.value || '')
+    .replace(/\D/g, '')
     .slice(0, 4);
 }
 
-function clearPinDigits() {
-  pinDigitInputs().forEach((el) => {
-    el.value = '';
-  });
-  const hidden = $('#loginCode');
-  if (hidden) hidden.value = '';
+function clearPinValue() {
+  const el = pinField();
+  if (el) el.value = '';
 }
 
-function syncHiddenPin() {
-  const hidden = $('#loginCode');
-  if (hidden) hidden.value = readPinDigits();
+function focusPinField() {
+  const el = pinField();
+  if (!el) return;
+  try {
+    el.focus();
+  } catch {
+    /* ignore */
+  }
 }
 
 let resendTimer = null;
@@ -2625,11 +2690,11 @@ function stopResendCooldown() {
   }
 }
 
-function startResendCooldown(seconds = 60) {
+function startResendCooldown(seconds = 30) {
   stopResendCooldown();
   const btn = $('#loginPinResend');
   if (!btn) return;
-  resendRemaining = seconds;
+  resendRemaining = Math.max(0, Math.floor(Number(seconds) || 30));
   btn.disabled = true;
   const tick = () => {
     if (resendRemaining <= 0) {
@@ -2644,61 +2709,43 @@ function startResendCooldown(seconds = 60) {
 }
 
 function wirePinInputs() {
-  const inputs = pinDigitInputs();
-  if (!inputs.length) return;
+  const el = pinField();
+  if (!el || el.dataset.pinWired === '1') return;
+  el.dataset.pinWired = '1';
 
-  inputs.forEach((input, idx) => {
-    input.addEventListener('input', (e) => {
-      const digits = (e.target.value || '').replace(/\D/g, '');
-      if (digits.length > 1) {
-        // Paste into this box — distribute
-        distributePin(digits, idx);
-        return;
-      }
-      e.target.value = digits.slice(0, 1);
-      syncHiddenPin();
-      if (digits && idx < inputs.length - 1) inputs[idx + 1].focus();
-      if (readPinDigits().length === 4) {
-        $('#loginCodeForm')?.requestSubmit?.();
-      }
-    });
+  const normalize = () => {
+    const digits = readPinValue();
+    if (el.value !== digits) el.value = digits;
+    return digits;
+  };
 
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Backspace' && !e.target.value && idx > 0) {
-        inputs[idx - 1].focus();
-        inputs[idx - 1].value = '';
-        syncHiddenPin();
-      }
-    });
-
-    input.addEventListener('paste', (e) => {
-      e.preventDefault();
-      const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
-      distributePin(text.replace(/\D/g, ''), idx);
-    });
+  el.addEventListener('input', () => {
+    const digits = normalize();
+    const status = $('#loginCodeStatus');
+    if (status && status.textContent) status.textContent = '';
+    if (digits.length === 4) {
+      $('#loginCodeForm')?.requestSubmit?.();
+    }
   });
-}
 
-function distributePin(digits, startIdx = 0) {
-  const inputs = pinDigitInputs();
-  const chars = String(digits || '').replace(/\D/g, '').slice(0, 4);
-  chars.split('').forEach((ch, i) => {
-    const el = inputs[startIdx + i];
-    if (el) el.value = ch;
+  el.addEventListener('paste', (e) => {
+    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    const digits = String(text).replace(/\D/g, '').slice(0, 4);
+    if (!digits) return;
+    e.preventDefault();
+    el.value = digits;
+    if (digits.length === 4) {
+      $('#loginCodeForm')?.requestSubmit?.();
+    }
   });
-  syncHiddenPin();
-  const nextEmpty = inputs.findIndex((el) => !el.value);
-  if (nextEmpty >= 0) inputs[nextEmpty].focus();
-  else inputs[inputs.length - 1]?.focus();
-  if (readPinDigits().length === 4) {
-    $('#loginCodeForm')?.requestSubmit?.();
-  }
 }
 
 let turnstileWidgetId = null;
 let turnstileScriptPromise = null;
 let turnstileMounting = false;
 let turnstileToken = '';
+/** True after a successful callback until expire / error / consume+reset. */
+let turnstileSolved = false;
 let pinRequestInFlight = false;
 
 const TURNSTILE_EMULATION_HINT =
@@ -2712,12 +2759,21 @@ function turnstileSitekey() {
   );
 }
 
-function signInViewVisible() {
+/** Email-step Turnstile host is mounted, attached, and laid out (avoids 600010). */
+function turnstileHostReady() {
+  if (state.user) return false;
   const view = $('#view-account');
   const signedOut = $('#accountSignedOut');
+  const emailStep = $('#authStepEmail');
   const host = $('#turnstileHost');
-  if (!view || view.hidden || !host || signedOut?.hidden) return false;
-  return host.getClientRects().length > 0;
+  if (!view || view.hidden || !signedOut || signedOut.hidden) return false;
+  if (!emailStep || !host || !host.isConnected) return false;
+  // Normal email step, or a temporary unhide while resending from the PIN step.
+  const resendMount = emailStep.classList.contains('too-auth-step--turnstile-only');
+  if (authStep !== 'email' && !resendMount) return false;
+  if (emailStep.hidden && !resendMount) return false;
+  const rect = host.getBoundingClientRect();
+  return rect.width > 0 && host.getClientRects().length > 0;
 }
 
 function loadTurnstileScript() {
@@ -2726,6 +2782,7 @@ function loadTurnstileScript() {
   turnstileScriptPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true;
     s.onload = () => resolve();
     s.onerror = () => {
       turnstileScriptPromise = null;
@@ -2746,18 +2803,23 @@ function destroyTurnstile() {
   }
   turnstileWidgetId = null;
   turnstileToken = '';
+  turnstileSolved = false;
   const host = $('#turnstileHost');
   if (host) host.replaceChildren();
+  const btn = $('#turnstileRetryBtn');
+  if (btn) btn.hidden = true;
 }
 
 function handleTurnstileClientError() {
   turnstileToken = '';
+  turnstileSolved = false;
   const status = $('#loginStatus');
-  if (status) {
+  if (status && authStep === 'email') {
     status.textContent = `Verification failed — tap to try again. ${TURNSTILE_EMULATION_HINT}`;
   }
   const btn = $('#turnstileRetryBtn');
   if (btn) btn.hidden = false;
+  // Reset only — never re-render or execute() from here.
   if (window.turnstile && turnstileWidgetId != null) {
     try {
       window.turnstile.reset(turnstileWidgetId);
@@ -2767,52 +2829,67 @@ function handleTurnstileClientError() {
   }
 }
 
+/**
+ * Mount at most one widget while the email step is visible.
+ * Managed mode (default execution) — never call turnstile.execute().
+ */
 function syncTurnstileMount() {
-  if (signInViewVisible()) {
+  if (turnstileHostReady()) {
     mountTurnstile().catch((err) => {
-      console.warn(err?.message || err);
+      if (err && !isTurnstileNoise(err)) console.warn(err?.message || err);
       handleTurnstileClientError();
     });
     return;
   }
+  // Leaving Account or entering PIN step: tear down the single widget.
   if (turnstileWidgetId != null) destroyTurnstile();
 }
 
 async function mountTurnstile() {
-  if (!signInViewVisible() || turnstileWidgetId != null || turnstileMounting) return;
+  if (turnstileWidgetId != null || turnstileMounting) return;
+  if (!turnstileHostReady()) return;
   turnstileMounting = true;
   try {
     await loadTurnstileScript();
-    if (!signInViewVisible() || turnstileWidgetId != null || !window.turnstile) return;
+    // Re-check after async load — view may have changed; never double-render.
+    if (turnstileWidgetId != null || !window.turnstile || !turnstileHostReady()) return;
     const host = $('#turnstileHost');
-    host.replaceChildren();
-    try {
-      turnstileWidgetId = window.turnstile.render(host, {
-        sitekey: turnstileSitekey(),
-        theme: 'light',
-        size: 'flexible',
-        appearance: 'interaction-only',
-        retry: 'auto',
-        'refresh-expired': 'auto',
-        callback: (token) => {
-          turnstileToken = token || '';
-          const btn = $('#turnstileRetryBtn');
-          if (btn) btn.hidden = true;
-        },
-        'expired-callback': () => {
-          turnstileToken = '';
-        },
-        'error-callback': () => {
-          handleTurnstileClientError();
-        },
-      });
-      kickTurnstile();
-    } catch (err) {
-      if (isTurnstileNoise(err) || err) handleTurnstileClientError();
+    if (!host || host.childElementCount > 0) {
+      // Stale DOM without a tracked id — clear once, then render.
+      host.replaceChildren();
     }
+    const theme = resolveTheme() === 'dark' ? 'dark' : 'light';
+    turnstileWidgetId = window.turnstile.render(host, {
+      sitekey: turnstileSitekey(),
+      theme,
+      size: 'flexible',
+      // Default managed execution — challenge runs itself; do not call execute().
+      appearance: 'always',
+      retry: 'auto',
+      'refresh-expired': 'auto',
+      callback: (token) => {
+        turnstileToken = token || '';
+        turnstileSolved = Boolean(turnstileToken);
+        const btn = $('#turnstileRetryBtn');
+        if (btn) btn.hidden = true;
+      },
+      'expired-callback': () => {
+        turnstileToken = '';
+        turnstileSolved = false;
+      },
+      'timeout-callback': () => {
+        turnstileToken = '';
+        turnstileSolved = false;
+      },
+      'error-callback': () => {
+        handleTurnstileClientError();
+        return true;
+      },
+    });
   } catch (err) {
-    handleTurnstileClientError();
-    throw err;
+    turnstileWidgetId = null;
+    turnstileSolved = false;
+    if (!isTurnstileNoise(err)) handleTurnstileClientError();
   } finally {
     turnstileMounting = false;
   }
@@ -2828,17 +2905,10 @@ function getTurnstileToken() {
   }
 }
 
-function kickTurnstile() {
-  if (turnstileWidgetId == null || !window.turnstile) return;
-  try {
-    window.turnstile.execute(turnstileWidgetId);
-  } catch {
-    /* challenge already running */
-  }
-}
-
+/** Reset after error, expiry, or a consumed token — never on focus/input. */
 function resetTurnstile() {
   turnstileToken = '';
+  turnstileSolved = false;
   if (turnstileWidgetId == null || !window.turnstile) return;
   try {
     window.turnstile.reset(turnstileWidgetId);
@@ -2847,13 +2917,12 @@ function resetTurnstile() {
   }
 }
 
-async function waitForTurnstileToken(ms = 8000) {
-  kickTurnstile();
+/** Poll for a managed-mode token. Never calls execute(). */
+async function waitForTurnstileToken(ms = 10000) {
   const start = Date.now();
   let token = getTurnstileToken();
   while (!token && Date.now() - start < ms) {
     await new Promise((r) => setTimeout(r, 200));
-    if ((Date.now() - start) % 2000 < 220) kickTurnstile();
     token = getTurnstileToken();
   }
   return token;
@@ -2864,21 +2933,42 @@ function turnstileUiMessage(err) {
   if (code === 'turnstile_missing' || code === 'turnstile_failed' || code === 'turnstile_reused') {
     return `Verification failed — tap to try again. ${TURNSTILE_EMULATION_HINT}`;
   }
+  if (code === 'rate_email_min' || code === 'rate_ip_min') {
+    return err?.message || 'Please wait before requesting another PIN.';
+  }
   return err?.message || 'Could not send PIN';
 }
 
-async function requestLoginPin({ statusEl } = {}) {
+/**
+ * @param {{ statusEl?: HTMLElement|null, forResend?: boolean }} [opts]
+ */
+async function requestLoginPin({ statusEl, forResend = false } = {}) {
   if (pinRequestInFlight) return null;
   pinRequestInFlight = true;
-  const status = statusEl || $('#loginStatus');
+  const status = statusEl || (forResend ? $('#loginCodeStatus') : $('#loginStatus'));
   const submit = $('#loginSubmitBtn');
-  const email = $('#loginEmail').value.trim();
+  const emailInput = $('#loginEmail');
+  const email = (authPinEmail || emailInput?.value || '').trim();
   const name =
     authMode === 'signup' ? ($('#loginName').value.trim() || null) : null;
   const website = $('#loginWebsite')?.value || '';
-  if (submit) submit.disabled = true;
+  if (!forResend && submit) submit.disabled = true;
   try {
-    if (status) status.textContent = 'Sending PIN…';
+    if (!email) {
+      if (status) status.textContent = 'Enter your email first.';
+      return null;
+    }
+    if (emailInput && !emailInput.value.trim()) emailInput.value = email;
+    if (status) status.textContent = forResend ? 'Resending PIN…' : 'Sending PIN…';
+
+    // Resend from PIN step: park a fresh widget on a visible host (email step
+    // fields stay hidden via too-auth-step--turnstile-only).
+    if (forResend && authStep === 'pin') {
+      prepareTurnstileForResend();
+      destroyTurnstile();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+
     await mountTurnstile();
     const token = await waitForTurnstileToken();
     if (!token) {
@@ -2889,9 +2979,12 @@ async function requestLoginPin({ statusEl } = {}) {
       if (btn) btn.hidden = false;
       return null;
     }
-    // Drop the client copy before the request so a second submit cannot reuse it.
+
+    // Consume token for this request only; reset widget so it cannot be reused.
     turnstileToken = '';
+    turnstileSolved = false;
     resetTurnstile();
+
     const data = await api('/api/auth/request-link', {
       method: 'POST',
       body: {
@@ -2907,25 +3000,53 @@ async function requestLoginPin({ statusEl } = {}) {
     }
     const retry = $('#turnstileRetryBtn');
     if (retry) retry.hidden = true;
-    toast('Check your email for a PIN');
-    showLoginCodePanel(email);
-    const cooldown = Number(data?.cooldownSec) || 60;
-    startResendCooldown(cooldown);
+    toast(forResend ? 'New PIN sent' : 'Check your email for a PIN');
+    goAuthPinStep(email);
+    // Prefer a 30s UI cooldown; honor a longer server cooldown when returned.
+    const serverCd = Number(data?.cooldownSec) || 0;
+    startResendCooldown(Math.max(30, serverCd || 30));
     return data;
+  } catch (err) {
+    const code = err?.data?.code || '';
+    if (code === 'rate_email_min' || code === 'rate_ip_min') {
+      const cd = Number(err?.data?.cooldownSec) || 30;
+      startResendCooldown(cd);
+    }
+    throw err;
   } finally {
+    clearTurnstileResendMount();
+    syncAuthStepUi();
     pinRequestInFlight = false;
-    if (submit) submit.disabled = false;
+    if (!forResend && submit) submit.disabled = false;
   }
+}
+
+function prepareTurnstileForResend() {
+  const emailStep = $('#authStepEmail');
+  const slot = $('#turnstileSlot');
+  if (emailStep) {
+    emailStep.hidden = false;
+    emailStep.classList.add('too-auth-step--turnstile-only');
+  }
+  if (slot) slot.hidden = false;
+}
+
+function clearTurnstileResendMount() {
+  const emailStep = $('#authStepEmail');
+  if (emailStep) emailStep.classList.remove('too-auth-step--turnstile-only');
 }
 
 function wireAuth() {
   wirePinInputs();
+  authStep = 'email';
   applyAuthMode('login');
+  syncAuthStepUi();
 
   $('#authModeToggle')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-auth-mode]');
-    if (!btn) return;
+    if (!btn || authStep !== 'email') return;
     applyAuthMode(btn.getAttribute('data-auth-mode'));
+    // Mode switch must keep the same Turnstile widget + token — no remount.
   });
 
   $('#turnstileRetryBtn')?.addEventListener('click', () => {
@@ -2933,8 +3054,12 @@ function wireAuth() {
     if (btn) btn.hidden = true;
     const status = $('#loginStatus');
     if (status) status.textContent = '';
-    destroyTurnstile();
-    mountTurnstile().catch(() => handleTurnstileClientError());
+    // Reset the existing widget; do not create a second one.
+    if (turnstileWidgetId != null) {
+      resetTurnstile();
+    } else {
+      mountTurnstile().catch(() => handleTurnstileClientError());
+    }
   });
 
   $('#loginForm').addEventListener('submit', async (e) => {
@@ -2956,9 +3081,8 @@ function wireAuth() {
   $('#loginCodeForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const status = $('#loginCodeStatus');
-    const email = $('#loginEmail').value.trim();
-    syncHiddenPin();
-    const code = readPinDigits();
+    const email = (authPinEmail || $('#loginEmail')?.value || '').trim();
+    const code = readPinValue();
     if (!email) {
       if (status) status.textContent = 'Enter the same email you used above.';
       return;
@@ -2968,28 +3092,50 @@ function wireAuth() {
       return;
     }
     if (status) status.textContent = 'Checking PIN…';
+    const submit = $('#loginPinSubmit');
+    if (submit) submit.disabled = true;
     try {
       await api('/api/auth/verify-code', {
         method: 'POST',
         body: { email, code },
       });
-      hideLoginCodePanel();
+      authStep = 'email';
+      authPinEmail = '';
+      clearPinValue();
+      stopResendCooldown();
+      destroyTurnstile();
       await refreshUser();
       toast('Signed in — welcome');
       applyHomeMapView({ force: true });
       maybePromptHomePoint();
       if (!consumePendingAuthReturn()) setView('map');
     } catch (err) {
-      if (status) status.textContent = err.message || 'Could not verify PIN';
-      clearPinDigits();
-      $('#loginPin0')?.focus();
+      const msg = err?.message || 'Could not verify PIN';
+      const codeName = err?.data?.code || '';
+      if (status) {
+        if (codeName === 'pin_expired' || /expir/i.test(msg)) {
+          status.textContent = 'That PIN expired — resend a new one.';
+        } else if (codeName === 'pin_invalid' || /invalid|incorrect|wrong/i.test(msg)) {
+          status.textContent = 'Wrong PIN — try again.';
+        } else {
+          status.textContent = msg;
+        }
+      }
+      clearPinValue();
+      focusPinField();
+    } finally {
+      if (submit) submit.disabled = false;
     }
+  });
+
+  $('#loginPinDifferentEmail')?.addEventListener('click', () => {
+    goAuthEmailStep({ keepEmail: true });
   });
 
   $('#loginPinResend')?.addEventListener('click', async () => {
     const status = $('#loginCodeStatus');
     try {
-      const data = await requestLoginPin({ statusEl: status });
+      const data = await requestLoginPin({ statusEl: status, forResend: true });
       if (data && status) status.textContent = 'New PIN sent — check your email.';
     } catch (err) {
       if (status) status.textContent = turnstileUiMessage(err);
@@ -3003,6 +3149,8 @@ function wireAuth() {
   $('#logoutBtn').addEventListener('click', async () => {
     await api('/api/auth/logout', { method: 'POST' });
     state.user = null;
+    authStep = 'email';
+    authPinEmail = '';
     syncAuthUi();
     window.dispatchEvent(new CustomEvent('too:auth-changed', { detail: { user: null } }));
     toast('Signed out');

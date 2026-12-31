@@ -641,7 +641,7 @@ md-text-button {
   min-height: 48px;
 }
 
-/* —— Auth mode toggle —— */
+/* —— Auth mode toggle (M7a / M7b) —— */
 .too-auth-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -669,6 +669,76 @@ md-text-button {
   color: var(--md-sys-color-on-secondary-container);
   box-shadow: none;
   font-weight: 700;
+}
+
+.too-auth-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px 16px 16px;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 24px;
+}
+
+.too-auth-card .too-field {
+  margin: 0;
+}
+
+.too-auth-card md-outlined-text-field.too-auth-pin-field {
+  width: 100%;
+  --md-outlined-text-field-container-shape: 12px;
+  --md-outlined-text-field-input-text-size: 1.35rem;
+  --md-outlined-text-field-input-text-tracking: 0.35em;
+}
+
+.too-auth-pin-sent {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.too-auth-pin-actions {
+  display: grid;
+  gap: 4px;
+  justify-items: stretch;
+}
+
+.too-btn--text {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font-family: var(--md-sys-typescale-label-large-font);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 600;
+  min-height: 40px;
+  padding: 8px 12px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.too-btn--text:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Resend from PIN step: keep a laid-out host (no display:none → avoids 600010) */
+.too-auth-step--turnstile-only > .too-auth-toggle,
+.too-auth-step--turnstile-only #loginForm > .too-field,
+.too-auth-step--turnstile-only #loginForm > .too-hp,
+.too-auth-step--turnstile-only #loginSubmitBtn,
+.too-auth-step--turnstile-only #loginStatus {
+  display: none !important;
+}
+
+.too-auth-step--turnstile-only #loginForm.too-auth-card {
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.too-auth-step--turnstile-only .too-turnstile-slot {
+  display: block;
 }
 
 /* —— Board / filter chips —— */
