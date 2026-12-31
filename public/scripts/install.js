@@ -227,20 +227,17 @@ export function detectClient(uaString = navigator.userAgent || '') {
 }
 
 function stepsHtml(items) {
-  return `<ol class="too-a2hs__steps">${items
+  return `<div class="too-a2hs__steps-card"><ol class="too-a2hs__steps">${items
     .map((li) => `<li>${li}</li>`)
-    .join('')}</ol>`;
+    .join('')}</ol></div>`;
 }
 
 function guideContent(guideId, client, { deferredPrompt } = {}) {
   const iosMajor = client.osVersion.major || 0;
-  const tree = (src) =>
-    `<img class="too-a2hs__tree" src="${src}" alt="" width="180" height="243" style="height:auto">`;
 
   if (guideId === 'installed' || client.isStandalone) {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">TreeOneOne is already installed on this device.</p>
         <p class="too-hint">You’re running it as an app — nothing else to add.</p>
       `,
@@ -254,7 +251,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
       : `Tap the <strong>Share</strong> button ${IOS_SHARE_SVG} in Safari’s toolbar (bottom on iPhone, often top on iPad).`;
     return {
       html: `
-        ${tree('/images/tree-one.webp')}
         <p class="too-lede too-lede--tight">Keep TreeOneOne one tap away. The home screen name will be <strong>TreeOneOne</strong>.</p>
         ${stepsHtml([
           shareStep,
@@ -278,7 +274,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
     if (!canNative && iosMajor > 0) {
       return {
         html: `
-          ${tree('/images/tree-one.webp')}
           <p class="too-lede too-lede--tight">On this iOS version, Add to Home Screen works best from <strong>Safari</strong>.</p>
           ${stepsHtml([
             'Copy the link below.',
@@ -293,7 +288,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
     }
     return {
       html: `
-        ${tree('/images/tree-one.webp')}
         <p class="too-lede too-lede--tight">In ${name} on iPhone/iPad (iOS 16.4+), use Share to add TreeOneOne.</p>
         ${stepsHtml([
           `Tap <strong>Share</strong> ${IOS_SHARE_SVG} in ${name}’s menu or toolbar.`,
@@ -311,7 +305,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (guideId === 'ios-inapp') {
     return {
       html: `
-        ${tree('/images/tree-one.webp')}
         <p class="too-lede too-lede--tight">You’re in an in-app browser. Open TreeOneOne in <strong>Safari</strong> first, then add it to your home screen.</p>
         ${stepsHtml([
           'Tap the menu (⋯ or Share) and choose <strong>Open in Safari</strong> / <strong>Open in browser</strong>.',
@@ -329,7 +322,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
     if (deferredPrompt) {
       return {
         html: `
-          ${tree('/images/tree-two.webp')}
           <p class="too-lede too-lede--tight">Install TreeOneOne for a full-screen app icon and faster launches.</p>
           <button type="button" class="too-btn too-btn--primary too-btn--block" data-a2hs-bip>Install TreeOneOne</button>
           <p class="too-hint">Or open Chrome’s menu <strong>⋮</strong> → <strong>Install app</strong> / <strong>Add to Home screen</strong>.</p>
@@ -339,7 +331,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
     }
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">Add TreeOneOne from Chrome’s menu.</p>
         ${stepsHtml([
           'Tap the browser menu <strong>⋮</strong> (top right).',
@@ -354,7 +345,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (guideId === 'android-samsung') {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">Add TreeOneOne from Samsung Internet.</p>
         ${stepsHtml([
           'Tap the menu button <strong>≡</strong> / <strong>⋮</strong>.',
@@ -368,7 +358,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (guideId === 'android-firefox') {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">Add TreeOneOne from Firefox on Android.</p>
         ${stepsHtml([
           'Tap the menu <strong>⋮</strong>.',
@@ -382,7 +371,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (guideId === 'android-edge') {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">Add TreeOneOne from Edge on Android.</p>
         ${stepsHtml([
           'Tap the menu <strong>⋯</strong> at the bottom.',
@@ -396,7 +384,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (guideId === 'android-opera') {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">Add TreeOneOne from Opera on Android.</p>
         ${stepsHtml([
           'Tap the Opera icon / menu at the bottom right.',
@@ -410,7 +397,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (guideId === 'desktop-safari') {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">On Mac (Sonoma or later), add TreeOneOne to the Dock from Safari.</p>
         ${stepsHtml([
           'In Safari’s menu bar, open <strong>File</strong>.',
@@ -425,7 +411,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (guideId === 'desktop-firefox') {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">Desktop Firefox doesn’t install websites as apps.</p>
         <p class="too-hint">Open <strong>treeoneone.org</strong> in <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Safari</strong> (Mac) to install.</p>
         <button type="button" class="too-btn too-btn--outline too-btn--block" data-a2hs-copy>Copy treeoneone.org</button>
@@ -439,7 +424,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   if (deferredPrompt) {
     return {
       html: `
-        ${tree('/images/tree-two.webp')}
         <p class="too-lede too-lede--tight">Install TreeOneOne for a full-screen app window.</p>
         <button type="button" class="too-btn too-btn--primary too-btn--block" data-a2hs-bip>Install TreeOneOne</button>
         <p class="too-hint">Or click the install icon in the address bar, or the browser menu → <strong>Install TreeOneOne</strong>.</p>
@@ -449,7 +433,6 @@ function guideContent(guideId, client, { deferredPrompt } = {}) {
   }
   return {
     html: `
-      ${tree('/images/tree-two.webp')}
       <p class="too-lede too-lede--tight">Install TreeOneOne from Chrome or Edge.</p>
       ${stepsHtml([
         'Look for the <strong>install</strong> icon in the address bar (a monitor with a down arrow).',

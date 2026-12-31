@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.40] - 2026-12-31
+
+### Changed
+
+- Strict match-to-Figma Direction M3 at 390px (specs in redesign-m3/specs): app bar 64 / padding 16; nav bar 80 with 70×52 slots, 64×32 sage indicator, raised berry Report squircle; spot cards radius 12 padding 16×14 gap 6 with Roboto Title Medium addresses; filter chips 32 / radius 8; status chips 24 Label Small; List hero primary-container radius 16 with 68×92 mascot; search 48 / radius 28. Desktop keeps the 2.0.39 layout with the same component specs. Kept product rules: email PIN + Turnstile two-step auth (no password), “Log in / Sign up” header, 1–4 photos, Suspend-only admin, Light default + Appearance on You, existing wordmark, Report gate, browser-aware A2HS on M8 layout.
+
 ## [2.0.39] - 2026-12-31
 
 ### Fixed

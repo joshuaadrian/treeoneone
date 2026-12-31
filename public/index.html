@@ -170,7 +170,7 @@
     <!-- LIST -->
     <section id="view-list" class="too-view" data-view="list" hidden aria-label="List of spots">
       <div class="too-panel too-panel--hero">
-        <img class="too-panel__tree" src="/images/tree-one.webp" alt="" width="72" height="97" loading="lazy" decoding="async">
+        <img class="too-panel__tree" src="/images/tree-one.webp" alt="" width="68" height="92" loading="lazy" decoding="async">
         <div class="too-hero-copy">
           <h1 class="too-title">Got whacked by a branch?</h1>
           <p class="too-lede">Flag it. A friendly lopper may just help us all out.</p>
@@ -180,6 +180,7 @@
       <div class="too-toolbar">
         <label class="too-search">
           <span class="sr-only">Search</span>
+          <img class="too-search__icon" src="/images/icons/m3/search.svg" alt="" width="20" height="20" decoding="async">
           <input type="search" id="listSearch" placeholder="Search an address or street" autocomplete="off">
         </label>
         <div class="too-filters" role="group" aria-label="Filter spots">
@@ -248,7 +249,7 @@
     <!-- REPORT (submit) -->
     <section id="view-submit" class="too-view" data-view="submit" hidden aria-label="Report a spot">
       <div class="too-sheet">
-        <h1 class="too-title">Get that branch outta my face</h1>
+        <h1 class="too-title too-title--sm">Get that branch outta my face</h1>
 
         <div id="submitGate" class="too-auth-gate" hidden>
           <div class="too-auth-gate__card">
@@ -310,9 +311,9 @@
     <!-- ACCOUNT -->
     <section id="view-account" class="too-view" data-view="account" hidden aria-label="Account">
       <div class="too-sheet">
-        <img class="too-sheet__tree" src="/images/tree-two.webp" alt="" width="360" height="515" loading="lazy" decoding="async" style="height:auto">
-        <h1 class="too-title" id="accountTitle">Log in</h1>
-        <p class="too-lede too-lede--tight" id="accountLede">We’ll email a 4-digit PIN. Enter it here — no links to tap.</p>
+        <img class="too-sheet__tree" src="/images/tree-one.webp" alt="" width="64" height="86" loading="lazy" decoding="async">
+        <h1 class="too-title" id="accountTitle">Tree One One</h1>
+        <p class="too-lede too-lede--tight" id="accountLede">Welcome back. Sign in to report spots and log trims.</p>
 
         <div id="accountSignedOut">
           <div id="authStepEmail" class="too-auth-step">
@@ -379,6 +380,10 @@
               <span aria-hidden="true">›</span>
             </button>
           </div>
+
+          <button type="button" class="too-btn too-btn--outline too-btn--block too-browse-map" data-nav="map">
+            Continue browsing map
+          </button>
         </div>
 
         <div id="accountSignedIn" hidden>
@@ -401,7 +406,7 @@
               </div>
               <p id="avatarStatus" class="too-hint" aria-live="polite"></p>
             </div>
-            <img class="too-you-hero__tree" src="/images/tree-two.webp" alt="" width="46" height="66" loading="lazy" decoding="async">
+            <img class="too-you-hero__tree" src="/images/tree-two.webp" alt="" width="52" height="74" loading="lazy" decoding="async">
           </div>
 
           <div class="too-you-stats" id="youStats" aria-live="polite">
@@ -712,7 +717,8 @@
       tabindex="-1"
     >
       <button type="button" class="too-modal__close" data-close-a2hs aria-label="Close add to home screen guide">×</button>
-      <h2 id="a2hsSheetTitle" class="too-title too-title--sm">Add to Home Screen</h2>
+      <img class="too-a2hs__mascot" src="/images/tree-two.webp" alt="" width="52" height="74" loading="lazy" decoding="async">
+      <h2 id="a2hsSheetTitle" class="too-title too-title--sm">Install Tree One One</h2>
       <div id="a2hsSheetBody"></div>
     </div>
   </div>
@@ -822,31 +828,31 @@
   <nav class="too-tabbar" aria-label="Primary">
     <button type="button" class="too-tab is-active" data-nav="map">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5zm6 .3v12.4l6 2.5V8.3L9 5.8z"/></svg>
+        <img class="too-tab__glyph" src="/images/icons/m3/map-active.svg" alt="" width="20" height="20" data-icon="map" decoding="async">
       </span>
       <span>Map</span>
     </button>
     <button type="button" class="too-tab" data-nav="list">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M8 6h13v2H8V6zm0 5h13v2H8v-2zm0 5h13v2H8v-2zM3 6h3v2H3V6zm0 5h3v2H3v-2zm0 5h3v2H3v-2z"/></svg>
+        <img class="too-tab__glyph" src="/images/icons/m3/list.svg" alt="" width="20" height="20" data-icon="list" decoding="async">
       </span>
       <span>List</span>
     </button>
     <button type="button" class="too-tab too-tab--cta too-tab--report" data-nav="submit" aria-label="Report">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+        <img class="too-tab__glyph" src="/images/icons/m3/report-plus.svg" alt="" width="24" height="24" data-icon="report" decoding="async">
       </span>
       <span>Report</span>
     </button>
     <button type="button" class="too-tab" data-nav="leaderboard" title="Top">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4h10v2H7V4zm1 4h8l-1 10H9L8 8zm3 12h2v2h-2v-2zM4 6h2v3a3 3 0 0 0 3 3v2A5 5 0 0 1 4 9V6zm14 0h2v3a5 5 0 0 1-5 5v-2a3 3 0 0 0 3-3V6z"/></svg>
+        <img class="too-tab__glyph" src="/images/icons/m3/top.svg" alt="" width="20" height="20" data-icon="top" decoding="async">
       </span>
       <span>Top</span>
     </button>
     <button type="button" class="too-tab" data-nav="account">
       <span class="too-tab__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg>
+        <img class="too-tab__glyph" src="/images/icons/m3/you.svg" alt="" width="20" height="20" data-icon="you" decoding="async">
       </span>
       <span>You</span>
     </button>

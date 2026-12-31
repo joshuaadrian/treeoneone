@@ -1,6 +1,6 @@
 {
   "name": "treeoneone",
-  "version": "2.0.39",
+  "version": "2.0.40",
   "private": true,
   "description": "TreeOneOne — mobile-first branch-trimming map on Cloudflare Pages",
   "scripts": {

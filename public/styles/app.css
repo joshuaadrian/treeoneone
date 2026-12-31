@@ -32,8 +32,9 @@
   /* Header row + iOS notch/safe-area so map height math matches rendered chrome */
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
-  --header-pad-y: 8px;
-  --header-h: calc(44px + var(--header-pad-y) + max(var(--header-pad-y), var(--safe-t)));
+  /* Figma M3 app bar is 64 tall (+ safe-area on notched devices) */
+  --header-pad-y: 0px;
+  --header-h: calc(64px + var(--safe-t));
   --tabbar-h: 80px;
   --shadow: 0 8px 24px rgba(26, 46, 5, 0.1);
   --shadow-card: 0 6px 18px rgba(26, 46, 5, 0.08);
@@ -131,9 +132,11 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  height: var(--header-h);
   min-height: var(--header-h);
-  padding: var(--header-pad-y) 14px;
-  padding-top: max(var(--header-pad-y), var(--safe-t));
+  padding: 0 16px;
+  padding-top: var(--safe-t);
+  box-sizing: border-box;
   background: rgba(227, 250, 186, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 3px solid var(--green-200);
