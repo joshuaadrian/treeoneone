@@ -743,6 +743,24 @@ md-text-button {
   font-weight: 500;
 }
 
+.too-auth-toggle__btn.is-active::before {
+  content: "✓";
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+#view-account #accountSignedOut .too-settings--guest {
+  margin-top: 16px;
+  text-align: left;
+}
+
+#view-account .too-browse-map {
+  margin-top: auto;
+  width: 100%;
+  max-width: 350px;
+}
+
 .too-auth-card {
   display: grid;
   gap: 14px;
@@ -850,6 +868,17 @@ md-text-button {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   box-shadow: none;
+}
+
+.too-board-toggle__btn.is-active::before {
+  content: "✓";
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+#view-leaderboard .too-leaderboard__head {
+  display: none;
 }
 
 .legend,
