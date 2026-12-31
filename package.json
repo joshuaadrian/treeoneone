@@ -1,6 +1,6 @@
 {
   "name": "treeoneone",
-  "version": "2.0.36",
+  "version": "2.0.37",
   "private": true,
   "description": "TreeOneOne — mobile-first branch-trimming map on Cloudflare Pages",
   "scripts": {
@@ -15,11 +15,14 @@
     "test:auth-pin": "node scripts/test-auth-pin.mjs",
     "test:map-config": "node scripts/test-map-config.mjs",
     "test:module-cache": "npm run build && node scripts/test-module-cache-upgrade.mjs",
-    "test:time": "node scripts/test-time.mjs"
+    "test:time": "node scripts/test-time.mjs",
+    "vendor:material": "node scripts/vendor-material.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0",
-    "wrangler": "^4.12.0"
+    "wrangler": "^4.12.0",
+    "@material/web": "^2.5.0",
+    "esbuild": "^0.25.12"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0"

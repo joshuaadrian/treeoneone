@@ -1,0 +1,59 @@
+/**
+ * Direction M3 — self-hosted typefaces (no Google/CDN font requests at runtime).
+ *
+ * Swap the Display / Headline Large+Medium family by changing ONLY:
+ *   1) the @font-face blocks below for the new files
+ *   2) --app-font-display
+ * Typescale sizes/weights/line-heights stay in direction-m3.css tokens.
+ */
+
+@font-face {
+  font-family: 'Zilla Slab';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/zilla-slab-700.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Zilla Slab';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/zilla-slab-600.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/roboto-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/roboto-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/roboto-700.woff2') format('woff2');
+}
+
+:root {
+  /**
+   * Single heading-family token. Feeds every
+   * --md-sys-typescale-display-*-font and
+   * --md-sys-typescale-headline-large/medium-font.
+   * (Headline Small + Title/Body/Label use --app-font-body / Roboto.)
+   */
+  --app-font-display: 'Zilla Slab', 'Roboto Slab', serif;
+  --app-font-body: 'Roboto', system-ui, sans-serif;
+}
