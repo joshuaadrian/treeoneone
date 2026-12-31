@@ -1024,7 +1024,9 @@ md-text-button {
 
 .too-spot {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  align-items: start;
   min-height: 110px;
   padding: 14px 16px;
   background: var(--md-sys-color-surface-container-lowest);
@@ -1032,6 +1034,46 @@ md-text-button {
   border-radius: var(--radius-card);
   box-shadow: none;
   box-sizing: border-box;
+}
+
+.too-spot__thumb,
+.too-spot__chev {
+  display: none !important;
+}
+
+.too-spot__body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.too-spot__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.too-spot__meta {
+  flex: 0 1 auto;
+  margin: 0;
+  text-align: right;
+  text-transform: none !important;
+  font-family: var(--md-sys-typescale-body-small-font);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+}
+
+.too-spot__desc {
+  font-family: var(--md-sys-typescale-body-medium-font);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .too-spot__address {
