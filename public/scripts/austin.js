@@ -51,9 +51,18 @@ export function defaultMapConfig() {
   };
 }
 
-/** Prefer darkUrl when the OS/browser color scheme is dark. */
+/**
+ * Prefer darkUrl when the app theme is dark (data-theme), falling back to
+ * prefers-color-scheme when no explicit theme is set.
+ */
 export function prefersDarkBasemap() {
   try {
+    const attr =
+      typeof document !== 'undefined'
+        ? document.documentElement.getAttribute('data-theme')
+        : null;
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
     return Boolean(
       typeof matchMedia !== 'undefined' &&
         matchMedia('(prefers-color-scheme: dark)').matches

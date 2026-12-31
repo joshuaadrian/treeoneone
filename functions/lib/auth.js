@@ -98,6 +98,10 @@ export function serializeUser(row, { includeHome = false } = {}) {
     avatarUrl: av.avatarUrl,
     avatarUpdatedAt: toUtcIso(av.avatarUpdatedAt) || av.avatarUpdatedAt,
     a2hsDismissed: Boolean(Number(row.a2hs_dismissed) || 0),
+    themePreference:
+      row.theme_preference === 'light' || row.theme_preference === 'dark'
+        ? row.theme_preference
+        : null,
   };
   if (includeHome) {
     const lat = row.home_lat == null ? null : Number(row.home_lat);
@@ -150,7 +154,7 @@ export async function getSessionUser(env, request) {
             u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
             u.avatar_key, u.avatar_updated_at,
             u.home_lat, u.home_lng, u.home_label,
-            u.a2hs_dismissed,
+            u.a2hs_dismissed, u.theme_preference,
             np.nearby_radius_m
      FROM sessions s
      JOIN app_users u ON u.id = s.user_id
@@ -246,7 +250,7 @@ export async function findOrCreateUser(env, email, name = null) {
     await applySuperAdminEmail(env, existing.id, existing.email);
     const refreshed = await env.DB.prepare(
       `SELECT id, email, name, role, status, last_active_at, created_at,
-              avatar_key, avatar_updated_at, a2hs_dismissed
+              avatar_key, avatar_updated_at, a2hs_dismissed, theme_preference
        FROM app_users WHERE id = ?`
     )
       .bind(existing.id)

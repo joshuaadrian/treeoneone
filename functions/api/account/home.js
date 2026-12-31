@@ -46,7 +46,7 @@ export async function onRequestPut(context) {
     const row = await env.DB.prepare(
       `SELECT u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
               u.avatar_key, u.avatar_updated_at, u.home_lat, u.home_lng, u.home_label,
-              u.a2hs_dismissed, np.nearby_radius_m
+              u.a2hs_dismissed, u.theme_preference, np.nearby_radius_m
        FROM app_users u
        LEFT JOIN notification_prefs np ON np.user_id = u.id
        WHERE u.id = ?`
@@ -77,7 +77,7 @@ export async function onRequestDelete(context) {
     const row = await env.DB.prepare(
       `SELECT u.id, u.email, u.name, u.role, u.status, u.last_active_at, u.created_at,
               u.avatar_key, u.avatar_updated_at, u.home_lat, u.home_lng, u.home_label,
-              u.a2hs_dismissed, np.nearby_radius_m
+              u.a2hs_dismissed, u.theme_preference, np.nearby_radius_m
        FROM app_users u
        LEFT JOIN notification_prefs np ON np.user_id = u.id
        WHERE u.id = ?`

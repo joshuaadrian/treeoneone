@@ -1,26 +1,47 @@
 /**
  * Direction M3 — self-hosted typefaces (no Google/CDN font requests at runtime).
  *
- * Swap the Display / Headline Large+Medium family by changing ONLY:
- *   1) the @font-face blocks below for the new files
- *   2) --app-font-display
+ * Display / Headline Large+Medium family:
+ *   --app-font-display prefers "AG Snax Display" (Ant Gardner).
+ *   Joshua currently has a desktop license only — do NOT ship AG Snax files
+ *   until a web license is purchased from hello@antgardner.com.
+ *   Barlow Condensed (OFL) is the self-hosted fallback.
+ *
+ * Swap when the web license lands:
+ *   1) uncomment the AG Snax @font-face below and drop the woff2 at
+ *      /fonts/ag-snax-display.woff2
+ *   2) keep --app-font-display as-is (Snax first, Barlow Condensed fallback)
+ *
  * Typescale sizes/weights/line-heights stay in direction-m3.css tokens.
  */
 
-@font-face {
-  font-family: 'Zilla Slab';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/fonts/zilla-slab-700.woff2') format('woff2');
-}
+/*
+ * Waiting on a web license from hello@antgardner.com — do not ship this file
+ * until licensed. Desktop license only as of 2.0.38.
+ *
+ * @font-face {
+ *   font-family: 'AG Snax Display';
+ *   font-style: normal;
+ *   font-weight: 700;
+ *   font-display: swap;
+ *   src: url('/fonts/ag-snax-display.woff2') format('woff2');
+ * }
+ */
 
 @font-face {
-  font-family: 'Zilla Slab';
+  font-family: 'Barlow Condensed';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/zilla-slab-600.woff2') format('woff2');
+  src: url('/fonts/barlow-condensed-600.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/barlow-condensed-700.woff2') format('woff2');
 }
 
 @font-face {
@@ -53,7 +74,10 @@
    * --md-sys-typescale-display-*-font and
    * --md-sys-typescale-headline-large/medium-font.
    * (Headline Small + Title/Body/Label use --app-font-body / Roboto.)
+   *
+   * AG Snax Display ships only after a web license; Barlow Condensed is
+   * the live fallback (Bold weight used for display/headline tokens).
    */
-  --app-font-display: 'Zilla Slab', 'Roboto Slab', serif;
+  --app-font-display: 'AG Snax Display', 'Barlow Condensed', sans-serif;
   --app-font-body: 'Roboto', system-ui, sans-serif;
 }

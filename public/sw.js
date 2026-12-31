@@ -9,6 +9,7 @@ const SHELL = [
   `/styles/direction-m3.css?v=${ASSET_V}`,
   `/vendor/material/material-web.js?v=${ASSET_V}`,
   `/scripts/app.js?v=${ASSET_V}`,
+  `/scripts/theme.js?v=${ASSET_V}`,
   `/scripts/austin.js?v=${ASSET_V}`,
   `/scripts/avatar.js?v=${ASSET_V}`,
   `/scripts/image.js?v=${ASSET_V}`,

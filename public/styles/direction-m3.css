@@ -39,36 +39,38 @@
   --md-sys-color-inverse-on-surface: #eef2f7;
   --md-sys-color-inverse-primary: #9cd73f;
   --md-sys-color-scrim: #000000;
+  --md-sys-color-shadow: #000000;
   --t11-map-land: #eef1e6;
   --t11-map-water: #cde5f0;
   --t11-map-park: #d6edb0;
   --t11-map-road: #ffffff;
 
   /* —— Typescale (families from --app-font-display / --app-font-body) —— */
+  /* Display L/M/S + Headline L/M: AG Snax / Barlow Condensed Bold, tracking 0 */
   --md-sys-typescale-display-large-font: var(--app-font-display);
-  --md-sys-typescale-display-large-size: 44px;
-  --md-sys-typescale-display-large-line-height: 50px;
+  --md-sys-typescale-display-large-size: 52px;
+  --md-sys-typescale-display-large-line-height: 58px;
   --md-sys-typescale-display-large-weight: 700;
-  --md-sys-typescale-display-large-tracking: -0.25px;
+  --md-sys-typescale-display-large-tracking: 0px;
   --md-sys-typescale-display-medium-font: var(--app-font-display);
-  --md-sys-typescale-display-medium-size: 36px;
-  --md-sys-typescale-display-medium-line-height: 42px;
+  --md-sys-typescale-display-medium-size: 42px;
+  --md-sys-typescale-display-medium-line-height: 48px;
   --md-sys-typescale-display-medium-weight: 700;
-  --md-sys-typescale-display-medium-tracking: -0.2px;
+  --md-sys-typescale-display-medium-tracking: 0px;
   --md-sys-typescale-display-small-font: var(--app-font-display);
-  --md-sys-typescale-display-small-size: 28px;
-  --md-sys-typescale-display-small-line-height: 34px;
+  --md-sys-typescale-display-small-size: 34px;
+  --md-sys-typescale-display-small-line-height: 38px;
   --md-sys-typescale-display-small-weight: 700;
-  --md-sys-typescale-display-small-tracking: -0.15px;
+  --md-sys-typescale-display-small-tracking: 0px;
   --md-sys-typescale-headline-large-font: var(--app-font-display);
-  --md-sys-typescale-headline-large-size: 24px;
-  --md-sys-typescale-headline-large-line-height: 30px;
+  --md-sys-typescale-headline-large-size: 28px;
+  --md-sys-typescale-headline-large-line-height: 32px;
   --md-sys-typescale-headline-large-weight: 700;
   --md-sys-typescale-headline-large-tracking: 0px;
   --md-sys-typescale-headline-medium-font: var(--app-font-display);
-  --md-sys-typescale-headline-medium-size: 20px;
-  --md-sys-typescale-headline-medium-line-height: 26px;
-  --md-sys-typescale-headline-medium-weight: 600;
+  --md-sys-typescale-headline-medium-size: 24px;
+  --md-sys-typescale-headline-medium-line-height: 28px;
+  --md-sys-typescale-headline-medium-weight: 700;
   --md-sys-typescale-headline-medium-tracking: 0px;
   --md-sys-typescale-headline-small-font: var(--app-font-body);
   --md-sys-typescale-headline-small-size: 24px;
@@ -156,9 +158,10 @@
   --shadow-report: 0 2px 6px rgba(143, 52, 102, 0.28), 0 6px 16px rgba(143, 52, 102, 0.18);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --md-sys-color-primary: #9cd73f;
+/* Applied via data-theme (inline head script + theme toggle). */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --md-sys-color-primary: #9cd73f;
     --md-sys-color-on-primary: #1f3700;
     --md-sys-color-primary-container: #2e4f00;
     --md-sys-color-on-primary-container: #b8f35b;
@@ -189,20 +192,23 @@
     --md-sys-color-inverse-on-surface: #1e2b3d;
     --md-sys-color-inverse-primary: #3f6900;
     --md-sys-color-scrim: #000000;
+    --md-sys-color-shadow: #000000;
     --t11-map-land: #182330;
     --t11-map-water: #122d42;
     --t11-map-park: #1f3520;
     --t11-map-road: #2b3b4e;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
-    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45);
-    --shadow-report: 0 2px 6px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(255, 175, 214, 0.12);
-  }
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-report: 0 2px 6px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(255, 175, 214, 0.12);
 }
-
 
 /* —— Base —— */
 html {
   color-scheme: light dark;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
 }
 
 body {
@@ -222,6 +228,16 @@ a {
 }
 
 /* —— Type helpers —— */
+/* Wordmark: mask logo.svg with on-surface so it stays readable in dark mode */
+.too-brand__logo {
+  display: block;
+  width: 124px;
+  height: 28px;
+  background-color: var(--md-sys-color-on-surface);
+  -webkit-mask: url('/images/logo.svg') left center / contain no-repeat;
+  mask: url('/images/logo.svg') left center / contain no-repeat;
+}
+
 .too-title,
 .too-map-sidebar__title,
 .too-leaderboard__title,
@@ -233,6 +249,8 @@ a {
   line-height: var(--md-sys-typescale-display-small-line-height);
   letter-spacing: var(--md-sys-typescale-display-small-tracking);
   color: var(--md-sys-color-on-surface);
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .too-title {
@@ -307,11 +325,43 @@ a {
 .too-desk-nav__link {
   color: var(--md-sys-color-on-surface-variant);
   font-weight: 500;
+  text-transform: none !important;
+  letter-spacing: 0.01em;
+  border: 0 !important;
+  background: transparent !important;
 }
 
-.too-desk-nav__link.is-active,
+.too-desk-nav__link.is-active:not(.too-desk-nav__link--cta) {
+  background: var(--md-sys-color-secondary-container) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+}
+
 .too-desk-nav__link--cta {
-  color: var(--md-sys-color-primary);
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  background: var(--md-sys-color-tertiary-container) !important;
+  color: var(--md-sys-color-on-tertiary-container) !important;
+  border-radius: 16px !important;
+  font-weight: 600;
+  padding: 8px 16px 8px 12px !important;
+}
+
+.too-desk-nav__link--cta.is-active {
+  outline: 2px solid var(--md-sys-color-tertiary);
+  outline-offset: 0;
+}
+
+.too-desk-nav__report-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--md-sys-color-on-tertiary-container) 12%, transparent);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 /* —— Buttons —— */
@@ -409,10 +459,14 @@ a {
 }
 
 .too-filters .too-filter,
-.too-filter {
+.too-filter,
+md-filter-chip.too-filter {
   border: 1px solid var(--md-sys-color-outline) !important;
   background: transparent !important;
   color: var(--md-sys-color-on-surface-variant) !important;
+  text-transform: none !important;
+  letter-spacing: 0.01em;
+  flex: 0 0 auto;
 }
 
 .too-filter.is-active,
@@ -422,32 +476,128 @@ md-filter-chip.too-filter[selected],
   background: var(--md-sys-color-secondary-container) !important;
   color: var(--md-sys-color-on-secondary-container) !important;
   border-color: transparent !important;
-  --md-filter-chip-selected-container-color: var(--md-sys-color-secondary-container);
-  --md-filter-chip-selected-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filter-chip-selected-hover-container-color: var(--md-sys-color-secondary-container);
-  --md-filter-chip-selected-pressed-container-color: var(--md-sys-color-secondary-container);
-  --md-filter-chip-with-icon-selected-container-color: var(--md-sys-color-secondary-container);
-  --md-filter-chip-selected-leading-icon-color: var(--md-sys-color-on-secondary-container);
 }
 
-/* Material Web host bridge */
-md-filled-button,
-md-filled-tonal-button,
-md-outlined-button,
-md-text-button,
-md-filter-chip,
-md-assist-chip,
-md-outlined-text-field,
-md-switch,
-md-dialog,
+/*
+ * Material Web component tokens — map every role MW reads to our palette.
+ * Do NOT reassign --md-sys-color-* on the host to itself (circular; falls
+ * back to MW purple defaults like #e8def8 / #6750a4).
+ */
+md-filter-chip {
+  --md-filter-chip-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-hover-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-focus-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-pressed-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-outline-color: var(--md-sys-color-outline);
+  --md-filter-chip-focus-outline-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-hover-state-layer-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-pressed-state-layer-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-leading-icon-color: var(--md-sys-color-primary);
+  --md-filter-chip-trailing-icon-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-selected-container-color: var(--md-sys-color-secondary-container);
+  --md-filter-chip-elevated-selected-container-color: var(--md-sys-color-secondary-container);
+  --md-filter-chip-selected-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-hover-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-focus-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-pressed-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-leading-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-trailing-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-hover-state-layer-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-pressed-state-layer-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-selected-outline-width: 0px;
+  --md-filter-chip-container-shape: 8px;
+  --md-filter-chip-label-text-font: var(--app-font-body);
+  --md-filter-chip-label-text-size: 14px;
+  --md-filter-chip-label-text-weight: 500;
+  text-transform: none;
+}
+
+md-switch {
+  --md-switch-selected-track-color: var(--md-sys-color-primary);
+  --md-switch-selected-hover-track-color: var(--md-sys-color-primary);
+  --md-switch-selected-focus-track-color: var(--md-sys-color-primary);
+  --md-switch-selected-pressed-track-color: var(--md-sys-color-primary);
+  --md-switch-selected-handle-color: var(--md-sys-color-on-primary);
+  --md-switch-selected-hover-handle-color: var(--md-sys-color-on-primary);
+  --md-switch-selected-focus-handle-color: var(--md-sys-color-on-primary);
+  --md-switch-selected-pressed-handle-color: var(--md-sys-color-on-primary);
+  --md-switch-selected-icon-color: var(--md-sys-color-primary);
+  --md-switch-selected-hover-icon-color: var(--md-sys-color-primary);
+  --md-switch-selected-focus-icon-color: var(--md-sys-color-primary);
+  --md-switch-selected-pressed-icon-color: var(--md-sys-color-primary);
+  --md-switch-selected-hover-state-layer-color: var(--md-sys-color-primary);
+  --md-switch-selected-pressed-state-layer-color: var(--md-sys-color-primary);
+  --md-switch-track-color: var(--md-sys-color-surface-container-highest);
+  --md-switch-hover-track-color: var(--md-sys-color-surface-container-highest);
+  --md-switch-focus-track-color: var(--md-sys-color-surface-container-highest);
+  --md-switch-pressed-track-color: var(--md-sys-color-surface-container-highest);
+  --md-switch-track-outline-color: var(--md-sys-color-outline);
+  --md-switch-hover-track-outline-color: var(--md-sys-color-outline);
+  --md-switch-focus-track-outline-color: var(--md-sys-color-outline);
+  --md-switch-pressed-track-outline-color: var(--md-sys-color-outline);
+  --md-switch-handle-color: var(--md-sys-color-outline);
+  --md-switch-hover-handle-color: var(--md-sys-color-on-surface-variant);
+  --md-switch-focus-handle-color: var(--md-sys-color-on-surface-variant);
+  --md-switch-pressed-handle-color: var(--md-sys-color-on-surface-variant);
+  --md-switch-icon-color: var(--md-sys-color-surface-container-highest);
+  --md-switch-hover-state-layer-color: var(--md-sys-color-on-surface);
+  --md-switch-pressed-state-layer-color: var(--md-sys-color-on-surface);
+}
+
+md-filled-button {
+  --md-filled-button-container-color: var(--md-sys-color-primary);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-primary);
+  --md-filled-button-hover-state-layer-color: var(--md-sys-color-on-primary);
+  --md-filled-button-pressed-state-layer-color: var(--md-sys-color-on-primary);
+  --md-filled-button-focus-state-layer-color: var(--md-sys-color-on-primary);
+}
+
+md-filled-tonal-button {
+  --md-filled-tonal-button-container-color: var(--md-sys-color-secondary-container);
+  --md-filled-tonal-button-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-tonal-button-hover-state-layer-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-tonal-button-pressed-state-layer-color: var(--md-sys-color-on-secondary-container);
+}
+
+md-outlined-button {
+  --md-outlined-button-label-text-color: var(--md-sys-color-primary);
+  --md-outlined-button-outline-color: var(--md-sys-color-outline);
+  --md-outlined-button-hover-state-layer-color: var(--md-sys-color-primary);
+  --md-outlined-button-pressed-state-layer-color: var(--md-sys-color-primary);
+}
+
+md-text-button {
+  --md-text-button-label-text-color: var(--md-sys-color-primary);
+  --md-text-button-hover-state-layer-color: var(--md-sys-color-primary);
+  --md-text-button-pressed-state-layer-color: var(--md-sys-color-primary);
+}
+
+md-outlined-text-field {
+  --md-outlined-text-field-focus-outline-color: var(--md-sys-color-primary);
+  --md-outlined-text-field-caret-color: var(--md-sys-color-primary);
+  --md-outlined-text-field-focus-label-text-color: var(--md-sys-color-primary);
+  --md-outlined-text-field-input-text-color: var(--md-sys-color-on-surface);
+  --md-outlined-text-field-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-outlined-text-field-outline-color: var(--md-sys-color-outline);
+  --md-outlined-text-field-hover-outline-color: var(--md-sys-color-on-surface);
+  --md-outlined-text-field-container-shape: var(--radius-field);
+}
+
+md-dialog {
+  --md-dialog-container-color: var(--md-sys-color-surface-container-high);
+  --md-dialog-headline-color: var(--md-sys-color-on-surface);
+  --md-dialog-supporting-text-color: var(--md-sys-color-on-surface-variant);
+}
+
 md-icon-button {
-  --md-sys-color-primary: var(--md-sys-color-primary);
-  --md-sys-color-on-primary: var(--md-sys-color-on-primary);
-  --md-sys-color-secondary-container: var(--md-sys-color-secondary-container);
-  --md-sys-color-on-secondary-container: var(--md-sys-color-on-secondary-container);
-  --md-sys-color-surface: var(--md-sys-color-surface);
-  --md-sys-color-on-surface: var(--md-sys-color-on-surface);
-  --md-sys-color-outline: var(--md-sys-color-outline);
+  --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
+  --md-icon-button-ripple-color: var(--md-sys-color-on-surface);
+}
+
+md-assist-chip {
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-assist-chip-outline-color: var(--md-sys-color-outline);
+  --md-assist-chip-container-shape: 8px;
 }
 
 md-filled-button,
@@ -644,7 +794,10 @@ md-text-button {
 }
 
 .too-spot__status,
-#mapPreviewStatus {
+#mapPreviewStatus,
+.too-map-preview__status,
+.too-status,
+.too-spot-detail__status {
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
@@ -652,11 +805,20 @@ md-text-button {
   font-family: var(--md-sys-typescale-label-medium-font);
   font-size: var(--md-sys-typescale-label-medium-size);
   font-weight: 500;
+  text-transform: none !important;
+  letter-spacing: 0.02em;
 }
 
 .too-spot__desc,
-.too-spot__meta {
+.too-spot__meta,
+.too-map-preview__meta,
+.too-spot-detail__dl dt,
+.too-spot-detail__address-hint,
+.too-admin-item__meta,
+.too-admin-detail__stats dt {
   color: var(--md-sys-color-on-surface-variant);
+  text-transform: none !important;
+  letter-spacing: 0.02em;
 }
 
 /* —— Cards / sheets —— */
@@ -793,18 +955,45 @@ md-text-button {
 
 .too-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-top: 12px;
   align-items: center;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: 100%;
 }
 
-.too-filters md-filter-chip {
-  --md-filter-chip-selected-container-color: var(--md-sys-color-secondary-container);
-  --md-filter-chip-label-text-color: var(--md-sys-color-on-surface-variant);
-  --md-filter-chip-selected-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filter-chip-outline-color: var(--md-sys-color-outline);
-  --md-filter-chip-container-shape: 8px;
+.too-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.too-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 16px 12px;
+  padding: 0;
+  min-width: 0;
+}
+
+.too-list-head .too-count {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-transform: none !important;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--md-sys-color-tertiary);
+}
+
+.too-count,
+.too-map-sidebar__count {
+  text-transform: none !important;
+  letter-spacing: 0.02em;
 }
 
 .too-notify__row {
@@ -821,21 +1010,111 @@ md-text-button {
   flex-shrink: 0;
 }
 
-.too-sort-toggle {
+.too-sort-toggle,
+.too-list-head .too-sort-toggle {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
   color: var(--md-sys-color-primary);
+  font-family: var(--md-sys-typescale-title-medium-font);
+  font-size: var(--md-sys-typescale-title-medium-size);
   font-weight: 600;
   background: transparent;
   border: 0;
   min-height: 40px;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* Auth / chrome chips — sentence case (no ALL CAPS) */
+.too-chip,
+.too-header .too-chip,
+.too-admin-actions button,
+.too-admin-danger__title,
+.too-avatar-crop__zoom-label {
+  text-transform: none !important;
+  letter-spacing: 0.02em;
 }
 
 /* —— Map chrome —— */
-.too-map-legend,
-.too-map-sidebar__head {
+.too-map-legend {
   background: var(--md-sys-color-surface-container-lowest);
   border-radius: var(--radius-pill);
   border: 1px solid var(--md-sys-color-outline-variant);
   box-shadow: var(--shadow-card);
+}
+
+.too-map-sidebar__head {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.too-map-sidebar__title {
+  margin: 0;
+  font-family: var(--md-sys-typescale-headline-large-font);
+  font-size: var(--md-sys-typescale-headline-large-size);
+  font-weight: var(--md-sys-typescale-headline-large-weight);
+  line-height: var(--md-sys-typescale-headline-large-line-height);
+  letter-spacing: var(--md-sys-typescale-headline-large-tracking);
+  color: var(--md-sys-color-on-surface);
+}
+
+.too-map-sidebar__meta {
+  margin: 0;
+}
+
+.too-theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.too-theme-toggle:hover,
+.too-theme-toggle:focus-visible {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  outline: none;
+}
+
+.too-theme-toggle:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.too-theme-toggle__icon {
+  display: none;
+  width: 24px;
+  height: 24px;
+}
+
+html[data-theme="light"] .too-theme-toggle__icon--moon,
+html:not([data-theme]) .too-theme-toggle__icon--moon {
+  display: block;
+}
+
+html[data-theme="dark"] .too-theme-toggle__icon--sun {
+  display: block;
+}
+
+.too-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .too-map-controls,
@@ -1106,5 +1385,104 @@ md-text-button {
 @media (min-width: 900px) {
   .too-tabbar {
     display: none;
+  }
+
+  body {
+    background: var(--md-sys-color-surface) !important;
+  }
+
+  .too-brand__logo {
+    width: 148px;
+    height: 34px;
+  }
+
+  .too-desk-nav__link {
+    padding: 8px 14px;
+    min-height: 40px;
+    border-radius: var(--radius-pill);
+    font-size: 14px;
+  }
+
+  #view-map.is-active {
+    grid-template-columns: minmax(360px, 400px) 1fr;
+  }
+
+  .too-map-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--md-sys-color-surface-container-low) !important;
+    border-right: 1px solid var(--md-sys-color-outline-variant) !important;
+    padding: 20px 16px 24px;
+  }
+
+  .too-spot-list--sidebar .too-spot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 6px;
+    padding: 14px;
+  }
+
+  .too-spot-list--sidebar .too-spot__body {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .too-spot-list--sidebar .too-spot__address {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .too-sheet,
+  #view-account .too-sheet,
+  #view-submit .too-sheet,
+  #view-admin .too-sheet {
+    background: var(--md-sys-color-surface-container-lowest) !important;
+    border: 1px solid var(--md-sys-color-outline-variant) !important;
+    box-shadow: none !important;
+  }
+
+  #view-list.is-active,
+  #view-submit.is-active,
+  #view-account.is-active,
+  #view-admin.is-active,
+  #view-leaderboard.is-active {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 20px 28px 40px;
+  }
+}
+
+@media (min-width: 1280px) {
+  #view-map.is-active {
+    grid-template-columns: 380px 1fr;
+  }
+}
+
+@media (min-width: 1440px) {
+  #view-map.is-active {
+    grid-template-columns: 400px 1fr;
+  }
+}
+
+/*
+ * Barlow Condensed is wider than AG Snax at the design sizes.
+ * Keep token values intact; modestly clamp display/headline on narrow
+ * viewports so Report/Top/You/Admin titles and the list hero don't overflow.
+ */
+@media (max-width: 390px) {
+  :root {
+    --md-sys-typescale-display-large-size: clamp(40px, 12vw, 52px);
+    --md-sys-typescale-display-large-line-height: clamp(46px, 13.5vw, 58px);
+    --md-sys-typescale-display-medium-size: clamp(34px, 10vw, 42px);
+    --md-sys-typescale-display-medium-line-height: clamp(40px, 11.5vw, 48px);
+    --md-sys-typescale-display-small-size: clamp(28px, 8.5vw, 34px);
+    --md-sys-typescale-display-small-line-height: clamp(32px, 9.5vw, 38px);
+    --md-sys-typescale-headline-large-size: clamp(24px, 7vw, 28px);
+    --md-sys-typescale-headline-large-line-height: clamp(28px, 8vw, 32px);
+    --md-sys-typescale-headline-medium-size: clamp(20px, 6vw, 24px);
+    --md-sys-typescale-headline-medium-line-height: clamp(24px, 7vw, 28px);
   }
 }

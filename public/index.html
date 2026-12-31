@@ -4,8 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fc">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1420">
+  <meta name="theme-color" content="#f7f9fc" id="metaThemeColor">
+  <script>
+    (function () {
+      try {
+        var k = 'too:theme';
+        var s = localStorage.getItem(k);
+        var dark =
+          s === 'dark' ||
+          (s !== 'light' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var t = dark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.style.colorScheme = t;
+        var m = document.getElementById('metaThemeColor');
+        if (m) m.setAttribute('content', dark ? '#0b1420' : '#f7f9fc');
+      } catch (e) {}
+    })();
+  </script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -44,6 +60,7 @@
   <link rel="stylesheet" href="/styles/direction-m3.css?v=__ASSET_V__">
   <link rel="modulepreload" href="/vendor/material/material-web.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/app.js?v=__ASSET_V__">
+  <link rel="modulepreload" href="/scripts/theme.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/austin.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/avatar.js?v=__ASSET_V__">
   <link rel="modulepreload" href="/scripts/image.js?v=__ASSET_V__">
@@ -61,17 +78,24 @@
 
   <header class="too-header">
     <button type="button" class="too-brand" data-nav="map" aria-label="TreeOneOne home">
-      <img src="/images/logo.svg" alt="TreeOneOne" class="too-brand__logo" width="124" height="28">
+      <span class="too-brand__logo" aria-hidden="true"></span>
     </button>
     <nav class="too-desk-nav" aria-label="Primary desktop">
       <button type="button" class="too-desk-nav__link is-active" data-nav="map">Map</button>
       <button type="button" class="too-desk-nav__link" data-nav="list">List</button>
-      <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">Report</button>
+      <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">
+        <span class="too-desk-nav__report-icon" aria-hidden="true">+</span>
+        Report
+      </button>
       <button type="button" class="too-desk-nav__link" data-nav="leaderboard">Top</button>
       <button type="button" class="too-desk-nav__link" data-nav="account">You</button>
       <button type="button" class="too-desk-nav__link" data-nav="admin" id="adminDeskNav" hidden>Admin</button>
     </nav>
     <div class="too-header__actions">
+      <button type="button" class="too-theme-toggle" id="themeToggle" aria-label="Switch to dark theme" aria-pressed="false">
+        <svg class="too-theme-toggle__icon too-theme-toggle__icon--moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12.1 22c-5.2 0-9.4-4-9.9-9.1 1.6 2 4.1 3.3 6.9 3.3 4.7 0 8.5-3.8 8.5-8.5 0-2.8-1.3-5.3-3.3-6.9C19.1 1.6 23 6 23 11.9 23 17.5 18.5 22 12.1 22z"/></svg>
+        <svg class="too-theme-toggle__icon too-theme-toggle__icon--sun" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0-5a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 18a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1zM3 11a1 1 0 0 1 1-1h1a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1zm16 0a1 1 0 0 1 1-1h1a1 1 0 1 1 0 2h-1a1 1 0 0 1-1-1zM5.6 5.6a1 1 0 0 1 1.4 0l.7.7a1 1 0 1 1-1.4 1.4l-.7-.7a1 1 0 0 1 0-1.4zm12.1 12.1a1 1 0 0 1 1.4 0l.7.7a1 1 0 1 1-1.4 1.4l-.7-.7a1 1 0 0 1 0-1.4zM18.4 5.6a1 1 0 0 1 0 1.4l-.7.7a1 1 0 1 1-1.4-1.4l.7-.7a1 1 0 0 1 1.4 0zM6.3 17.7a1 1 0 0 1 0 1.4l-.7.7a1 1 0 1 1-1.4-1.4l.7-.7a1 1 0 0 1 1.4 0z"/></svg>
+      </button>
       <button type="button" class="too-chip" id="authChip" data-nav="account">Log in / Sign up</button>
     </div>
   </header>
@@ -87,8 +111,10 @@
             <button type="button" class="too-filter" data-map-filter="trimmed">Trimmed</button>
             <button type="button" class="too-filter" data-map-filter="all">All</button>
           </div>
+          <div class="too-list-head too-map-sidebar__meta">
+            <p class="too-count too-map-sidebar__count"><span id="mapSpotCount">0</span> on map</p>
+          </div>
         </div>
-        <p class="too-count too-map-sidebar__count"><span id="mapSpotCount">0</span> on map</p>
         <ul id="mapSpotList" class="too-spot-list too-spot-list--sidebar"></ul>
         <p id="mapListEmpty" class="too-empty" hidden>No spots on the map for this filter.</p>
       </aside>

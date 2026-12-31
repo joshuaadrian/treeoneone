@@ -34,8 +34,30 @@ import {
 } from './leaderboard.js';
 import { badgeHtmlForUser } from './badges.js';
 import { clearAppUnreadBadge, syncBadgeFromSpots } from './app-badge.js';
+import {
+  applyTheme,
+  initThemeToggle,
+  syncThemeWithUser,
+} from './theme.js';
 
 const formatDate = formatCentral;
+
+async function saveThemePreference(theme) {
+  if (!state.user) return null;
+  try {
+    const data = await api('/api/account/theme', {
+      method: 'PUT',
+      body: { theme },
+    });
+    if (data?.user) {
+      state.user = { ...state.user, ...data.user };
+      window.dispatchEvent(new CustomEvent('too:user-patch', { detail: { user: data.user } }));
+    }
+    return data?.user || null;
+  } catch {
+    return null;
+  }
+}
 
 const prefersReducedMotion = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,16 +93,27 @@ function addConfiguredBasemap(map) {
   return basemapLayer;
 }
 
+function syncBasemapToTheme() {
+  if (!state.map || !basemapLayer) return;
+  basemapLayer = syncBasemapToColorScheme(
+    state.map,
+    basemapLayer,
+    cachedMapConfig || defaultMapConfig()
+  );
+}
+
 function wireBasemapColorScheme() {
   try {
+    window.addEventListener('too:themechange', syncBasemapToTheme);
     const mq = matchMedia('(prefers-color-scheme: dark)');
     const sync = () => {
-      if (!state.map || !basemapLayer) return;
-      basemapLayer = syncBasemapToColorScheme(
-        state.map,
-        basemapLayer,
-        cachedMapConfig || defaultMapConfig()
-      );
+      // Only follow OS when the user has not chosen a theme.
+      try {
+        if (localStorage.getItem('too:theme')) return;
+      } catch {
+        /* ignore */
+      }
+      syncBasemapToTheme();
     };
     if (typeof mq.addEventListener === 'function') mq.addEventListener('change', sync);
     else if (typeof mq.addListener === 'function') mq.addListener(sync);
@@ -568,6 +601,7 @@ function syncSubmitGate() {
 async function refreshUser() {
   const { user } = await api('/api/auth/me');
   state.user = user;
+  await syncThemeWithUser(user, saveThemePreference);
   syncAuthUi();
   window.dispatchEvent(new CustomEvent('too:auth-changed', { detail: { user } }));
 }
@@ -1552,12 +1586,12 @@ function renderMapSidebar() {
     btn.className = 'too-spot';
     btn.dataset.spotId = spot.id;
     btn.innerHTML = `
-      <div>
-        <div class="too-spot__meta">${formatDate(spot.createdAt)}</div>
+      <span class="too-spot__body">
+        <span class="too-spot__status ${spot.status === 'trimmed' ? 'is-trimmed' : ''}">
+          ${spot.status === 'trimmed' ? 'Trimmed' : 'Needs trim'}
+        </span>
         <div class="too-spot__address">${escapeHtml(spot.address)}</div>
-      </div>
-      <span class="too-spot__status ${spot.status === 'trimmed' ? 'is-trimmed' : ''}">
-        ${spot.status === 'trimmed' ? 'Trimmed' : 'Needs trim'}
+        <div class="too-spot__meta">${formatDate(spot.createdAt)}</div>
       </span>
     `;
     btn.addEventListener('click', () => focusSpotOnMap(spot.id, { open: true }));
@@ -3240,6 +3274,13 @@ function registerSw() {
 async function boot() {
   leaderboard = createLeaderboardController({ api, toast, state, $, $$ });
   leaderboard.wire();
+
+  // Re-apply in case the FOUC script ran; keep toggle UI in sync.
+  applyTheme(
+    document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
+    { persist: false }
+  );
+  initThemeToggle({ onPersist: saveThemePreference });
 
   wireNav();
   wireListFilters();
