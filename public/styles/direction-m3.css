@@ -348,6 +348,10 @@ a {
   background: transparent !important;
 }
 
+.too-desk-nav__link[hidden] {
+  display: none !important;
+}
+
 .too-desk-nav__icon {
   display: inline-grid;
   place-items: center;
