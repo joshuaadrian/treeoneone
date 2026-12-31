@@ -133,9 +133,9 @@
           <input type="search" id="listSearch" placeholder="Search an address or street" autocomplete="off">
         </label>
         <div class="too-filters" role="group" aria-label="Filter spots">
-          <button type="button" class="too-filter is-active" data-filter="needs_trimming">Needs trim</button>
-          <button type="button" class="too-filter" data-filter="trimmed">Trimmed</button>
-          <button type="button" class="too-filter" data-filter="all">All</button>
+          <md-filter-chip class="too-filter" data-filter="needs_trimming" label="Needs trim" selected></md-filter-chip>
+          <md-filter-chip class="too-filter" data-filter="trimmed" label="Trimmed"></md-filter-chip>
+          <md-filter-chip class="too-filter" data-filter="all" label="All"></md-filter-chip>
         </div>
       </div>
 
@@ -421,23 +421,23 @@
           </button>
           <div id="notifyToggles" class="too-notify__toggles" hidden>
             <label class="too-notify__row">
-              <input type="checkbox" id="prefTrimmed">
               <span>My reported spot was trimmed</span>
+              <md-switch id="prefTrimmed" aria-label="My reported spot was trimmed"></md-switch>
             </label>
             <label class="too-notify__row">
-              <input type="checkbox" id="prefNearby">
               <span>New spot near my home</span>
+              <md-switch id="prefNearby" aria-label="New spot near my home"></md-switch>
             </label>
             <p class="too-hint too-notify__radius-note">
               Nearby alerts use your Starting point and Priority radius above.
             </p>
             <label class="too-notify__row">
-              <input type="checkbox" id="prefAllAustin">
               <span>Any new spot in Austin</span>
+              <md-switch id="prefAllAustin" aria-label="Any new spot in Austin"></md-switch>
             </label>
             <label class="too-notify__row" id="prefAdminRow" hidden>
-              <input type="checkbox" id="prefAdminEvents">
               <span>Admin: every new spot + new signup</span>
+              <md-switch id="prefAdminEvents" aria-label="Admin: every new spot and new signup"></md-switch>
             </label>
             <p class="too-hint" id="notifyNearbyHomeHint" hidden>
               Nearby alerts need a Starting point above. Without one, only “Any new spot in Austin” (or Admin) will fire.

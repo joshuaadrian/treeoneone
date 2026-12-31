@@ -82,14 +82,17 @@ export function initNotifications(deps) {
     }
     if (toggles) toggles.hidden = !pushOn;
 
-    const setChecked = (id, val) => {
+    const setSwitch = (id, val) => {
       const el = $(id);
-      if (el) el.checked = Boolean(val);
+      if (!el) return;
+      const on = Boolean(val);
+      if ('selected' in el) el.selected = on;
+      else el.checked = on;
     };
-    setChecked('#prefTrimmed', prefs.trimmed);
-    setChecked('#prefNearby', prefs.nearby);
-    setChecked('#prefAllAustin', prefs.allAustin);
-    setChecked('#prefAdminEvents', prefs.adminEvents);
+    setSwitch('#prefTrimmed', prefs.trimmed);
+    setSwitch('#prefNearby', prefs.nearby);
+    setSwitch('#prefAllAustin', prefs.allAustin);
+    setSwitch('#prefAdminEvents', prefs.adminEvents);
 
     const adminRow = $('#prefAdminRow');
     if (adminRow) adminRow.hidden = !prefs.canAdminEvents;
@@ -193,13 +196,20 @@ export function initNotifications(deps) {
 
   $('#notifyEnableBtn')?.addEventListener('click', () => turnOn());
 
-  $('#prefTrimmed')?.addEventListener('change', (e) => savePrefs({ trimmed: e.target.checked }));
-  $('#prefNearby')?.addEventListener('change', (e) => savePrefs({ nearby: e.target.checked }));
+  const switchOn = (el) =>
+    Boolean(el && ('selected' in el ? el.selected : el.checked));
+
+  $('#prefTrimmed')?.addEventListener('change', (e) =>
+    savePrefs({ trimmed: switchOn(e.target) })
+  );
+  $('#prefNearby')?.addEventListener('change', (e) =>
+    savePrefs({ nearby: switchOn(e.target) })
+  );
   $('#prefAllAustin')?.addEventListener('change', (e) =>
-    savePrefs({ allAustin: e.target.checked })
+    savePrefs({ allAustin: switchOn(e.target) })
   );
   $('#prefAdminEvents')?.addEventListener('change', (e) =>
-    savePrefs({ adminEvents: e.target.checked })
+    savePrefs({ adminEvents: switchOn(e.target) })
   );
 
   window.addEventListener('too:auth', () => {

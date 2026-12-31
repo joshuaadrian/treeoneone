@@ -770,6 +770,29 @@ md-text-button {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+  align-items: center;
+}
+
+.too-filters md-filter-chip {
+  --md-filter-chip-selected-container-color: var(--md-sys-color-secondary-container);
+  --md-filter-chip-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-filter-chip-selected-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filter-chip-outline-color: var(--md-sys-color-outline);
+  --md-filter-chip-container-shape: 8px;
+}
+
+.too-notify__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 0;
+  color: var(--md-sys-color-on-surface);
+}
+
+.too-notify__row md-switch {
+  flex-shrink: 0;
 }
 
 .too-sort-toggle {

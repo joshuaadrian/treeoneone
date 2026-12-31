@@ -2335,8 +2335,12 @@ function wireNav() {
 function wireListFilters() {
   $$('#view-list .too-filter[data-filter]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      $$('#view-list .too-filter[data-filter]').forEach((b) => b.classList.remove('is-active'));
+      $$('#view-list .too-filter[data-filter]').forEach((b) => {
+        b.classList.remove('is-active');
+        if ('selected' in b) b.selected = false;
+      });
       btn.classList.add('is-active');
+      if ('selected' in btn) btn.selected = true;
       state.filter = btn.dataset.filter;
       await refreshSpots();
     });
