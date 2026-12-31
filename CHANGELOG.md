@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.39] - 2026-12-31
+
+### Fixed
+
+- Desktop header tabs show the same icons as mobile nav (map, list, +, trophy, person); Report stays the berry tonal pill with +.
+- Map Spots sidebar: cards top-aligned with a 12px gap (no vertical stretch); status chips hug content; heading, filter chips, count, and cards share the same horizontal padding.
+- Map overlay filter chips: drop the outer outlined ring; chips sit on a subtle surface-container strip.
+- Mobile List `md-filter-chip` row: remove host double border; keep All fully visible on the scrolling chip row.
+- CSP: allow the FOUC theme inline script via its sha256 in both enforced and report-only `script-src` (no `unsafe-inline`). Build stamps hashes into `dist/_headers`; `npm run test:csp` fails if any public HTML inline script lacks a matching hash or if inline event handlers appear.
+
 ## [2.0.38] - 2026-12-31
 
 ### Changed

@@ -10,6 +10,13 @@ import {
 } from 'node:fs';
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
+import {
+  collectInlineScriptHashes,
+  injectScriptHashesIntoHeaders,
+  assertCspHeadersHaveHashes,
+  findInlineEventHandlers,
+  listHtmlFiles,
+} from './csp-inline.mjs';
 
 const root = process.cwd();
 const src = join(root, 'public');
@@ -154,5 +161,41 @@ rewrite('index.html', (text) =>
 );
 
 rewrite('manifest.webmanifest', (text) => text.replaceAll('__ASSET_V__', assetV));
+
+// 4) CSP: hash every inline <script> in public HTML into enforced + report-only
+{
+  for (const file of listHtmlFiles(src)) {
+    const handlers = findInlineEventHandlers(readFileSync(file, 'utf8'));
+    if (handlers.length) {
+      console.error(
+        `Build check failed: inline event handlers in ${relative(root, file)}:`
+      );
+      for (const h of handlers) console.error(`  - ${h}`);
+      process.exit(1);
+    }
+  }
+
+  const { tokens, byFile } = collectInlineScriptHashes(src, root);
+  const headersPath = join(dest, '_headers');
+  if (!existsSync(headersPath)) {
+    console.error('Build check failed: dist/_headers missing');
+    process.exit(1);
+  }
+  let headers = readFileSync(headersPath, 'utf8');
+  headers = injectScriptHashesIntoHeaders(headers, tokens);
+  writeFileSync(headersPath, headers);
+  try {
+    assertCspHeadersHaveHashes(headers, tokens);
+  } catch (err) {
+    console.error(`Build check failed: CSP inline script hashes — ${err.message}`);
+    process.exit(1);
+  }
+  if (tokens.length) {
+    console.log(`CSP script-src hashes (${tokens.length}): ${tokens.join(' ')}`);
+    for (const [file, fileTokens] of byFile) {
+      if (fileTokens.length) console.log(`  ${file}: ${fileTokens.join(' ')}`);
+    }
+  }
+}
 
 console.log(`Built public/ → dist/ (cache ${cacheName}, assets v=${assetV})`);

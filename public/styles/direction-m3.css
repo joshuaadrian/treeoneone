@@ -337,6 +337,9 @@ a {
 }
 
 .too-desk-nav__link {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
   color: var(--md-sys-color-on-surface-variant);
   font-weight: 500;
   text-transform: none !important;
@@ -345,15 +348,26 @@ a {
   background: transparent !important;
 }
 
+.too-desk-nav__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: inherit;
+}
+
+.too-desk-nav__icon svg {
+  display: block;
+}
+
 .too-desk-nav__link.is-active:not(.too-desk-nav__link--cta) {
   background: var(--md-sys-color-secondary-container) !important;
   color: var(--md-sys-color-on-secondary-container) !important;
 }
 
 .too-desk-nav__link--cta {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
   background: var(--md-sys-color-tertiary-container) !important;
   color: var(--md-sys-color-on-tertiary-container) !important;
   border-radius: 16px !important;
@@ -367,15 +381,10 @@ a {
 }
 
 .too-desk-nav__report-icon {
-  display: inline-grid;
-  place-items: center;
   width: 22px;
   height: 22px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--md-sys-color-on-tertiary-container) 12%, transparent);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
 }
 
 /* —— Buttons —— */
@@ -472,9 +481,8 @@ a {
   border-color: var(--md-sys-color-primary) !important;
 }
 
-.too-filters .too-filter,
-.too-filter,
-md-filter-chip.too-filter {
+.too-filters .too-filter:not(md-filter-chip),
+.too-filter:not(md-filter-chip) {
   border: 1px solid var(--md-sys-color-outline) !important;
   background: transparent !important;
   color: var(--md-sys-color-on-surface-variant) !important;
@@ -483,13 +491,25 @@ md-filter-chip.too-filter {
   flex: 0 0 auto;
 }
 
-.too-filter.is-active,
-.too-filters .too-filter.is-active,
-md-filter-chip.too-filter[selected],
-.too-filters md-filter-chip[selected] {
+.too-filter:not(md-filter-chip).is-active,
+.too-filters .too-filter:not(md-filter-chip).is-active {
   background: var(--md-sys-color-secondary-container) !important;
   color: var(--md-sys-color-on-secondary-container) !important;
   border-color: transparent !important;
+}
+
+/* Host must not add a second outline — MW draws the chip chrome in shadow DOM */
+md-filter-chip.too-filter,
+.too-filters md-filter-chip {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-transform: none !important;
+  flex: 0 0 auto;
+  color: inherit !important;
 }
 
 /*
@@ -664,7 +684,7 @@ md-text-button {
 }
 
 .legend,
-.too-filter,
+.too-filter:not(md-filter-chip),
 .too-filter-chip,
 .too-list-filters button,
 [data-map-legend-filter],
@@ -682,7 +702,7 @@ md-text-button {
 
 .legend.is-active,
 .legend--needs.is-active,
-.too-filter.is-active,
+.too-filter:not(md-filter-chip).is-active,
 .too-filter-chip.is-active,
 .too-list-filters button.is-active,
 [data-map-legend-filter].is-active,
@@ -814,6 +834,10 @@ md-text-button {
 .too-spot-detail__status {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
+  justify-self: start;
+  width: auto;
+  max-width: max-content;
   padding: 4px 10px;
   border-radius: 8px;
   font-family: var(--md-sys-typescale-label-medium-font);
@@ -977,10 +1001,16 @@ md-text-button {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   max-width: 100%;
+  padding-inline-end: 4px;
+  box-sizing: border-box;
 }
 
 .too-filters::-webkit-scrollbar {
   display: none;
+}
+
+#view-list .too-toolbar .too-filters {
+  margin-top: 0;
 }
 
 .too-list-head {
@@ -1051,11 +1081,40 @@ md-text-button {
 }
 
 /* —— Map chrome —— */
-.too-map-legend {
-  background: var(--md-sys-color-surface-container-lowest);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  box-shadow: var(--shadow-card);
+/* Outer ring off — chips keep their own outline on a subtle surface */
+.too-map__legend.leaflet-control {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0 !important;
+  padding: 6px 8px;
+  border: 0 !important;
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container) !important;
+  box-shadow: none !important;
+  font-family: var(--md-sys-typescale-label-large-font);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.2;
+  pointer-events: none;
+  user-select: none;
+}
+
+.too-map__legend .legend,
+.too-map__legend [data-map-legend-filter] {
+  pointer-events: auto;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+}
+
+.too-map__legend .legend::before {
+  border-color: var(--md-sys-color-surface-container-lowest);
+  box-shadow: none;
 }
 
 .too-map-sidebar__head {
@@ -1067,6 +1126,12 @@ md-text-button {
   border: 0;
   border-radius: 0;
   box-shadow: none;
+}
+
+.too-map-sidebar .too-list-head,
+.too-map-sidebar .too-count,
+.too-map-sidebar__meta {
+  margin-inline: 0;
 }
 
 .too-map-sidebar__title {
@@ -1484,18 +1549,46 @@ md-text-button {
     padding: 20px 16px 24px;
   }
 
+  /* Same L/R inset as heading/chips/count — no extra list padding */
+  .too-spot-list--sidebar {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    align-items: stretch;
+    justify-items: stretch;
+    gap: 12px;
+    padding: 0 0 8px;
+    margin: 0;
+  }
+
   .too-spot-list--sidebar .too-spot {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
+    align-self: start;
     gap: 6px;
     padding: 14px;
+    width: 100%;
+    height: auto;
+    flex: none;
   }
 
   .too-spot-list--sidebar .too-spot__body {
     display: grid;
     gap: 4px;
     min-width: 0;
+  }
+
+  .too-spot-list--sidebar .too-spot__status {
+    display: inline-flex;
+    width: auto;
+    max-width: max-content;
+    justify-self: start;
+    align-self: flex-start;
   }
 
   .too-spot-list--sidebar .too-spot__address {

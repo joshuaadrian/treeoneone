@@ -82,15 +82,42 @@
       <span class="too-brand__logo" aria-hidden="true"></span>
     </button>
     <nav class="too-desk-nav" aria-label="Primary desktop">
-      <button type="button" class="too-desk-nav__link is-active" data-nav="map">Map</button>
-      <button type="button" class="too-desk-nav__link" data-nav="list">List</button>
+      <button type="button" class="too-desk-nav__link is-active" data-nav="map">
+        <span class="too-desk-nav__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5zm6 .3v12.4l6 2.5V8.3L9 5.8z"/></svg>
+        </span>
+        Map
+      </button>
+      <button type="button" class="too-desk-nav__link" data-nav="list">
+        <span class="too-desk-nav__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M8 6h13v2H8V6zm0 5h13v2H8v-2zm0 5h13v2H8v-2zM3 6h3v2H3V6zm0 5h3v2H3v-2zm0 5h3v2H3v-2z"/></svg>
+        </span>
+        List
+      </button>
       <button type="button" class="too-desk-nav__link too-desk-nav__link--cta" data-nav="submit">
-        <span class="too-desk-nav__report-icon" aria-hidden="true">+</span>
+        <span class="too-desk-nav__icon too-desk-nav__report-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+        </span>
         Report
       </button>
-      <button type="button" class="too-desk-nav__link" data-nav="leaderboard">Top</button>
-      <button type="button" class="too-desk-nav__link" data-nav="account">You</button>
-      <button type="button" class="too-desk-nav__link" data-nav="admin" id="adminDeskNav" hidden>Admin</button>
+      <button type="button" class="too-desk-nav__link" data-nav="leaderboard">
+        <span class="too-desk-nav__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4h10v2H7V4zm1 4h8l-1 10H9L8 8zm3 12h2v2h-2v-2zM4 6h2v3a3 3 0 0 0 3 3v2A5 5 0 0 1 4 9V6zm14 0h2v3a5 5 0 0 1-5 5v-2a3 3 0 0 0 3-3V6z"/></svg>
+        </span>
+        Top
+      </button>
+      <button type="button" class="too-desk-nav__link" data-nav="account">
+        <span class="too-desk-nav__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg>
+        </span>
+        You
+      </button>
+      <button type="button" class="too-desk-nav__link" data-nav="admin" id="adminDeskNav" hidden>
+        <span class="too-desk-nav__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.15 7.15 0 0 0-1.63-.94l-.36-2.54A.48.48 0 0 0 14 2h-4a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.55-1.63.94l-2.39-.96a.49.49 0 0 0-.59.22L2.63 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.22l2.39-.96c.5.39 1.04.71 1.63.94l.36 2.54c.05.24.24.41.48.41h4c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.55 1.63-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg>
+        </span>
+        Admin
+      </button>
     </nav>
     <div class="too-header__actions">
       <button type="button" class="too-chip" id="authChip" data-nav="account">Log in / Sign up</button>
